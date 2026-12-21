@@ -1,0 +1,245 @@
+import { expect, test, type Page } from "@playwright/test";
+import { Client } from "pg";
+import { leerMonto } from "../lib/formato";
+
+// Como administrador para mover fechas, pero las funciones miran quién es por app.usuario. Cada prueba se deshace.
+let db: Client;
+const ids: Record<string, string> = {};
+test.beforeAll(async () => {
+  db = new Client({ connectionString: process.env.BASE_ADMIN_URL });
+  await db.connect();
+  for (const { id, email } of (await db.query(`select id, email from auth."user"`)).rows) ids[email] = id;
+  await db.query('delete from auth."rateLimit"');
+});
+test.afterAll(() => db.end());
+
+const soy = (mail: string, con = db) => con.query("select set_config('app.usuario', $1, true)", [ids[mail]]);
+const uno = async (sql: string, datos: unknown[] = []) => Object.values((await db.query(sql, datos)).rows[0] ?? {})[0] as any;
+const falla = async (sql: string, datos: unknown[], mensaje: RegExp) => {
+  await db.query("savepoint s");
+  await expect(db.query(sql, datos)).rejects.toThrow(mensaje);
+  await db.query("rollback to s");
+};
+const MES = "date_trunc('month', hoy()::timestamp)::date";
+const QUE_VIENE = "(date_trunc('month', hoy()::timestamp) + interval '1 month')::date";
+const cuota = (nombre: string, mes = MES) =>
+  uno(`select q.id from cuotas q join alumnas a on a.id = q.alumna_id where a.nombre = $1 and q.mes = ${mes}`, [nombre]);
+const monto = (id: string) => uno("select monto from cuotas where id = $1", [id]);
+
+test.describe("reglas de cuotas", () => {
+  test.beforeEach(async () => {
+    await db.query("begin");
+    await soy("duena@aljibe.test");
+  });
+  test.afterEach(() => db.query("rollback"));
+
+  test("cada cuota sale del precio según las veces por semana, vence el 10 y no se duplica", async () => {
+    await db.query("select guardar_cobros(50000, 70000, 95000, true)");
+    expect(await uno(`select crear_cuotas(${QUE_VIENE})`)).toBeGreaterThan(50);
+    // Ema viene 3 veces, Paula 2 y Fede 1.
+    for (const [nombre, precio] of [["Ema L.", 95000], ["Paula G.", 70000], ["Fede R.", 50000]] as const)
+      expect(await monto(await cuota(nombre, QUE_VIENE)), nombre).toBe(precio);
+    expect(await uno(`select bool_and(extract(day from vence) = 10) from cuotas where estudio_id = mi_estudio() and mes = ${QUE_VIENE}`)).toBe(true);
+    expect(await uno(`select crear_cuotas(${QUE_VIENE})`)).toBe(0);
+    // Un aumento no cambia las que ya están.
+    await db.query("select guardar_cobros(60000, 80000, 99000, true)");
+    expect(await monto(await cuota("Paula G.", QUE_VIENE))).toBe(70000);
+    await falla(`select crear_cuotas((${MES} + interval '2 months')::date)`, [], /este mes o del que viene/);
+  });
+
+  test("sin el precio que hace falta no se crea ninguna, y quien empieza tarde no nace vencida", async () => {
+    await db.query("select guardar_cobros(50000, null, 95000, true)");
+    await falla(`select crear_cuotas(${QUE_VIENE})`, [], /precio de 2 veces por semana/);
+    await falla("select guardar_cobros(0, 1, 1, true)", [], /Cada precio/);
+    const nueva = await uno("select guardar_alumna(null, 'Alma Nueva', null)");
+    const h = await uno("select id from horarios where dia = 1 and hora = '09:00' and estudio_id = mi_estudio()");
+    await db.query("select poner_fija($1, 5, $2)", [h, nueva]);
+    expect(await uno(`select crear_cuotas(${MES})`)).toBe(1);
+    expect(await uno("select vence >= hoy() from cuotas where alumna_id = $1", [nueva])).toBe(true);
+  });
+
+  test("se paga en partes, nunca de más, y la deuda es lo que falta", async () => {
+    const q = await cuota("Nora V.");
+    const total = await monto(q);
+    expect(await uno("select cargar_pago($1, 20000, hoy(), 'efectivo')", [q])).toBe(total - 20000);
+    await falla("select cargar_pago($1, $2, hoy(), 'efectivo')", [q, total], /le quedan \$\d+\.000 por pagar/);
+    expect(await uno("select cargar_pago($1, $2, hoy() - 1, 'transferencia')", [q, total - 20000])).toBe(0);
+    await falla("select cargar_pago($1, 1, hoy(), 'efectivo')", [q], /ya está paga/);
+  });
+
+  test("un pago pide monto, fecha y medio válidos", async () => {
+    const q = await cuota("Nora V.");
+    await falla("select cargar_pago($1, -5, hoy(), 'efectivo')", [q], /cuánto pagó/);
+    await falla("select cargar_pago($1, 5, hoy() + 1, 'efectivo')", [q], /fecha/);
+    await falla("select cargar_pago($1, 5, hoy(), 'cheque')", [q], /cómo pagó/);
+  });
+
+  test("un pago se anula con motivo y queda registrado quién y cuándo", async () => {
+    const q = await cuota("Nora V.");
+    await db.query("select cargar_pago($1, 20000, hoy(), 'efectivo')", [q]);
+    const p = await uno("select id from pagos where cuota_id = $1", [q]);
+    await falla("select anular_pago($1, ' ')", [p], /motivo/);
+    await db.query("select anular_pago($1, 'Era de otra alumna')", [p]);
+    expect(await uno("select pagado($1)", [q])).toBe(0);
+    const { rows } = await db.query(
+      "select monto, motivo, anulado_por = mi_id() as yo, anulado is not null as cuando from pagos where cuota_id = $1", [q]);
+    expect(rows).toEqual([{ monto: 20000, motivo: "Era de otra alumna", yo: true, cuando: true }]);
+    await falla("select anular_pago($1, 'Otra vez')", [p], /ya estaba anulado/);
+  });
+
+  test("cambiar el monto deja registro y no puede quedar debajo de lo pagado", async () => {
+    const q = await cuota("Nora V.");
+    const antes = await monto(q);
+    await db.query("select cargar_pago($1, 20000, hoy(), 'efectivo')", [q]);
+    await falla("select cambiar_cuota($1, 19999, 'Descuento')", [q], /Ya pagó más/);
+    await db.query("select cambiar_cuota($1, 20000, 'Descuento')", [q]);
+    expect((await db.query("select antes, despues, motivo from cambios_cuota where cuota_id = $1", [q])).rows)
+      .toEqual([{ antes, despues: 20000, motivo: "Descuento" }]);
+  });
+
+  test("si el estudio cobra la pausa, la cuota no cambia", async () => {
+    const q = await cuota("Nora V.");
+    const antes = await monto(q);
+    await db.query("select pausar_alumna($1, hoy(), hoy() + 10)", [await uno("select id from alumnas where nombre = 'Nora V.'")]);
+    expect(await monto(q)).toBe(antes);
+  });
+
+  test("si no la cobra, descuenta los días, sigue los cambios de vuelta y respeta lo pagado y lo puesto a mano", async () => {
+    await db.query("select guardar_cobros(30000, 60000, 90000, false)");
+    await db.query(`select crear_cuotas(${QUE_VIENE})`);
+    const dias = await uno(`select (${QUE_VIENE} + interval '1 month')::date - ${QUE_VIENE}`);
+    const id = (n: string) => uno("select id from alumnas where nombre = $1", [n]);
+    const pausar = async (n: string) => db.query(`select pausar_alumna($1, ${QUE_VIENE}, ${QUE_VIENE} + 10)`, [await id(n)]);
+    const [nora, paula, ines] = [await cuota("Nora V.", QUE_VIENE), await cuota("Paula G.", QUE_VIENE), await cuota("Inés R.", QUE_VIENE)];
+    await db.query("select cargar_pago($1, 60000, hoy(), 'efectivo')", [paula]);
+    await db.query("select cambiar_cuota($1, 55000, 'Descuento')", [ines]);
+    for (const n of ["Nora V.", "Paula G.", "Inés R."]) await pausar(n);
+    expect(await monto(nora)).toBe(Math.round(60000 * (1 - 10 / dias)));
+    expect(await monto(paula)).toBe(60000);
+    expect(await monto(ines)).toBe(55000);
+    // Si el pago se anula, ahora sí vale la pausa.
+    await db.query("select anular_pago(id, 'Error') from pagos where cuota_id = $1", [paula]);
+    expect(await monto(paula)).toBe(await monto(nora));
+    // Todo el mes: no paga. Si al final no para, vuelve a la cuota completa.
+    await db.query(`select cambiar_vuelta($1, ${QUE_VIENE} + 40)`, [await id("Nora V.")]);
+    expect(await monto(nora)).toBe(0);
+    await db.query("select cambiar_vuelta($1, hoy())", [await id("Nora V.")]);
+    expect(await monto(nora)).toBe(60000);
+    expect(await uno("select count(*)::int from cambios_cuota where cuota_id = $1", [nora])).toBe(3);
+  });
+
+  test("con la pausa ya cargada, la cuota nace con el descuento", async () => {
+    await db.query("select guardar_cobros(30000, 60000, 90000, false)");
+    const nora = await uno("select id from alumnas where nombre = 'Nora V.'");
+    await db.query(`select pausar_alumna($1, ${QUE_VIENE}, ${QUE_VIENE} + 40)`, [nora]);
+    await db.query(`select crear_cuotas(${QUE_VIENE})`);
+    expect(await monto(await cuota("Nora V.", QUE_VIENE))).toBe(0);
+    // Las demás no tienen descuento.
+    expect(await monto(await cuota("Paula G.", QUE_VIENE))).toBe(60000);
+  });
+
+  test("una alumna borrada no debe el mes que viene, pero sí lo que ya debía", async () => {
+    await db.query("select guardar_cobros(30000, 60000, 90000, true)");
+    await db.query(`select crear_cuotas(${QUE_VIENE})`);
+    const [este, viene] = [await cuota("Nora V."), await cuota("Nora V.", QUE_VIENE)];
+    const antes = await monto(este);
+    await db.query("select borrar_alumna(alumna_id) from cuotas where id = $1", [este]);
+    expect(await monto(este)).toBe(antes);
+    expect(await monto(viene)).toBe(0);
+  });
+
+  test("borrar a una alumna en pausa no le sube la cuota", async () => {
+    await db.query("select guardar_cobros(30000, 60000, 90000, false)");
+    const nora = await uno("select id from alumnas where nombre = 'Nora V.'");
+    await db.query(`select pausar_alumna($1, ${QUE_VIENE}, ${QUE_VIENE} + 40)`, [nora]);
+    await db.query(`select crear_cuotas(${QUE_VIENE})`);
+    await db.query("select borrar_alumna($1)", [nora]);
+    expect(await monto(await cuota("Nora V.", QUE_VIENE))).toBe(0);
+  });
+});
+
+test("dos pagos de la misma cuota a la vez: entra uno solo", async () => {
+  await db.query("begin");
+  const q = await cuota("Nora V.");
+  await db.query("commit");
+  const total = await monto(q);
+  try {
+    const r = await Promise.all([1, 2, 3, 4].map(async () => {
+      const con = new Client({ connectionString: process.env.BASE_APP_URL });
+      await con.connect();
+      try {
+        await con.query("begin");
+        await soy("duena@aljibe.test", con);
+        await con.query("select cargar_pago($1, $2, hoy(), 'efectivo')", [q, total]);
+        await con.query("commit");
+        return "entró";
+      } catch (e) {
+        return (e as Error).message;
+      } finally {
+        await con.end();
+      }
+    }));
+    expect(r.filter((x) => x === "entró")).toHaveLength(1);
+    expect(r.filter((x) => /ya está paga/.test(x))).toHaveLength(3);
+  } finally {
+    await db.query("delete from pagos where cuota_id = $1", [q]);
+  }
+});
+
+test("los montos se leen como se escriben acá, y lo dudoso no se adivina", () => {
+  expect(["48000", "48.000", "$ 1.250.000", "0"].map(leerMonto)).toEqual([48000, 48000, 1250000, 0]);
+  expect(["48.5", "48,50", "4.80", "-5", "mil", "", "999999999"].map(leerMonto)).toEqual(Array(7).fill(null));
+});
+
+async function entrar(page: Page) {
+  await page.goto("/ingresar");
+  await page.getByLabel("Mail").fill("duena@aljibe.test");
+  await page.getByLabel("Contraseña").fill(process.env.CLAVE_INVENTADA!);
+  await page.getByRole("button", { name: "Ingresar" }).click();
+  await expect(page).toHaveURL(/panel\/hoy/);
+}
+
+test("en el celular carga una parte, el resto, y anula un pago", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await entrar(page);
+  await page.getByRole("link", { name: "Cuotas" }).click();
+  await expect(page.getByRole("region", { name: "Deben de meses anteriores" })).toContainText("Nora V.");
+  const deben = page.getByRole("region", { name: "Deben", exact: true });
+  await deben.getByRole("button", { name: /^Nora V\./ }).click();
+  const panel = page.getByRole("dialog");
+  await panel.getByLabel("Cuánto pagó").fill("20.000");
+  await panel.getByLabel("Cómo pagó").selectOption("efectivo");
+  await panel.getByRole("button", { name: "Cargar pago" }).click();
+  await expect(panel.getByText(/Pago cargado\. Le quedan \$/)).toBeVisible();
+  // El monto sugerido ya es lo que falta.
+  await expect(panel.getByLabel("Cuánto pagó")).toHaveValue("52.000");
+  await panel.getByLabel("Cómo pagó").selectOption("transferencia");
+  await panel.getByRole("button", { name: "Cargar pago" }).click();
+  await expect(page.getByText("Pago cargado. La cuota está paga.").filter({ visible: true }).first()).toBeVisible();
+  await page.getByRole("region", { name: "Al día" }).getByRole("button", { name: /^Nora V\./ }).click();
+  await panel.locator("summary", { hasText: "el pago de $ 20.000" }).click();
+  await panel.getByLabel("Motivo").first().fill("Lo cargué dos veces");
+  await panel.getByRole("button", { name: "Sí, anular el pago" }).first().click();
+  await expect(page.getByText("Pago anulado. Queda en el registro.").filter({ visible: true }).first()).toBeVisible();
+  await deben.getByRole("button", { name: /^Nora V\./ }).click();
+  await expect(panel.getByText("Anulado: Lo cargué dos veces.")).toBeVisible();
+});
+
+test("cambia los precios en Ajustes y crea las cuotas del mes que viene", async ({ page }) => {
+  await entrar(page);
+  await page.goto("/panel/cuenta");
+  await page.getByLabel("1 vez por semana").fill("55.5");
+  await page.getByRole("button", { name: "Guardar precios" }).click();
+  await expect(page.getByText(/Escribí el monto en pesos/)).toBeVisible();
+  await page.getByLabel("1 vez por semana").fill("55.000");
+  await page.getByLabel("No paga los días en pausa").check();
+  await page.getByRole("button", { name: "Guardar precios" }).click();
+  await expect(page.getByText(/Guardamos los precios/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("1 vez por semana")).toHaveValue("55.000");
+  await expect(page.getByLabel("No paga los días en pausa")).toBeChecked();
+  await page.goto("/panel/cuotas?mes=1");
+  await page.getByRole("button", { name: /^Crear cuotas de / }).click();
+  await expect(page.getByText(/Creamos \d+ cuotas\./)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Deben", exact: true })).toContainText("55.000");
+});

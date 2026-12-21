@@ -1,0 +1,102 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { Client } from "pg";
+import { reiniciarSiToca } from "../base/inventados.mjs";
+import { migrar } from "../scripts/migrar.mjs";
+
+// La demo, en su propio servidor y con su propia base.
+test.use({ baseURL: "http://localhost:3200" });
+let db: Client;
+test.beforeAll(async () => {
+  db = new Client({ connectionString: process.env.DEMO_ADMIN_URL });
+  await db.connect();
+});
+test.afterAll(() => db.end());
+
+async function entrar(page: Page, rol: "dueña" | "profe") {
+  await page.goto("/ingresar");
+  await page.getByRole("button", { name: `Entrar como ${rol}` }).click();
+  await expect(page).toHaveURL(/panel\/hoy/);
+}
+const contar = async (sql: string) => (await db.query(sql)).rowCount;
+
+test("se entra con un botón como dueña o como profe, y avisa que es una demo", async ({ page }) => {
+  await page.goto("/ingresar");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expect(page.getByLabel("Contraseña")).toHaveCount(0);
+  await entrar(page, "dueña");
+  await expect(page.getByText("Es una demo con datos inventados")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Cuotas" })).toBeVisible();
+  await page.getByRole("button", { name: "Salir" }).click();
+  await expect(page).toHaveURL(/ingresar/);
+  await entrar(page, "profe");
+  await expect(page.getByRole("link", { name: "Cuotas" })).toHaveCount(0);
+});
+
+test("en la demo no se cambian contraseñas, profes, página ni logo", async ({ page }) => {
+  await entrar(page, "dueña");
+  await page.goto("/panel/cuenta");
+  await expect(page.getByRole("heading", { name: "Cambiar contraseña" })).toHaveCount(0);
+  await page.goto("/panel/pagina");
+  await page.getByLabel("Descripción").fill("Texto de una visita");
+  await page.getByRole("button", { name: "Guardar página" }).click();
+  await expect(page.getByText("En la demo esto no se puede cambiar.")).toBeVisible();
+  for (const ruta of ["sign-in/email", "change-password", "sign-up/email", "update-user", "revoke-sessions"])
+    expect((await page.request.post(`/api/auth/${ruta}`, { data: {}, headers: { origin: "http://localhost:3200" } })).status(), ruta).toBe(404);
+  expect((await page.request.get("/api/auth/get-session")).status()).toBe(404);
+  expect(await contar("select from paginas where descripcion like '%visita%'")).toBe(0);
+});
+
+test("la primera entrada del día borra lo que cargaron las visitas, aunque entren dos a la vez", async ({ browser }) => {
+  const [a, b] = await Promise.all([1, 2].map(async () => (await browser.newContext()).newPage()));
+  const antes = (await db.query("select (select count(*) from alumnas) as alumnas, (select count(*) from estudios) as estudios, (select count(*) from cuotas) as cuotas")).rows[0];
+  await db.query("update alumnas set nombre = 'Cargada por una visita' where id = (select id from alumnas limit 1)");
+  await db.query("update demo set dia = hoy() - 1");
+  // El servidor recuerda que hoy ya lo hizo: se llama a la misma función, como si arrancaran dos copias nuevas.
+  const reiniciar = async () => {
+    const c = new Client({ connectionString: process.env.DEMO_DEMO_URL });
+    await c.connect();
+    try {
+      return await reiniciarSiToca(c);
+    } finally {
+      await c.end();
+    }
+  };
+  expect((await Promise.all([reiniciar(), reiniciar()])).sort()).toEqual([false, true]);
+  expect(await contar("select from alumnas where nombre = 'Cargada por una visita'")).toBe(0);
+  expect((await db.query("select (select count(*) from alumnas) as alumnas, (select count(*) from estudios) as estudios, (select count(*) from cuotas) as cuotas")).rows[0]).toEqual(antes);
+  await Promise.all([entrar(a, "dueña"), entrar(b, "profe")]);
+  await expect(a.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+test("el usuario que reinicia no lee contraseñas ni sesiones, ni cambia la estructura", async () => {
+  const c = new Client({ connectionString: process.env.DEMO_DEMO_URL });
+  await c.connect();
+  for (const sql of ['select * from auth."account"', 'select "token" from auth."session"', 'update auth."user" set "email" = \'x\'',
+    "drop table alumnas", "create table x (a int)", "alter table alumnas disable row level security", "create role x"])
+    await expect(c.query(sql), sql).rejects.toThrow(/permission denied|must be owner/);
+  await c.end();
+});
+
+test("la copia que no es demo no tiene los botones ni deja entrar por ahí", async ({ page }) => {
+  await page.goto(`${process.env.BETTER_AUTH_URL}/ingresar`);
+  await expect(page.getByLabel("Contraseña")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Entrar como/ })).toHaveCount(0);
+});
+
+test("no se instala la demo sobre una base que ya tiene estudios", async () => {
+  const real = new Client({ connectionString: process.env.BASE_ADMIN_URL });
+  await real.connect();
+  await expect(migrar(real, { usuarios: [process.env.DEMO_DEMO_URL], clave: "x", demo: true })).rejects.toThrow(/no es la demo/);
+  expect((await real.query("select to_regclass('public.demo') as t, (select count(*)::int from pg_roles where rolname = 'hc_demo') as n")).rows[0]).toEqual({ t: null, n: 0 });
+  await real.end();
+});
+
+test("si la base corta las conexiones quietas, la app sigue andando", async ({ page }) => {
+  await entrar(page, "dueña");
+  await page.waitForLoadState("networkidle");
+  expect(await contar("select pg_terminate_backend(pid) from pg_stat_activity where usename in ('hc_app', 'hc_auth', 'hc_demo')")).toBeGreaterThan(0);
+  await page.waitForTimeout(300);
+  await page.goto("/panel/semana");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});

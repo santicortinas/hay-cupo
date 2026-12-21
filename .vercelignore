@@ -1,0 +1,14 @@
+# Lo que nunca sube a Vercel. Con este archivo, Vercel no mira .gitignore: tiene que estar todo.
+node_modules
+.next
+.env*
+.datos
+.claude
+.neon
+.vercel
+.impeccable
+test-results
+pruebas
+*.tsbuildinfo
+copias
+portafolio

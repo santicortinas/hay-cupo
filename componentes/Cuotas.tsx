@@ -1,0 +1,157 @@
+"use client";
+import { anularPago, cambiarCuota, cargarPago } from "@/lib/acciones";
+import { diaYMes, enPesos, fecha, pesos, type Cuota } from "@/lib/formato";
+import { Accion } from "./Accion";
+import { Detalle } from "./Detalle";
+
+const cuando = (iso: string) => `${diaYMes(iso.slice(0, 10))} a las ${iso.slice(11, 16)}`;
+const nombreMes = (iso: string) => fecha(iso, { month: "long", year: "numeric" });
+
+function estado(q: Cuota) {
+  if (q.monto === 0) return "No paga este mes";
+  return q.pagado < q.monto ? `Debe ${pesos(q.monto - q.pagado)}` : `Pagó ${pesos(q.monto)}`;
+}
+
+function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
+  const debe = q.monto - q.pagado;
+  return (
+    <div className="acciones-clase">
+      {debe > 0 && (
+        // La clave cambia con cada pago: el monto sugerido vuelve a ser lo que falta.
+        <Accion key={`pago-${debe}`} accion={cargarPago} ocultos={{ cuota: q.id }} boton="Cargar pago">
+          <label>
+            Cuánto pagó
+            <input name="monto" inputMode="numeric" defaultValue={enPesos(debe)} autoComplete="off" required />
+          </label>
+          <label>
+            Cómo pagó
+            <select name="medio" required defaultValue="">
+              <option value="" disabled>
+                Elegí una opción
+              </option>
+              <option value="efectivo">Efectivo</option>
+              <option value="transferencia">Transferencia</option>
+              <option value="tarjeta">Tarjeta</option>
+            </select>
+          </label>
+          <label>
+            Qué día pagó
+            <input name="fecha" type="date" max={hoy} defaultValue={hoy} required />
+          </label>
+        </Accion>
+      )}
+      {q.pagos.length > 0 && (
+        <section aria-labelledby={`pagos-${q.id}`}>
+          <h3 id={`pagos-${q.id}`}>Pagos</h3>
+          <ul className="lista-camas">
+            {q.pagos.map((p) => (
+              <li key={p.id}>
+                <span className="quien">
+                  <strong className={p.anulado ? "anulado" : undefined}>
+                    {pesos(p.monto)}, {p.medio}
+                  </strong>
+                  <small>
+                    {diaYMes(p.fecha)}
+                    {p.quien && `. Lo cargó ${p.quien}`}
+                  </small>
+                  {p.anulado && (
+                    <small>
+                      Anulado: {p.anulado.motivo}. {p.anulado.quien}, {cuando(p.anulado.cuando)}
+                    </small>
+                  )}
+                </span>
+                {!p.anulado && (
+                  <div className="panel-cama">
+                    <Accion
+                      accion={anularPago}
+                      ocultos={{ pago: p.id }}
+                      boton={<>Anular<span className="oculto"> el pago de {pesos(p.monto)}</span></>}
+                      confirmar="Sí, anular el pago"
+                    >
+                      <p>Deja de contar, pero queda en el registro. Si estaba mal cargado, después cargalo de nuevo.</p>
+                      <label>
+                        Motivo
+                        <input name="motivo" maxLength={80} required />
+                      </label>
+                    </Accion>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <details className="plegable">
+        <summary>Cambiar el monto de esta cuota</summary>
+        <Accion key={`monto-${q.monto}`} accion={cambiarCuota} ocultos={{ cuota: q.id }} boton="Guardar monto">
+          <p>Cambia solo este mes. Con 0, no la paga.</p>
+          <label>
+            Monto
+            <input name="monto" inputMode="numeric" defaultValue={enPesos(q.monto)} autoComplete="off" required />
+          </label>
+          <label>
+            Motivo
+            <input name="motivo" maxLength={80} required />
+          </label>
+        </Accion>
+      </details>
+      {q.cambios.length > 0 && (
+        <details className="plegable">
+          <summary>Cambios de monto</summary>
+          <ul className="lista-camas">
+            {q.cambios.map((c, i) => (
+              <li key={i}>
+                <span className="quien">
+                  <strong>
+                    De {pesos(c.antes)} a {pesos(c.despues)}
+                  </strong>
+                  <small>
+                    {c.motivo}. {c.quien}, {cuando(c.cuando)}
+                  </small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+export function Cuotas({ titulo, cuotas, hoy, conMes }: { titulo: string; cuotas: Cuota[]; hoy: string; conMes?: boolean }) {
+  if (!cuotas.length) return null;
+  return (
+    <section className="seccion" aria-label={titulo}>
+      <h2>{titulo}</h2>
+      <ul className="cuotas">
+        {cuotas.map((q) => (
+          <li key={q.id}>
+            <Detalle
+              id={`cuota-${q.id}`}
+              titulo={q.nombre}
+              subtitulo={
+                <>
+                  Cuota de {nombreMes(q.mes)}: {pesos(q.monto)}. {estado(q)}
+                  {q.telefono && <><br />{q.telefono}</>}
+                </>
+              }
+              perezoso
+              className="fila"
+              contenido={<Datos q={q} hoy={hoy} />}
+            >
+              <strong>{q.nombre}</strong>
+              <strong>{estado(q)}</strong>
+              <small>{conMes ? nombreMes(q.mes) : q.pagado > 0 && q.pagado < q.monto ? `Pagó ${pesos(q.pagado)}` : ""}</small>
+              {q.pagado < q.monto && (
+                <small className={q.vencida ? "pronto" : undefined}>
+                  {q.vencida ? "Venció el " : "Vence el "}
+                  {diaYMes(q.vence)}
+                </small>
+              )}
+            </Detalle>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

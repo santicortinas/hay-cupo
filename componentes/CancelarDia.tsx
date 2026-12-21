@@ -1,0 +1,52 @@
+"use client";
+import { cancelarDia, reabrirDia } from "@/lib/acciones";
+import { diaSemana, diaYMes } from "@/lib/formato";
+import { Accion } from "./Accion";
+import { Detalle } from "./Detalle";
+
+const Dias = ({ dias }: { dias: string[] }) => (
+  <select name="dia" required defaultValue="">
+    <option value="" disabled>
+      Elegí un día
+    </option>
+    {dias.map((d) => (
+      <option key={d} value={d}>
+        {diaSemana(d)} {diaYMes(d)}
+      </option>
+    ))}
+  </select>
+);
+
+/** `cancelables`: días de la semana con clases por venir. `cerrados`: días con clases por venir canceladas. */
+export function CancelarDia({ cancelables, cerrados }: { cancelables: string[]; cerrados: string[] }) {
+  const titulo = cancelables.length ? "Cancelar un día" : "Volver a abrir un día";
+  return (
+    <Detalle id="cancelar-dia" titulo={titulo} perezoso className="boton suave" contenido={
+      <div className="acciones-clase">
+        {cancelables.length > 0 && (
+          <Accion accion={cancelarDia} boton="Cancelar el día" confirmar="Sí, cancelar el día" limpiar>
+            <p>Se cancelan todas las clases que quedan ese día y cada alumna fija gana una clase para recuperar.</p>
+            <label>
+              Día
+              <Dias dias={cancelables} />
+            </label>
+            <label>
+              Motivo
+              <input name="motivo" maxLength={80} required />
+            </label>
+          </Accion>
+        )}
+        {cerrados.length > 0 && (
+          <Accion accion={reabrirDia} boton="Volver a abrir el día" limpiar>
+            <label>
+              Día
+              <Dias dias={cerrados} />
+            </label>
+          </Accion>
+        )}
+      </div>
+    }>
+      {titulo}
+    </Detalle>
+  );
+}

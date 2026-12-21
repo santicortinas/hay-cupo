@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "hay-cupo",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "hay-cupo-celular",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "celular"
+      ],
+      "port": 3000
+    }
+  ]
+}

@@ -1,0 +1,201 @@
+"use server";
+import { refresh } from "next/cache";
+import { comoUsuario } from "./base";
+import { leerCandidatas, leerOpciones } from "./consultas";
+import { DEMO, EN_DEMO } from "./demo";
+import { leerMonto, normalizarTelefono, pesos, type Resultado } from "./formato";
+import { exigirMiembro } from "./ingreso";
+
+// Los permisos y las reglas están en las funciones de PostgreSQL: base/*.sql.
+async function ejecutar(sql: string, datos: unknown[], aviso: string | ((r: any) => string)): Promise<Resultado> {
+  const { usuarioId } = await exigirMiembro();
+  let r;
+  try {
+    r = await comoUsuario(usuarioId, async (db) => (await db.query(`select ${sql} as r`, datos)).rows[0].r);
+  } catch (error) {
+    const { code, message } = error as { code?: string; message: string };
+    // P0001 y 42501 son los mensajes que escribimos nosotros para la persona.
+    if (code === "P0001" || (code === "42501" && message.startsWith("Solo la dueña"))) return { error: message };
+    console.error("No se pudo guardar:", code, message);
+    return { error: "No pudimos guardar el cambio. Probá de nuevo." };
+  }
+  refresh();
+  return { aviso: typeof aviso === "string" ? aviso : aviso(r) };
+}
+
+const texto = (d: FormData, campo: string) => {
+  const v = d.get(campo);
+  return typeof v === "string" && v.trim() ? v.trim() : null;
+};
+
+const conChoques = (hecho: string) => (n: number) =>
+  n === 0 ? hecho : `${hecho} En ${n === 1 ? "1 clase" : `${n} clases`} su cama ya la usa otra alumna que recupera.`;
+
+export async function guardarAlumna(_: Resultado, d: FormData) {
+  const escrito = texto(d, "telefono");
+  const telefono = escrito && normalizarTelefono(escrito);
+  if (escrito && !telefono) return { error: "Revisá el teléfono: característica y número, sin 0 ni 15." };
+  const id = texto(d, "alumna");
+  return ejecutar("guardar_alumna($1, $2, $3)", [id, texto(d, "nombre"), telefono], id ? "Guardamos los cambios." : "Alumna agregada.");
+}
+
+export async function pausarAlumna(_: Resultado, d: FormData) {
+  return ejecutar("pausar_alumna($1, $2, $3)", [texto(d, "alumna"), texto(d, "desde"), texto(d, "vuelve")],
+    "Pausa cargada. Sus camas quedan libres hasta que vuelva.");
+}
+
+export async function cambiarVuelta(_: Resultado, d: FormData) {
+  return ejecutar("cambiar_vuelta($1, $2)", [texto(d, "alumna"), texto(d, "vuelve")], conChoques("Cambiamos la fecha de vuelta."));
+}
+
+export async function crearHorario(_: Resultado, d: FormData) {
+  return ejecutar("crear_horario($1, $2, $3, $4)", [texto(d, "dia"), texto(d, "hora"), texto(d, "profe"), texto(d, "camas")],
+    "Horario agregado.");
+}
+
+export async function cambiarHorario(_: Resultado, d: FormData) {
+  return ejecutar("cambiar_horario($1, $2, $3, $4, $5)",
+    [texto(d, "horario"), texto(d, "dia"), texto(d, "hora"), texto(d, "profe"), texto(d, "camas")], (n: number) =>
+      n === 0 ? "Guardamos los cambios."
+        : n === 1 ? "Guardamos los cambios. Una alumna recuperaba en este horario y tiene que elegir otra clase."
+          : `Guardamos los cambios. ${n} alumnas recuperaban en este horario y tienen que elegir otra clase.`);
+}
+
+export async function borrarAlumna(_: Resultado, d: FormData) {
+  return ejecutar("borrar_alumna($1)", [texto(d, "alumna")], "Alumna borrada.");
+}
+
+/** `cuando`: "ahora", "antes" (con la fecha y hora en `avisada`) o "no". */
+export async function cargarFalta(_: Resultado, d: FormData) {
+  const { rol } = await exigirMiembro();
+  const cuando = texto(d, "cuando");
+  const avisada = cuando === "antes" ? texto(d, "avisada") : null;
+  if (cuando === "antes" && !avisada) return { error: "Elegí el día y la hora en que avisó." };
+  return ejecutar("cargar_falta($1, $2, $3)", [texto(d, "lugar"), avisada, cuando === "no"], (recuperacion) =>
+    rol !== "duena" ? "Falta cargada."
+      : recuperacion ? "Falta cargada. Avisó a tiempo: tiene una clase para recuperar."
+        : cuando === "no" ? "Falta cargada. No avisó, así que no la recupera." : "Falta cargada. Avisó tarde, así que no la recupera.");
+}
+
+export async function quitarFalta(_: Resultado, d: FormData) {
+  return ejecutar("quitar_falta($1)", [texto(d, "lugar")], (cama) => `Quitamos la falta. Va a la cama ${cama}.`);
+}
+
+export async function asignar(_: Resultado, d: FormData) {
+  return ejecutar("asignar($1, $2, $3)", [texto(d, "recuperacion"), texto(d, "clase"), texto(d, "cama")],
+    (cama) => `Listo: tiene la cama ${cama}.`);
+}
+
+export async function quitarRecuperacion(_: Resultado, d: FormData) {
+  return ejecutar("quitar_recuperacion($1)", [texto(d, "lugar")], "La sacamos de esta clase. Su recuperación sigue disponible.");
+}
+
+export async function cancelarDia(_: Resultado, d: FormData) {
+  return ejecutar("cancelar_dia($1, $2)", [texto(d, "dia"), texto(d, "motivo")], (n) =>
+    `Día cancelado. ${n === 1 ? "Dimos 1 clase" : `Dimos ${n} clases`} para recuperar.`);
+}
+
+export async function reabrirDia(_: Resultado, d: FormData) {
+  return ejecutar("reabrir_dia($1)", [texto(d, "dia")], "Las clases de ese día están abiertas de nuevo.");
+}
+
+export async function guardarReglas(_: Resultado, d: FormData) {
+  return ejecutar("guardar_reglas($1, $2, $3)", [texto(d, "horas"), texto(d, "dias"), texto(d, "max")],
+    "Guardamos las reglas. Valen para las faltas nuevas.");
+}
+
+const MONTO = { error: "Escribí el monto en pesos, sin centavos. Por ejemplo: 48.000." };
+
+export async function guardarCobros(_: Resultado, d: FormData) {
+  const escritos = ["una", "dos", "tres"].map((c) => texto(d, c));
+  const precios = escritos.map((e) => e && leerMonto(e));
+  if (precios.some((p, i) => escritos[i] && p === null)) return MONTO;
+  return ejecutar("guardar_cobros($1, $2, $3, $4)", [...precios, texto(d, "pausa") === "si"],
+    "Guardamos los precios. Valen para las cuotas que crees desde ahora.");
+}
+
+export async function crearCuotas(_: Resultado, d: FormData) {
+  return ejecutar("crear_cuotas($1)", [texto(d, "mes")], (n) =>
+    n === 0 ? "Ya estaban todas creadas." : n === 1 ? "Creamos 1 cuota." : `Creamos ${n} cuotas.`);
+}
+
+export async function cargarPago(_: Resultado, d: FormData) {
+  const monto = leerMonto(texto(d, "monto") ?? "");
+  if (monto === null) return MONTO;
+  return ejecutar("cargar_pago($1, $2, $3, $4)", [texto(d, "cuota"), monto, texto(d, "fecha"), texto(d, "medio")], (resta) =>
+    resta ? `Pago cargado. Le quedan ${pesos(resta)}.` : "Pago cargado. La cuota está paga.");
+}
+
+export async function anularPago(_: Resultado, d: FormData) {
+  return ejecutar("anular_pago($1, $2)", [texto(d, "pago"), texto(d, "motivo")], "Pago anulado. Queda en el registro.");
+}
+
+export async function cambiarCuota(_: Resultado, d: FormData) {
+  const monto = leerMonto(texto(d, "monto") ?? "");
+  if (monto === null) return MONTO;
+  return ejecutar("cambiar_cuota($1, $2, $3)", [texto(d, "cuota"), monto, texto(d, "motivo")], "Cambiamos el monto.");
+}
+
+// La página y el logo se ven sin ingresar: en la demo nadie puede escribir ahí.
+export async function guardarPagina(_: Resultado, d: FormData) {
+  if (DEMO) return EN_DEMO;
+  const escrito = texto(d, "whatsapp");
+  const whatsapp = escrito && normalizarTelefono(escrito);
+  if (escrito && !whatsapp) return { error: "Revisá el WhatsApp: característica y número, sin 0 ni 15." };
+  const publicada = d.has("publicada");
+  return ejecutar("guardar_pagina($1, $2, $3, $4, $5, $6)",
+    [publicada, texto(d, "descripcion"), texto(d, "direccion"), whatsapp, texto(d, "color")?.toLowerCase(), d.has("precios")],
+    publicada ? "Guardamos la página. Está publicada." : "Guardamos la página. Todavía no está publicada.");
+}
+
+/** Sin archivo, quita el logo. */
+export async function guardarLogo(_: Resultado, d: FormData) {
+  if (DEMO) return EN_DEMO;
+  const logo = d.get("logo");
+  if (logo === null) return ejecutar("guardar_logo($1)", [null], "Quitamos el logo.");
+  if (typeof logo === "string" || !logo.size) return { error: "Elegí una imagen." };
+  if (logo.size > 200 * 1024) return { error: "El logo pesa más de 200 KB. Elegí uno más liviano." };
+  return ejecutar("guardar_logo($1)", [Buffer.from(await logo.arrayBuffer())], "Guardamos el logo.");
+}
+
+export async function clavePropia() {
+  await ejecutar("clave_propia()", [], "");
+}
+
+const ID = /^[0-9a-f-]{36}$/i;
+
+// Lecturas que se piden al abrir un panel. RLS decide qué ve cada una: a la profe le llegan vacías.
+export async function buscarLugares(recuperacion: string) {
+  const { usuarioId } = await exigirMiembro();
+  return ID.test(recuperacion) ? leerOpciones(usuarioId, recuperacion) : null;
+}
+
+export async function buscarCandidatas(clase: string) {
+  const { usuarioId } = await exigirMiembro();
+  return ID.test(clase) ? leerCandidatas(usuarioId, clase) : [];
+}
+
+export async function terminarHorario(_: Resultado, d: FormData) {
+  return ejecutar("terminar_horario($1)", [texto(d, "horario")], "Horario dado de baja.");
+}
+
+export async function ponerFija(_: Resultado, d: FormData) {
+  return ejecutar("poner_fija($1, $2, $3)", [texto(d, "horario"), texto(d, "cama"), texto(d, "alumna")], conChoques("Ya tiene su cama fija."));
+}
+
+export async function sacarFija(_: Resultado, d: FormData) {
+  return ejecutar("sacar_fija($1, $2)", [texto(d, "horario"), texto(d, "alumna")], "Cama liberada.");
+}
+
+export async function cancelarClase(_: Resultado, d: FormData) {
+  return ejecutar("cancelar_clase($1, $2)", [texto(d, "clase"), texto(d, "motivo")], (n) =>
+    n === 0 ? "Clase cancelada." : `Clase cancelada. ${n === 1 ? "1 alumna tiene" : `${n} alumnas tienen`} una clase para recuperar.`);
+}
+
+export async function reabrirClase(_: Resultado, d: FormData) {
+  return ejecutar("reabrir_clase($1)", [texto(d, "clase")], "La clase está abierta de nuevo.");
+}
+
+export async function cambiarProfe(_: Resultado, d: FormData) {
+  return ejecutar("cambiar_profe($1, $2)", [texto(d, "clase"), texto(d, "profe")], "Cambiamos la profe de esta fecha.");
+}

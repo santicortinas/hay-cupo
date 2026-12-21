@@ -1,0 +1,252 @@
+import { expect, test, type Page } from "@playwright/test";
+import { Client } from "pg";
+
+// Las pruebas ingresan muchas veces seguidas: sin esto las frena el límite de intentos.
+test.beforeEach(async () => {
+  const admin = new Client({ connectionString: process.env.BASE_ADMIN_URL });
+  await admin.connect();
+  await admin.query('delete from auth."rateLimit"');
+  await admin.end();
+});
+
+async function ingresar(page: Page, mail: string, clave = process.env.CLAVE_INVENTADA!) {
+  await page.goto("/ingresar");
+  await page.getByLabel("Mail").fill(mail);
+  await page.getByLabel("Contraseña").fill(clave);
+  await page.getByRole("button", { name: "Ingresar" }).click();
+}
+
+test("la dueña ingresa, abre una clase, la cierra con Escape y sale", async ({ page }) => {
+  await ingresar(page, "duena@aljibe.test");
+  await expect(page).toHaveURL(/panel\/hoy/);
+  await page.getByRole("link", { name: "Semana" }).click();
+  const clase = page.getByRole("button", { name: /08:00 Romina/ }).last();
+  await clase.click();
+  await expect(page.getByRole("dialog")).toContainText("Con Romina");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(clase).toBeFocused();
+  await page.getByRole("button", { name: "Salir" }).click();
+  await expect(page).toHaveURL(/ingresar/);
+  await page.goto("/panel/hoy");
+  await expect(page).toHaveURL(/ingresar/);
+});
+
+test("la profe no tiene Cuotas ni recuperaciones en su menú", async ({ page }) => {
+  await ingresar(page, "belen@aljibe.test");
+  await expect(page.getByRole("link", { name: "Semana" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Cuotas" })).toHaveCount(0);
+  await expect(page.getByText("Para recuperar")).toHaveCount(0);
+});
+
+test("en celular, Hoy muestra arriba cuántas clases hay para recuperar", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await ingresar(page, "duena@aljibe.test");
+  const atajo = page.getByRole("link", { name: /^\d+ clases? para recuperar$/ });
+  await expect(atajo).toBeInViewport();
+  const menu = (await page.getByRole("navigation", { name: "Principal" }).boundingBox())!;
+  expect(menu.y + menu.height).toBe(812);
+  const cantidad = Number((await atajo.innerText()).match(/\d+/)![0]);
+  await expect(page.locator("#recuperan li")).toHaveCount(cantidad);
+  await atajo.click();
+  await expect(page.getByRole("heading", { name: "Para recuperar" })).toBeInViewport();
+});
+
+test("una contraseña equivocada avisa, y muchos intentos se frenan", async ({ page }) => {
+  await ingresar(page, "duena@aljibe.test", "equivocada");
+  await expect(page.getByRole("alert").filter({ hasText: "no coinciden" })).toBeVisible();
+  const intento = () =>
+    page.request.post("/api/auth/sign-in/email", {
+      data: { email: "duena@aljibe.test", password: "equivocada" },
+      headers: { origin: process.env.BETTER_AUTH_URL! },
+    });
+  const estados = [];
+  for (let i = 0; i < 11; i++) estados.push((await intento()).status());
+  expect(estados).toContain(429);
+});
+
+test("la dueña agrega una alumna, le da una cama, la pausa y vuelve a abrir una clase cancelada", async ({ page }) => {
+  await ingresar(page, "duena@zaguan.test");
+  await expect(page).toHaveURL(/panel\/hoy/);
+  await page.goto("/panel/alumnas");
+  await page.getByRole("button", { name: "Agregar alumna" }).click();
+  const dialogo = page.getByRole("dialog");
+  await dialogo.getByLabel("Nombre").fill("Zulma A.");
+  await dialogo.getByRole("button", { name: "Guardar alumna" }).click();
+  await expect(dialogo.getByRole("alert")).toContainText("Ya hay una alumna con ese nombre");
+  // El error no borra lo escrito.
+  await expect(dialogo.getByLabel("Nombre")).toHaveValue("Zulma A.");
+  await dialogo.getByLabel("Nombre").fill("Quimey P.");
+  await dialogo.getByRole("button", { name: "Guardar alumna" }).click();
+  await expect(dialogo.getByRole("status").first()).toHaveText("Alumna agregada.");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/panel/horarios");
+  const lunes = page.getByRole("region", { name: "Lunes" });
+  await lunes.getByRole("button", { name: "Libre" }).click();
+  await lunes.getByLabel("Alumna fija en la cama 3").selectOption({ label: "Quimey P." });
+  await lunes.getByRole("button", { name: "Dejar como fija" }).click();
+  await expect(page.getByText("Ya tiene su cama fija.")).toBeInViewport();
+  await expect(lunes.getByRole("button", { name: "Quimey P." })).toBeVisible();
+
+  await page.goto("/panel/semana?semana=2");
+  const clase = page.getByRole("button", { name: /09:00 Graciela/ });
+  await expect(clase).toContainText("Completa");
+  await clase.click();
+  await dialogo.getByText("Cancelar esta clase").click();
+  await dialogo.getByLabel("Motivo").fill("Feriado");
+  await dialogo.getByRole("button", { name: "Sí, cancelar la clase" }).click();
+  await expect(dialogo.getByRole("status").first()).toHaveText("Clase cancelada. 4 alumnas tienen una clase para recuperar.");
+  await expect(dialogo.getByRole("status").first()).toBeInViewport();
+  await dialogo.getByRole("button", { name: "Volver a abrir la clase" }).click();
+  await expect(dialogo.getByRole("status").first()).toHaveText("La clase está abierta de nuevo.");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/panel/alumnas");
+  await page.getByLabel("Buscar por nombre").fill("quimey");
+  await page.getByRole("button", { name: /Quimey P\./ }).click();
+  const hoy = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+  const enUnMes = new Date(Date.parse(hoy) + 30 * 86_400_000).toISOString().slice(0, 10);
+  await dialogo.getByLabel("Para desde").fill(hoy);
+  await dialogo.getByLabel("Vuelve el").fill(enUnMes);
+  await dialogo.getByRole("button", { name: "Pausar" }).click();
+  await expect(dialogo.getByRole("status").first()).toContainText("Pausa cargada");
+  await expect(dialogo.getByLabel("Vuelve el")).toHaveValue(enUnMes);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: /Quimey P\./ })).toContainText("En pausa hasta el");
+  await page.goto("/panel/semana?semana=2");
+  await expect(page.getByRole("button", { name: /09:00 Graciela/ })).toContainText("1 libre");
+});
+
+const abrirClase = async (page: Page, semana: number, clase: RegExp, dia?: RegExp) => {
+  await page.goto(`/panel/semana?semana=${semana}`);
+  // En el celular la semana muestra un día por vez.
+  if (dia) await page.getByRole("button", { name: dia }).click();
+  await page.getByRole("button", { name: clase }).filter({ visible: true }).first().click();
+  return page.getByRole("dialog");
+};
+
+test("la dueña carga una falta en el celular, ve los lugares, asigna uno y tiene el mensaje de WhatsApp listo", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await ingresar(page, "duena@aljibe.test");
+  await expect(page).toHaveURL(/panel\/hoy/);
+  const clase = await abrirClase(page, 1, /09:00 Tomás/, /^Mar /);
+  await clase.getByRole("button", { name: "Cargar falta de Celia N." }).click();
+  await expect(clase.getByRole("radio", { name: "Avisó ahora" })).toBeChecked();
+  await expect(clase.getByRole("radio", { name: "No avisó" })).toHaveCount(0);
+  await clase.getByRole("button", { name: "Guardar falta" }).click();
+  await expect(clase.getByText("tiene una clase para recuperar", { exact: false }).first()).toBeVisible();
+  // El panel con los lugares se abre solo.
+  const whatsapp = clase.getByRole("link", { name: "Escribirle por WhatsApp" });
+  await expect(whatsapp).toHaveAttribute("href", /^https:\/\/wa\.me\/549\d+\?text=Hola%20Celia/);
+  await clase.getByRole("button", { name: /^Asignar (Lunes|Martes|Miércoles|Jueves|Viernes|Sábado)/ }).first().click();
+  await expect(clase.getByRole("status").filter({ hasText: "Listo: tiene la cama" })).toBeVisible();
+  await expect(whatsapp).toHaveCount(0);
+  await clase.getByText("Registro de cambios").click();
+  await expect(clase.getByText("Falta cargada: Celia N.")).toBeVisible();
+});
+
+test("desde Hoy se busca lugar, y el aviso queda aunque la fila desaparezca", async ({ page }) => {
+  await ingresar(page, "duena@aljibe.test");
+  const filas = page.locator("#recuperan li:has(button)");
+  await expect(filas.first()).toBeVisible();
+  // Vera es la que vence antes: la primera de la lista.
+  await page.getByRole("button", { name: "Buscar lugar para Vera T." }).first().click();
+  const asignar = page.getByRole("dialog").getByRole("button", { name: /^Asignar / }).first();
+  await asignar.click();
+  await expect(page.getByText(/Listo: tiene la cama \d/).filter({ visible: true }).first()).toBeVisible();
+});
+
+test("la dueña cancela un día entero y lo vuelve a abrir", async ({ page }) => {
+  await ingresar(page, "duena@aljibe.test");
+  await expect(page).toHaveURL(/panel\/hoy/);
+  await page.goto("/panel/semana?semana=3");
+  await page.getByRole("button", { name: "Cancelar un día" }).click();
+  const panel = page.getByRole("dialog");
+  await panel.locator("summary", { hasText: "Cancelar el día" }).click();
+  await panel.getByLabel("Día").first().selectOption({ index: 6 });
+  await panel.getByLabel("Motivo").fill("Feriado");
+  await panel.getByRole("button", { name: "Sí, cancelar el día" }).click();
+  await expect(panel.getByText(/Día cancelado\. Dimos \d+ clases para recuperar\./)).toBeVisible();
+  // No queda otro día elegido, a un toque de cancelarlo sin querer.
+  await expect(panel.getByLabel("Día").first()).toHaveValue("");
+  await expect(panel.getByRole("button", { name: "Volver a abrir el día" })).toBeVisible();
+  await panel.getByLabel("Día").last().selectOption({ index: 1 });
+  await panel.getByRole("button", { name: "Volver a abrir el día" }).click();
+  await expect(panel.getByText("Las clases de ese día están abiertas de nuevo.")).toBeVisible();
+});
+
+test("la dueña agrega una profe; ella entra, cambia su contraseña, y al sacarla no entra más", async ({ page, browser }) => {
+  await ingresar(page, "duena@aljibe.test");
+  await page.getByRole("link", { name: "Ajustes" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Ajustes" })).toBeVisible();
+  await page.getByLabel("Nombre").fill("Carmen");
+  await page.getByLabel("Mail").fill("carmen@aljibe.test");
+  await page.getByRole("button", { name: "Agregar profe" }).click();
+  const provisoria = await page.locator(".clave-nueva code").innerText();
+  expect(provisoria).toHaveLength(12);
+  await page.reload();
+  await expect(page.locator(".clave-nueva")).toHaveCount(0);
+
+  const otra = await (await browser.newContext()).newPage();
+  await ingresar(otra, "carmen@aljibe.test", provisoria);
+  await expect(otra.getByText("Estás usando una contraseña provisoria.")).toBeVisible();
+  await otra.getByRole("link", { name: "Cambiala." }).click();
+  await expect(otra.getByRole("heading", { level: 1, name: "Mi cuenta" })).toBeVisible();
+  await expect(otra.getByText("Reglas para recuperar")).toHaveCount(0);
+  await otra.getByLabel("Contraseña actual").fill("no-es-esta");
+  await otra.getByLabel("Contraseña nueva").fill(`${provisoria}-propia`);
+  await otra.getByRole("button", { name: "Cambiar contraseña" }).click();
+  await expect(otra.getByText("La contraseña actual no es esa.")).toBeVisible();
+  await otra.getByLabel("Contraseña actual").fill(provisoria);
+  await otra.getByRole("button", { name: "Cambiar contraseña" }).click();
+  await expect(otra.getByText("Cambiaste la contraseña.")).toBeVisible();
+  await expect(otra.getByText("Estás usando una contraseña provisoria.")).toHaveCount(0);
+
+  const fila = page.locator(".profes > li", { hasText: "Carmen" });
+  await fila.locator("summary", { hasText: "Darle una contraseña nueva" }).click();
+  await fila.getByRole("button", { name: "Sí, darle una contraseña nueva" }).click();
+  await expect(page.locator(".clave-nueva code")).toBeVisible();
+  // La sesión que tenía abierta se cierra.
+  await otra.goto("/panel/hoy");
+  await expect(otra).toHaveURL(/ingresar/);
+
+  const nueva = await page.locator(".clave-nueva code").innerText();
+  await fila.locator("summary", { hasText: "Sacar del estudio" }).click();
+  await fila.getByRole("button", { name: "Sí, sacar del estudio" }).click();
+  await expect(fila).toHaveCount(0);
+  await ingresar(otra, "carmen@aljibe.test", nueva);
+  await expect(otra.getByRole("alert").filter({ hasText: /./ })).toBeVisible();
+  await expect(otra).toHaveURL(/ingresar/);
+});
+
+test("la profe carga una falta y nada de lo que recibe habla de recuperaciones", async ({ page }) => {
+  await ingresar(page, "tomas@aljibe.test");
+  await expect(page).toHaveURL(/panel\/hoy/);
+  const recibido: string[] = [];
+  page.on("response", async (r) => {
+    if (/text|x-component/.test(r.headers()["content-type"] ?? "") && r.url().includes("/panel")) recibido.push(await r.text().catch(() => ""));
+  });
+  const clase = await abrirClase(page, 2, /09:00 Tomás/);
+  await expect(clase.getByRole("button", { name: /Asignar|Buscar lugar/ })).toHaveCount(0);
+  await clase.getByRole("button", { name: "Cargar falta de Rosa T." }).click();
+  await clase.getByRole("button", { name: "Guardar falta" }).click();
+  await expect(clase.getByText("Falta cargada.", { exact: true }).first()).toBeVisible();
+  await expect(clase.getByText(/A tiempo|Tarde/)).toHaveCount(0);
+  await page.goto("/panel/semana");
+  await page.waitForLoadState("networkidle");
+  const todo = recibido.join("");
+  expect(todo).toContain("Rosa T.");
+  expect(todo).not.toMatch(/estado\\?":\\?"recupera|aTiempo\\?":(true|false)|recuperacion\\?":\\?"/);
+});
+
+test("la dueña borra una alumna", async ({ page }) => {
+  await ingresar(page, "duena@aljibe.test");
+  await page.getByRole("link", { name: "Alumnas" }).click();
+  await page.getByRole("button", { name: /Zoe T\./ }).click();
+  const ficha = page.getByRole("dialog");
+  await ficha.locator("summary", { hasText: "Borrar alumna" }).click();
+  await ficha.getByRole("button", { name: "Sí, borrar" }).click();
+  await expect(page.getByText("Alumna borrada.").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Zoe T\./ })).toHaveCount(0);
+});

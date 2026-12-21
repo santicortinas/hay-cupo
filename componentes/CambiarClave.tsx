@@ -1,0 +1,53 @@
+"use client";
+import { startTransition, use, useActionState, useRef } from "react";
+import { clavePropia } from "@/lib/acciones";
+import { Avisar } from "./Avisos";
+
+export function CambiarClave() {
+  const avisar = use(Avisar);
+  const form = useRef<HTMLFormElement>(null);
+  const [error, enviar, enviando] = useActionState(async (_: string, datos: FormData) => {
+    avisar("");
+    const nueva = String(datos.get("nueva"));
+    if (nueva.length < 8) return "La contraseña nueva tiene que tener al menos 8 caracteres.";
+    // Va por la ruta de Better Auth y no por una acción, porque ahí se aplica el límite de intentos.
+    const r = await fetch("/api/auth/change-password", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ currentPassword: datos.get("actual"), newPassword: nueva, revokeOtherSessions: true }),
+    }).catch(() => null);
+    if (r?.ok) {
+      await clavePropia();
+      form.current?.reset();
+      avisar("Cambiaste la contraseña.");
+      return "";
+    }
+    if (r?.status === 429) return "Hubo demasiados intentos. Esperá un minuto y probá de nuevo.";
+    if (r && r.status < 500) return "La contraseña actual no es esa.";
+    return "No pudimos conectarnos. Revisá tu internet y probá de nuevo.";
+  }, "");
+  return (
+    <form
+      ref={form}
+      className="formulario"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const datos = new FormData(e.currentTarget);
+        startTransition(() => enviar(datos));
+      }}
+    >
+      <label>
+        Contraseña actual
+        <input name="actual" type="password" autoComplete="current-password" required />
+      </label>
+      <label>
+        Contraseña nueva
+        <input name="nueva" type="password" autoComplete="new-password" minLength={8} required />
+      </label>
+      <p role="alert">{error}</p>
+      <button className="boton" disabled={enviando}>
+        {enviando ? "Guardando" : "Cambiar contraseña"}
+      </button>
+    </form>
+  );
+}

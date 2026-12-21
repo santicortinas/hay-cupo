@@ -1,0 +1,27 @@
+import "server-only";
+import { headers } from "next/headers";
+import { cache } from "react";
+import { comoUsuario } from "./base";
+import { auth } from "./ingreso";
+
+export type Pagina = {
+  nombre: string; publicada: boolean; descripcion: string | null; direccion: string | null; whatsapp: string | null;
+  color: string; logo: number | null; horarios: { dia: number; horas: string[] }[]; precios: (number | null)[] | null;
+};
+
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+// Sin ingresar va vacío, y la base solo devuelve lo publicado.
+const visitante = async () => (await auth.api.getSession({ headers: await headers() }))?.user.id ?? "";
+
+export const leerPagina = cache(async (slug: string) => {
+  if (!SLUG.test(slug)) return null;
+  return comoUsuario(await visitante(), async (db) =>
+    (await db.query<{ p: Pagina | null }>("select pagina_publica($1) as p", [slug])).rows[0]?.p ?? null);
+});
+
+export async function leerLogo(slug: string, version: string) {
+  if (!SLUG.test(slug) || !/^\d{1,15}$/.test(version)) return null;
+  return comoUsuario(await visitante(), async (db) =>
+    (await db.query<{ logo: Buffer; tipo: string; publicada: boolean }>("select * from logo_publico($1, $2)", [slug, version])).rows[0] ?? null);
+}

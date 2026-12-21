@@ -1,0 +1,106 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import imagen from "@/app/ingresar/estudio.jpg";
+import { DIAS, letraSobre, pesos } from "@/lib/formato";
+import { MARCA } from "@/lib/marca";
+import { leerPagina } from "@/lib/pagina";
+
+export async function generateMetadata({ params }: PageProps<"/[estudio]">): Promise<Metadata> {
+  const p = await leerPagina((await params).estudio);
+  if (!p) return {};
+  const description = p.descripcion ?? `Horarios y contacto de ${p.nombre}.`;
+  return {
+    title: { absolute: p.nombre },
+    description,
+    openGraph: { title: p.nombre, description, locale: "es_AR", type: "website" },
+    robots: p.publicada ? undefined : { index: false },
+  };
+}
+
+export default async function PaginaPublica({ params }: PageProps<"/[estudio]">) {
+  const { estudio } = await params;
+  const p = await leerPagina(estudio);
+  if (!p) notFound();
+  const escribir = p.whatsapp &&
+    `https://wa.me/${p.whatsapp.slice(1)}?text=${encodeURIComponent(`Hola! Vi la página de ${p.nombre} y quiero consultar por las clases.`)}`;
+  const precios = (["1 vez por semana", "2 veces por semana", "3 veces por semana o más"] as const)
+    .flatMap((cuando, i) => (p.precios?.[i] ? [{ cuando, monto: p.precios[i] }] : []));
+  return (
+    <div className="publica" style={{ "--color": p.color, "--letra": letraSobre(p.color) } as React.CSSProperties}>
+      {!p.publicada && (
+        <p className="sin-publicar">
+          Todavía no está publicada: solo la ves vos. <Link href="/panel/pagina">Editar</Link>
+        </p>
+      )}
+      <main>
+        <header className="portada">
+          <div className="portada-texto">
+            {/* El nombre ya está en el título de al lado. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {p.logo && <img className="logo" src={`/${estudio}/logo?v=${p.logo}`} alt="" />}
+            <h1>{p.nombre}</h1>
+            {p.descripcion && <p>{p.descripcion}</p>}
+            {escribir && (
+              <a className="boton" href={escribir} target="_blank" rel="noopener noreferrer">
+                Escribir por WhatsApp
+              </a>
+            )}
+          </div>
+          <div className="portada-foto">
+            <Image src={imagen} alt="" fill preload placeholder="blur" sizes="(min-width: 960px) 50vw, 100vw" />
+            <small>Imagen ilustrativa</small>
+          </div>
+        </header>
+        <div className="publica-datos">
+          {p.horarios.length > 0 && (
+            <section aria-labelledby="t-horarios">
+              <h2 id="t-horarios">Horarios</h2>
+              <dl>
+                {p.horarios.map((h) => (
+                  <div key={h.dia}>
+                    <dt>{DIAS[h.dia - 1]}</dt>
+                    <dd className="horas">
+                      {h.horas.map((hora) => (
+                        <span key={hora}>{hora}</span>
+                      ))}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+          {precios.length > 0 && (
+            <section aria-labelledby="t-precios">
+              <h2 id="t-precios">Precios por mes</h2>
+              <dl>
+                {precios.map((x) => (
+                  <div key={x.cuando}>
+                    <dt>{x.cuando}</dt>
+                    <dd>{pesos(x.monto)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+          {p.direccion && (
+            <section aria-labelledby="t-donde">
+              <h2 id="t-donde">Dónde queda</h2>
+              <p>{p.direccion}</p>
+              <a
+                className="boton suave"
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.direccion)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Ver en el mapa
+              </a>
+            </section>
+          )}
+        </div>
+      </main>
+      <footer>Página hecha con {MARCA}</footer>
+    </div>
+  );
+}

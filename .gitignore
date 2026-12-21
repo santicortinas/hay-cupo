@@ -1,0 +1,12 @@
+node_modules
+.next
+.env*
+!.env.example
+next-env.d.ts
+*.tsbuildinfo
+.impeccable
+.datos
+test-results
+.neon
+.vercel
+copias
