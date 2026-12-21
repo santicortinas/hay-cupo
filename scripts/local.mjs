@@ -5,12 +5,13 @@
 //   pruebas: node scripts/local.mjs prueba   (base nueva que se borra al terminar)
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { networkInterfaces } from "node:os";
 import { loadEnvFile } from "node:process";
 import EmbeddedPostgres from "embedded-postgres";
 import pg from "pg";
+import * as webpush from "web-push";
 import { migrar } from "./migrar.mjs";
 
 const demo = process.argv[2] === "demo";
@@ -47,6 +48,12 @@ CLAVE_INVENTADA=${randomBytes(6).toString("hex")}
     );
   }
   loadEnvFile(".env.local");
+  // Para los avisos al celular. Se agregan una vez: si cambian, hay que activar los avisos de nuevo.
+  if (!process.env.AVISOS_PRIVADA) {
+    const { publicKey, privateKey } = webpush.generateVAPIDKeys();
+    appendFileSync(".env.local", `AVISOS_PUBLICA=${publicKey}\nAVISOS_PRIVADA=${privateKey}\n`);
+    loadEnvFile(".env.local");
+  }
 }
 if (celular) {
   // La red de tu casa; se saltean las internas de programas como Docker o WSL.

@@ -75,8 +75,9 @@ export type Alumna = {
   /** Hasta cuándo puede usar cada clase que tiene para recuperar. */
   recuperar: string[];
   debe: number;
-  /** Cuándo se creó su enlace para entrar. */
-  enlace: string | null;
+  /** Cuándo se creó la invitación que todavía no usó. */
+  invitada: string | null;
+  cuenta: boolean;
 };
 
 /** Lo que ve la alumna en /mi. */

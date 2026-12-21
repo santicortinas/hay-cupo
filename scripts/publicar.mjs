@@ -8,6 +8,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { loadEnvFile } from "node:process";
 import { hashPassword } from "better-auth/crypto";
 import pg from "pg";
+import * as webpush from "web-push";
 import { migrar } from "./migrar.mjs";
 
 const demo = process.argv[2] !== "real";
@@ -42,11 +43,15 @@ const url = (variable, usuario) => {
   const antes = process.env[variable];
   return antes && new URL(antes).host === u.host && new URL(antes).pathname === u.pathname ? antes : u.href;
 };
+const avisos = webpush.generateVAPIDKeys();
 const variables = {
   BASE_APP_URL: url("BASE_APP_URL", "hc_app"),
   BASE_AUTH_URL: url("BASE_AUTH_URL", "hc_auth"),
   BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? clave(),
   BETTER_AUTH_URL: BETTER_AUTH_URL ?? "",
+  // Para los avisos al celular. Si cambian, cada alumna los tiene que activar de nuevo.
+  AVISOS_PUBLICA: process.env.AVISOS_PRIVADA ? process.env.AVISOS_PUBLICA : avisos.publicKey,
+  AVISOS_PRIVADA: process.env.AVISOS_PRIVADA ?? avisos.privateKey,
   // Lo que enciende los botones sin contraseña y el borrado diario: nunca en la app real.
   ...(demo && { BASE_DEMO_URL: url("BASE_DEMO_URL", "hc_demo"), CLAVE_INVENTADA: process.env.CLAVE_INVENTADA ?? clave(), DEMO: "1" }),
 };

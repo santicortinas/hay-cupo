@@ -115,6 +115,8 @@ button { cursor: pointer; }
 .paginas .boton:disabled { cursor: default; }
 .enlace { display: block; min-height: 44px; padding: 0; border: 0; background: none; color: var(--tinta); font-weight: 500; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 /* Panel de la alumna */
+@media (display-mode: standalone) { .en-navegador { display: none; } }
+.en-navegador p + p { margin-top: 0.5rem; }
 .mi { width: 100%; max-width: 620px; margin: 0 auto; padding: 1rem 1rem 3rem; }
 .mi h1 { margin-bottom: 1.25rem; }
 .mi-arriba { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; font-weight: 600; }

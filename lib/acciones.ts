@@ -1,11 +1,12 @@
 "use server";
 import { randomBytes } from "node:crypto";
 import { huella } from "./alumna";
+import { comoUsuario } from "./base";
 import { leerCandidatas, leerOpciones } from "./consultas";
 import { DEMO, EN_DEMO } from "./demo";
 import { ejecutarComo } from "./ejecutar";
 import { leerMonto, normalizarTelefono, pesos, type Resultado } from "./formato";
-import { exigirMiembro } from "./ingreso";
+import { auth, exigirMiembro } from "./ingreso";
 
 async function ejecutar(sql: string, datos: unknown[], aviso: string | ((r: any) => string)): Promise<Resultado> {
   return ejecutarComo((await exigirMiembro()).usuarioId, sql, datos, aviso);
@@ -47,10 +48,6 @@ export async function cambiarHorario(_: Resultado, d: FormData) {
       n === 0 ? "Guardamos los cambios."
         : n === 1 ? "Guardamos los cambios. Una alumna recuperaba en este horario y tiene que elegir otra clase."
           : `Guardamos los cambios. ${n} alumnas recuperaban en este horario y tienen que elegir otra clase.`);
-}
-
-export async function borrarAlumna(_: Resultado, d: FormData) {
-  return ejecutar("borrar_alumna($1)", [texto(d, "alumna")], "Alumna borrada.");
 }
 
 /** `cuando`: "ahora", "antes" (con la fecha y hora en `avisada`) o "no". */
@@ -188,13 +185,30 @@ export async function cambiarProfe(_: Resultado, d: FormData) {
   return ejecutar("cambiar_profe($1, $2)", [texto(d, "clase"), texto(d, "profe")], "Cambiamos la profe de esta fecha.");
 }
 
-/** El enlace se muestra una sola vez: en la base queda su huella. */
-export async function crearEnlace(_: Resultado, d: FormData): Promise<Resultado> {
+/** La invitación se muestra una sola vez: en la base queda su huella. */
+export async function crearInvitacion(_: Resultado, d: FormData): Promise<Resultado> {
   const clave = randomBytes(32).toString("base64url");
   // Va después del #: el navegador no lo manda al servidor, así no queda en registros.
   return ejecutar("dar_acceso($1, $2)", [texto(d, "alumna"), huella(clave)], `${process.env.BETTER_AUTH_URL}/mi/entrar#${clave}`);
 }
 
-export async function quitarEnlace(_: Resultado, d: FormData) {
-  return ejecutar("dar_acceso($1, null)", [texto(d, "alumna")], "Anulamos su enlace. Ya no puede entrar.");
+/** Hace el cambio y después borra la cuenta de ingreso de la alumna, si tenía. */
+async function sinCuenta(d: FormData, cambio: string, aviso: string): Promise<Resultado> {
+  const { usuarioId } = await exigirMiembro();
+  const alumna = texto(d, "alumna");
+  const usuario = (await comoUsuario(usuarioId, (db) =>
+    db.query<{ usuario_id: string }>("select usuario_id from cuentas_alumna where alumna_id::text = $1", [alumna]))).rows[0]?.usuario_id;
+  const r = await ejecutar(cambio, [alumna], aviso);
+  // En la demo queda, para el próximo «Entrar como alumna».
+  if (usuario && r?.aviso && !DEMO) await (await auth.$context).internalAdapter.deleteUser(usuario).catch((e) => console.error("Cuenta sin borrar:", e.message));
+  return r;
+}
+
+export async function quitarAcceso(_: Resultado, d: FormData) {
+  if (DEMO) return EN_DEMO;
+  return sinCuenta(d, "quitar_acceso($1)", "Ya no puede entrar.");
+}
+
+export async function borrarAlumna(_: Resultado, d: FormData) {
+  return sinCuenta(d, "borrar_alumna($1)", "Alumna borrada.");
 }

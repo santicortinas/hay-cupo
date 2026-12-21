@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { defineConfig } from "@playwright/test";
+import * as webpush from "web-push";
 
 // GRUPO=1 usa otros puertos y otra base: así se puede correr una parte de las pruebas al lado de la otra.
 const grupo = Number(process.env.GRUPO ?? 0);
@@ -12,6 +13,10 @@ process.env.BASE_AUTH_URL ??= url("hc_auth");
 process.env.BETTER_AUTH_SECRET ??= clave();
 process.env.BETTER_AUTH_URL ??= `http://localhost:${3100 + grupo * 10}`;
 process.env.CLAVE_INVENTADA ??= clave();
+
+const avisos = webpush.generateVAPIDKeys();
+process.env.AVISOS_PUBLICA ??= avisos.publicKey;
+process.env.AVISOS_PRIVADA ??= avisos.privateKey;
 
 // La demo corre aparte, con su propia base.
 const urlDemo = (usuario: string) => `postgres://${usuario}:${clave()}@localhost:5435/postgres`;

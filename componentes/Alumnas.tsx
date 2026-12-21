@@ -165,9 +165,9 @@ function Ficha({ a, cobraPausa, horarios }: { a: Alumna; cobraPausa: boolean; ho
         <div>
           <dt>Su panel</dt>
           <dd>
-            {a.enlace ? `Enlace creado el ${diaYMes(a.enlace)}` : "Todavía no entra"}
+            {a.cuenta ? "Tiene cuenta" : a.invitada ? `Invitada el ${diaYMes(a.invitada)}` : "Todavía no entra"}
             <button type="button" className="enlace" onClick={() => ir("enlace")}>
-              {a.enlace ? "Cambiar o anular" : "Darle acceso"}
+              {a.cuenta || a.invitada ? "Cambiar o quitar" : "Darle acceso"}
             </button>
           </dd>
         </div>

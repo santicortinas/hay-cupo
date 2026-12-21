@@ -1,5 +1,7 @@
 import "server-only";
 import { refresh } from "next/cache";
+import { after } from "next/server";
+import { avisarLiberadas } from "./avisos";
 import { comoUsuario } from "./base";
 import type { Resultado } from "./formato";
 
@@ -11,10 +13,12 @@ export async function ejecutarComo(usuarioId: string, sql: string, datos: unknow
   } catch (error) {
     const { code, message } = error as { code?: string; message: string };
     // P0001 y 42501 son los mensajes que escribimos nosotros para la persona.
-    if (code === "P0001" || (code === "42501" && /^(Solo la dueña|Tu enlace)/.test(message))) return { error: message };
+    if (code === "P0001" || (code === "42501" && /^(Solo la dueña|Tu cuenta)/.test(message))) return { error: message };
     console.error("No se pudo guardar:", code, message);
     return { error: "No pudimos guardar el cambio. Probá de nuevo." };
   }
   refresh();
+  // Casi cualquier cambio puede liberar un lugar: se mira siempre, y la base dice si hay a quién avisar.
+  after(() => avisarLiberadas(usuarioId));
   return { aviso: typeof aviso === "string" ? aviso : aviso(r) };
 }

@@ -7,6 +7,7 @@ const geist = Geist({ subsets: ["latin"], variable: "--fuente" });
 
 export const metadata: Metadata = {
   title: { default: MARCA, template: `%s | ${MARCA}` },
+  appleWebApp: { capable: true, title: MARCA },
 };
 export const viewport: Viewport = { themeColor: "#ffffff" };
 

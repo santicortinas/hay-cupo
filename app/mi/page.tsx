@@ -1,22 +1,29 @@
 import type { Metadata } from "next";
 import { Accion } from "@/componentes/Accion";
 import { Avisos } from "@/componentes/Avisos";
+import { AvisosCelular, PonerEnInicio } from "@/componentes/AvisosCelular";
 import { LugaresParaRecuperar } from "@/componentes/LugaresParaRecuperar";
-import { avisarFalta, reservarClase, salirAlumna } from "@/lib/acciones-alumna";
-import { miPanel } from "@/lib/alumna";
+import { Salir } from "@/componentes/Salir";
+import { avisarFalta, reservarClase } from "@/lib/acciones-alumna";
+import { leerPanel } from "@/lib/alumna";
+import { CLAVE_AVISOS } from "@/lib/avisos";
 import { DEMO } from "@/lib/demo";
 import { diaSemana, diaYMes } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Mis clases", robots: { index: false } };
 
 export default async function MisClases() {
-  const p = await miPanel();
+  const p = await leerPanel();
   if (!p)
     return (
       <main className="mi">
         <div className="vacio">
-          <h1>Entrá con tu enlace</h1>
-          <p>Abrí el mensaje que te mandó tu estudio y tocá el enlace. Si no lo encontrás, pedile uno nuevo.</p>
+          <h1>Esta cuenta no es de una alumna</h1>
+          <p>Si tomás clases, pedile una invitación a tu estudio. Si trabajás en uno, andá a tu panel.</p>
+          <a className="boton" href="/panel/hoy">
+            Ir al panel
+          </a>
+          <Salir />
         </div>
       </main>
     );
@@ -27,9 +34,7 @@ export default async function MisClases() {
     <main className="mi">
       <header className="mi-arriba">
         <p>{p.estudio}</p>
-        <form action={salirAlumna}>
-          <button className="salir">Salir</button>
-        </form>
+        <Salir />
       </header>
       {DEMO && <p className="provisoria">Es una demo con datos inventados. Se borra cada día y la comparten todas las visitas.</p>}
       <h1>Hola, {p.nombre.split(" ")[0]}</h1>
@@ -107,6 +112,7 @@ export default async function MisClases() {
             </>
           )}
         </section>
+        {CLAVE_AVISOS ? <AvisosCelular clave={CLAVE_AVISOS} /> : <PonerEnInicio />}
         {p.whatsapp && (
           <a className="boton suave" href={`https://wa.me/${p.whatsapp.slice(1)}`} target="_blank" rel="noopener noreferrer">
             Escribirle al estudio

@@ -1,22 +1,53 @@
 "use client";
-import { startTransition, useActionState } from "react";
-import { entrarAlumna } from "@/lib/acciones-alumna";
+import { useActionState, useEffect, useState } from "react";
+import { usarInvitacion, verInvitacion } from "@/lib/acciones-alumna";
+import { ingresar } from "./FormularioIngreso";
+
+type Invitacion = Awaited<ReturnType<typeof verInvitacion>>;
 
 export function EntrarAlumna() {
-  const [resultado, entrar, entrando] = useActionState(entrarAlumna, null);
+  const [inv, setInv] = useState<Invitacion | null>(null);
+  useEffect(() => {
+    verInvitacion(location.hash.slice(1)).then(setInv, () => setInv({ error: "No pudimos conectarnos. Probá de nuevo." }));
+  }, []);
+  const [error, crear, creando] = useActionState(async (_: string, d: FormData) => {
+    const r = await usarInvitacion(location.hash.slice(1), String(d.get("email") ?? ""), String(d.get("password"))).catch(() => null);
+    if (!r) return "No pudimos conectarnos. Probá de nuevo.";
+    if ("error" in r) return r.error;
+    d.set("email", r.mail);
+    return ingresar("", d);
+  }, "");
+  if (!inv) return <p role="status">Buscando tu invitación</p>;
+  if ("error" in inv)
+    return (
+      <>
+        <h1>No pudimos usar la invitación</h1>
+        <p role="alert">{inv.error}</p>
+        <a className="boton suave" href="/ingresar">
+          Ya tengo cuenta
+        </a>
+      </>
+    );
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        const datos = new FormData();
-        datos.set("clave", location.hash.slice(1));
-        startTransition(() => entrar(datos));
-      }}
-    >
-      <p role="alert">{resultado?.error}</p>
-      <button className="boton" disabled={entrando}>
-        {entrando ? "Entrando" : "Entrar"}
-      </button>
-    </form>
+    <>
+      <h1>{inv.mail ? "Elegí otra contraseña" : `Hola, ${inv.nombre.split(" ")[0]}. Creá tu cuenta`}</h1>
+      <p>{inv.mail ? `Para entrar a ${inv.estudio} con ${inv.mail}.` : `Con ella vas a ver tus clases en ${inv.estudio}, avisar si no podés ir y elegir cuándo recuperar.`}</p>
+      <form action={crear} className="formulario">
+        {!inv.mail && (
+          <label>
+            Tu mail
+            <input name="email" type="email" autoComplete="username" maxLength={200} required />
+          </label>
+        )}
+        <label>
+          Contraseña, de 8 caracteres o más
+          <input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required />
+        </label>
+        <p role="alert">{error}</p>
+        <button className="boton" disabled={creando}>
+          {creando ? "Guardando" : inv.mail ? "Guardar y entrar" : "Crear mi cuenta"}
+        </button>
+      </form>
+    </>
   );
 }

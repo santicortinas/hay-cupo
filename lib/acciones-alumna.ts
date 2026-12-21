@@ -1,42 +1,91 @@
 "use server";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
-import { COOKIE, guardarEnlace, huella, leerPanel, miHuella } from "./alumna";
+import { exigirSesion, huella } from "./alumna";
+import { esServicio } from "./avisos";
+import { comoUsuario } from "./base";
+import { DEMO, EN_DEMO } from "./demo";
 import { ejecutarComo } from "./ejecutar";
 import type { Resultado } from "./formato";
+import { auth } from "./ingreso";
 
-export async function entrarAlumna(_: Resultado, d: FormData): Promise<Resultado> {
-  const clave = String(d.get("clave") ?? "");
-  if (!/^[\w-]{43}$/.test(clave) || !(await leerPanel(huella(clave))))
-    return { error: "Este enlace no funciona. Pedile uno nuevo a tu estudio." };
-  await guardarEnlace(clave);
-  redirect("/mi");
+const leerInvitacion = async (clave: string) =>
+  (await comoUsuario("", (db) => db.query<{ i: { nombre: string; estudio: string; usuario: string | null } }>(
+    "select invitacion($1) as i", [huella(clave)]))).rows[0].i;
+
+const conError = (error: unknown) => {
+  const { code, message } = error as { code?: string; message: string };
+  if (code === "P0001") return { error: message };
+  console.error("Invitación:", code, message);
+  return { error: "No pudimos conectarnos. Probá de nuevo." };
+};
+
+/** De quién es la invitación. Con mail, ya tiene cuenta y va a elegir otra contraseña. */
+export async function verInvitacion(clave: string): Promise<{ error: string } | { nombre: string; estudio: string; mail: string | null }> {
+  try {
+    const { nombre, estudio, usuario } = await leerInvitacion(String(clave));
+    const mail = usuario && (await (await auth.$context).internalAdapter.findUserById(usuario))?.email;
+    return { nombre, estudio, mail: mail || null };
+  } catch (error) {
+    return conError(error);
+  }
 }
 
-export async function salirAlumna() {
-  (await cookies()).delete({ name: COOKIE, path: "/mi" });
-  redirect("/mi");
+/** Crea la cuenta, o cambia la contraseña si ya tenía. Devuelve el mail para ingresar. */
+export async function usarInvitacion(clave: string, escrito: string, nueva: string): Promise<{ error: string } | { mail: string }> {
+  if (DEMO) return EN_DEMO;
+  const h = huella(String(clave));
+  const mail = String(escrito).trim().toLowerCase();
+  if (typeof nueva !== "string" || nueva.length < 8 || nueva.length > 128) return { error: "La contraseña tiene que tener entre 8 y 128 caracteres." };
+  const { internalAdapter, password } = await auth.$context;
+  let creado: string | undefined;
+  try {
+    const { nombre, usuario } = await leerInvitacion(String(clave));
+    const cifrada = await password.hash(nueva);
+    if (usuario) {
+      // Primero se gasta: si dos la usan a la vez, una sola cambia la contraseña.
+      await comoUsuario("", (db) => db.query("select aceptar_invitacion($1, $2)", [h, usuario]));
+      await internalAdapter.updatePassword(usuario, cifrada);
+      await internalAdapter.deleteUserSessions(usuario);
+      return { mail: (await internalAdapter.findUserById(usuario))!.email };
+    }
+    if (mail.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return { error: "Revisá el mail." };
+    if (await internalAdapter.findUserByEmail(mail)) return { error: "Ese mail ya tiene una cuenta. Usá otro." };
+    creado = (await internalAdapter.createUser({ email: mail, name: nombre, emailVerified: false }, { method: "admin" })).id;
+    await internalAdapter.linkAccount({ userId: creado, providerId: "credential", accountId: creado, password: cifrada });
+    await comoUsuario("", (db) => db.query("select aceptar_invitacion($1, $2)", [h, creado]));
+    return { mail };
+  } catch (error) {
+    // Que no quede una cuenta suelta.
+    if (creado) await internalAdapter.deleteUser(creado).catch(() => {});
+    return conError(error);
+  }
 }
 
 async function comoAlumna(sql: string, datos: unknown[], aviso: string | ((r: any) => string)): Promise<Resultado> {
-  const h = await miHuella();
-  if (!h) return { error: "Abrí de nuevo el enlace que te mandó tu estudio." };
   // Los ids vienen del navegador: uno mal escrito no tiene que llegar como error raro.
   if (!/^[0-9a-f-]{36}$/.test(String(datos[0]))) return { error: "No encontramos esa clase." };
-  return ejecutarComo("", sql, [h, ...datos], aviso);
+  return ejecutarComo(await exigirSesion(), sql, datos, aviso);
 }
 
 export async function avisarFalta(_: Resultado, d: FormData) {
-  return comoAlumna("alumna_falta($1, $2)", [d.get("lugar")], (bien) =>
+  return comoAlumna("alumna_falta($1)", [d.get("lugar")], (bien) =>
     bien ? "Listo, avisaste que no vas. Tenés una clase para recuperar." : "Listo, avisaste que no vas. Fue tarde para recuperarla.");
 }
 
 export async function reservarClase(_: Resultado, d: FormData) {
-  return comoAlumna("alumna_reservar($1, $2)", [d.get("clase")], "Listo, el lugar es tuyo.");
+  return comoAlumna("alumna_reservar($1)", [d.get("clase")], "Listo, el lugar es tuyo.");
 }
 
 export async function cambiarAlerta(_: Resultado, d: FormData) {
   const poner = d.get("poner") === "si";
-  return comoAlumna("alumna_alerta($1, $2, $3)", [d.get("clase"), poner],
+  return comoAlumna("alumna_alerta($1, $2)", [d.get("clase"), poner],
     poner ? "Alerta puesta. Si se libera un lugar, lo vas a ver acá arriba." : "Sacamos la alerta.");
+}
+
+export async function activarAvisos(endpoint: string, p256dh: string, clave: string): Promise<Resultado> {
+  if (![endpoint, p256dh, clave].every((x) => typeof x === "string") || !esServicio(endpoint)) return { error: "Este navegador no recibe avisos." };
+  return ejecutarComo(await exigirSesion(), "alumna_avisos($1, $2, $3)", [endpoint, p256dh, clave], "Avisos activados.");
+}
+
+export async function desactivarAvisos(endpoint: string): Promise<Resultado> {
+  return ejecutarComo(await exigirSesion(), "alumna_sin_avisos($1)", [String(endpoint)], "Avisos desactivados.");
 }

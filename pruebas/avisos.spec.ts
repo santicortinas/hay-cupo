@@ -1,0 +1,114 @@
+import { createHash } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { Client } from "pg";
+import * as webpush from "web-push";
+
+const huella = (clave: string) => createHash("sha256").update(clave).digest();
+
+test.describe("a quién se le avisa", () => {
+  let db: Client;
+  let duena: string;
+  const uno = async (sql: string, datos: unknown[] = []) => Object.values((await db.query(sql, datos)).rows[0] ?? {})[0] as any;
+  const soy = (id: string) => db.query("select set_config('app.usuario', $1, true)", [id]);
+  const pendientes = async () => (await db.query("select endpoint from avisos_pendientes()")).rows.map((r) => r.endpoint).sort();
+  /** Le da cuenta, una clase para recuperar y un dispositivo. */
+  const preparar = async (nombre: string, usuario: string) => {
+    const id = await uno("select id from alumnas where nombre = $1", [nombre]);
+    await db.query(`insert into auth."user" (id, name, email, "emailVerified") values ($1, $1, $1 || '@prueba.test', false)`, [usuario]);
+    await soy(duena);
+    await db.query("select dar_acceso($1, $2)", [id, huella(usuario)]);
+    await db.query("select aceptar_invitacion($1, $2)", [huella(usuario), usuario]);
+    await db.query("insert into recuperaciones (estudio_id, alumna_id, vence) select estudio_id, id, hoy() + 40 from alumnas where id = $1", [id]);
+    await soy(usuario);
+    await db.query("select alumna_avisos($1, 'p', 'a')", [`https://fcm.googleapis.com/${usuario}`]);
+  };
+
+  test.beforeAll(async () => {
+    db = new Client({ connectionString: process.env.BASE_ADMIN_URL });
+    await db.connect();
+    duena = await uno(`select id from auth."user" where email = 'duena@aljibe.test'`);
+  });
+  test.afterAll(() => db.end());
+  test.beforeEach(async () => {
+    await db.query("begin");
+    await soy(duena);
+    await db.query("select asegurar_clases()");
+  });
+  test.afterEach(() => db.query("rollback"));
+
+  test("avisa una vez a cada una, y de nuevo solo si la clase se llenó y se volvió a liberar", async () => {
+    await preparar("Carla N.", "u-carla");
+    await preparar("Sol M.", "u-sol");
+    const llena = (await uno("select alumna_panel()")).opciones.find((o: any) => !o.libre).clase;
+    for (const u of ["u-carla", "u-sol"]) {
+      await soy(u);
+      await db.query("select alumna_alerta($1, true)", [llena]);
+    }
+    expect(await pendientes()).toEqual([]);
+    await soy(duena);
+    const lugar = await uno("select id from lugares where clase_id = $1 and falta_avisada is null order by cama limit 1", [llena]);
+    await db.query("select cargar_falta($1, null, false)", [lugar]);
+    const [carla, sol] = ["u-carla", "u-sol"].map((u) => `https://fcm.googleapis.com/${u}`);
+    expect(await pendientes()).toEqual([carla, sol]);
+    expect(await pendientes()).toEqual([]);
+    // Sol lo toma: la clase se llena, y Carla queda lista para la próxima.
+    await soy("u-sol");
+    await db.query("select alumna_reservar($1)", [llena]);
+    expect(await pendientes()).toEqual([]);
+    const suyo = await uno("select id from lugares where clase_id = $1 and falta_avisada is null order by tipo desc limit 1", [llena]);
+    await soy(duena);
+    await db.query("select quitar_recuperacion($1)", [suyo]);
+    expect(await pendientes()).toEqual([carla]);
+  });
+
+  test("otro estudio no recibe nada, y sin acceso se van sus dispositivos", async () => {
+    await preparar("Carla N.", "u-carla");
+    const llena = (await uno("select alumna_panel()")).opciones.find((o: any) => !o.libre).clase;
+    await db.query("select alumna_alerta($1, true)", [llena]);
+    await soy(duena);
+    await db.query("select cargar_falta((select id from lugares where clase_id = $1 and falta_avisada is null limit 1), null, false)", [llena]);
+    await soy(await uno(`select id from auth."user" where email = 'duena@zaguan.test'`));
+    expect(await pendientes()).toEqual([]);
+    await soy("");
+    expect(await pendientes()).toEqual([]);
+    await soy(duena);
+    await db.query("select quitar_acceso((select id from alumnas where nombre = 'Carla N.'))");
+    expect(await uno("select count(*)::int from suscripciones")).toBe(0);
+    expect(await pendientes()).toEqual([]);
+  });
+
+  test("la app no lee los dispositivos de nadie", async () => {
+    await db.query("set local role hc_app");
+    await expect(db.query("select * from suscripciones")).rejects.toThrow(/permission denied/);
+  });
+});
+
+test("el celular muestra el aviso, y la app se puede instalar", async ({ page, request }) => {
+  const manifiesto = await (await request.get("/manifest.webmanifest")).json();
+  expect(manifiesto).toMatchObject({ display: "standalone", start_url: "/panel/hoy" });
+  for (const { src } of manifiesto.icons) expect((await request.get(src)).headers()["content-type"]).toBe("image/png");
+  const sw = await request.get("/sw.js");
+  expect(sw.headers()["cache-control"]).toContain("no-cache");
+
+  await page.context().grantPermissions(["notifications"], { origin: process.env.BETTER_AUTH_URL });
+  await page.goto("/ingresar");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("ServiceWorker.enable");
+  const version = new Promise<string>((listo) => cdp.on("ServiceWorker.workerRegistrationUpdated", ({ registrations }) => registrations[0] && listo(registrations[0].registrationId)));
+  await page.evaluate(async () => { await navigator.serviceWorker.register("/sw.js"); await navigator.serviceWorker.ready; });
+  await cdp.send("ServiceWorker.deliverPushMessage", {
+    origin: process.env.BETTER_AUTH_URL!, registrationId: await version, data: JSON.stringify({ titulo: "Se liberó un lugar", texto: "Lunes 28 de diciembre, 18:00." }),
+  });
+  await expect.poll(() => page.evaluate(async () =>
+    (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => [n.title, n.body]))).toEqual([["Se liberó un lugar", "Lunes 28 de diciembre, 18:00."]]);
+});
+
+test("el aviso sale cifrado y firmado", async () => {
+  const { publicKey, privateKey } = webpush.generateVAPIDKeys();
+  // La clave de un navegador inventado: el mismo formato que una de estas.
+  const d = await webpush.generateRequestDetails(
+    { endpoint: "https://fcm.googleapis.com/fcm/send/x", keys: { p256dh: webpush.generateVAPIDKeys().publicKey, auth: Buffer.alloc(16, 1).toString("base64url") } },
+    "Se liberó un lugar", { vapidDetails: { subject: "https://hay-cupo.invalid", publicKey, privateKey } });
+  expect(String(d.headers.Authorization)).toMatch(/^vapid /);
+  expect(d.body.includes("liber")).toBe(false);
+});

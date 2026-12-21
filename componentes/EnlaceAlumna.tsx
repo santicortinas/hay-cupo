@@ -1,26 +1,27 @@
 "use client";
 import { startTransition, useActionState, useState } from "react";
-import { crearEnlace, quitarEnlace } from "@/lib/acciones";
+import { crearInvitacion, quitarAcceso } from "@/lib/acciones";
 import type { Alumna } from "@/lib/formato";
 import { Accion } from "./Accion";
 
-/** El enlace con el que la alumna entra a ver sus clases. */
+/** La invitación con la que la alumna crea su cuenta. */
 export function EnlaceAlumna({ a }: { a: Alumna }) {
-  const [resultado, crear, creando] = useActionState(crearEnlace, null);
+  const [resultado, crear, creando] = useActionState(crearInvitacion, null);
   const [copiado, setCopiado] = useState(false);
   const enlace = resultado?.aviso;
-  if (enlace && a.enlace) {
-    const mensaje = `Hola ${a.nombre.split(" ")[0]}! Con este enlace podés ver tus clases, avisar si no venís y elegir cuándo recuperar. Es personal, no lo compartas: ${enlace}`;
+  if (enlace && a.invitada) {
+    const para = a.cuenta ? "Con este enlace elegís una contraseña nueva." : "Creá tu cuenta para ver tus clases, avisar si no venís y elegir cuándo recuperar.";
+    const mensaje = `Hola ${a.nombre.split(" ")[0]}! ${para} Es personal, no lo compartas: ${enlace}`;
     return (
       <div className="formulario">
-        <p role="status">Enlace listo. Mandáselo ahora: por seguridad no lo volvemos a mostrar.</p>
+        <p role="status">Invitación lista. Sirve una vez y vence en 30 días. Mandásela ahora: por seguridad no la volvemos a mostrar.</p>
         {a.telefono && (
           <a className="boton" href={`https://wa.me/${a.telefono.replace(/\D/g, "")}?text=${encodeURIComponent(mensaje)}`} target="_blank" rel="noopener noreferrer">
-            Mandarlo por WhatsApp
+            Mandarla por WhatsApp
           </a>
         )}
         <label>
-          Enlace de {a.nombre}
+          Invitación de {a.nombre}
           <input readOnly value={enlace} onFocus={(e) => e.target.select()} />
         </label>
         <button type="button" className="boton suave" onClick={() => navigator.clipboard.writeText(enlace).then(() => setCopiado(true), () => {})}>
@@ -31,8 +32,12 @@ export function EnlaceAlumna({ a }: { a: Alumna }) {
   }
   return (
     <>
-      <p>Entra con un enlace personal, sin contraseña. Ve sus clases, avisa si no viene, elige cuándo recuperar y pone alertas en clases completas.</p>
-      {a.enlace && <p>Ya tiene uno. Si lo perdió, hacé otro: el anterior deja de funcionar.</p>}
+      <p>
+        {a.cuenta
+          ? "Ya tiene su cuenta y entra con su mail. Si se olvidó la contraseña, mandale una invitación nueva para elegir otra."
+          : "Le mandás una invitación y ella crea su cuenta. Ve sus clases, avisa si no viene, elige cuándo recuperar y pone alertas en clases completas."}
+      </p>
+      {a.invitada && <p>Tiene una invitación sin usar. Si la perdió, hacé otra: la anterior deja de servir.</p>}
       <form
         className="formulario"
         onSubmit={(e) => {
@@ -44,12 +49,12 @@ export function EnlaceAlumna({ a }: { a: Alumna }) {
         <input type="hidden" name="alumna" value={a.id} />
         <p role="alert">{resultado?.error}</p>
         <button className="boton" disabled={creando}>
-          {creando ? "Creando" : a.enlace ? "Hacer otro enlace" : "Crear enlace"}
+          {creando ? "Creando" : a.invitada || a.cuenta ? "Hacer otra invitación" : "Crear invitación"}
         </button>
       </form>
-      {a.enlace && (
-        <Accion accion={quitarEnlace} ocultos={{ alumna: a.id }} boton="Anular enlace" confirmar="Sí, anular">
-          <p>{a.nombre} deja de poder entrar. Sus clases no cambian.</p>
+      {(a.invitada || a.cuenta) && (
+        <Accion accion={quitarAcceso} ocultos={{ alumna: a.id }} boton="Quitarle el acceso" confirmar="Sí, quitarle el acceso">
+          <p>{a.nombre} deja de poder entrar. Se borra su cuenta de ingreso; sus clases no cambian.</p>
         </Accion>
       )}
     </>

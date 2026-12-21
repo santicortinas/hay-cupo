@@ -174,7 +174,8 @@ export function leerAlumnas(usuarioId: string) {
               coalesce((select json_agg(v.vence order by v.vence) from recuperaciones r cross join lateral (select vence_real(r.estudio_id, r.vence) as vence) v
                 where r.alumna_id = a.id and r.usada_en is null and r.vence >= hoy() - 31 and v.vence >= hoy()), '[]') as recuperar,
               (select coalesce(sum(q.monto - pagado(q.id)), 0)::int from cuotas q where q.alumna_id = a.id and pagado(q.id) < q.monto) as debe
-              , (select dia_de(x.creado)::text from accesos x where x.alumna_id = a.id) as enlace
+              , (select dia_de(x.creado)::text from accesos x where x.alumna_id = a.id and x.creado > now() - interval '30 days') as invitada,
+              exists (select from cuentas_alumna x where x.alumna_id = a.id) as cuenta
        from alumnas a left join contactos t on t.alumna_id = a.id
        where a.activa
        order by a.nombre`,

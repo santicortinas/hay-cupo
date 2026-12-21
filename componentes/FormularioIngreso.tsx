@@ -1,7 +1,7 @@
 "use client";
 import { useActionState } from "react";
 
-async function ingresar(_: string, datos: FormData) {
+export async function ingresar(_: string, datos: FormData) {
   // Va por la ruta de Better Auth y no por una acción, porque ahí se aplica el límite de intentos.
   const r = await fetch("/api/auth/sign-in/email", {
     method: "POST",

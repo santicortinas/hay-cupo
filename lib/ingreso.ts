@@ -11,6 +11,8 @@ export const auth = betterAuth({
   // Otro usuario de PostgreSQL: si falla una consulta de la app, no llega a las contraseñas.
   database: abrirPool(process.env.BASE_AUTH_URL),
   emailAndPassword: { enabled: true, disableSignUp: true },
+  // Un mes sin entrar: la alumna lo abre cada tanto desde el celular.
+  session: { expiresIn: 60 * 60 * 24 * 30 },
   rateLimit: {
     enabled: true,
     storage: "database",
@@ -33,7 +35,8 @@ export const exigirMiembro = cache(async (): Promise<Miembro> => {
        from miembros m join estudios e on e.id = m.estudio_id where m.id = mi_id()`,
     ),
   );
-  if (!rows[0]) redirect("/ingresar");
+  // Una cuenta sin estudio es de una alumna.
+  if (!rows[0]) redirect("/mi");
   return { usuarioId, ...rows[0] };
 });
 
