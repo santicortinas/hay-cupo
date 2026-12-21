@@ -85,6 +85,19 @@ export function leerRecuperaciones(usuarioId: string) {
   });
 }
 
+/** Qué le falta cargar a un estudio nuevo. */
+export function leerPrimerosPasos(usuarioId: string) {
+  return comoUsuario(usuarioId, async (db) => (await db.query<{ horarios: boolean; alumnas: boolean; lugares: boolean }>(
+    `select exists (select from horarios where activo) as horarios, exists (select from alumnas where activa) as alumnas,
+            exists (select from fijas) as lugares`)).rows[0]);
+}
+
+/** Alumnas con alguna cuota vencida sin pagar del todo. */
+export function contarDeudas(usuarioId: string) {
+  return comoUsuario(usuarioId, async (db) => (await db.query<{ n: number }>(
+    "select count(distinct alumna_id)::int as n from cuotas where vence < hoy() and pagado(id) < monto")).rows[0].n);
+}
+
 export function leerProfes(usuarioId: string) {
   return comoUsuario(usuarioId, async (db) => (await db.query<Profe>(
     `select id, nombre, rol = 'duena' as duena, clave_provisoria as provisoria from miembros where activo order by nombre`)).rows);
@@ -157,7 +170,10 @@ export function leerAlumnas(usuarioId: string) {
               coalesce((select json_agg(json_build_object('id', h.id, 'dia', h.dia, 'hora', to_char(h.hora, 'HH24:MI')) order by h.dia, h.hora)
                 from fijas f join horarios h on h.id = f.horario_id where f.alumna_id = a.id), '[]') as horarios,
               (select json_build_object('desde', p.desde, 'vuelve', p.vuelve, 'empezo', p.desde <= hoy())
-                from pausas p where p.alumna_id = a.id and p.vuelve > hoy()) as pausa
+                from pausas p where p.alumna_id = a.id and p.vuelve > hoy()) as pausa,
+              coalesce((select json_agg(v.vence order by v.vence) from recuperaciones r cross join lateral (select vence_real(r.estudio_id, r.vence) as vence) v
+                where r.alumna_id = a.id and r.usada_en is null and r.vence >= hoy() - 31 and v.vence >= hoy()), '[]') as recuperar,
+              (select coalesce(sum(q.monto - pagado(q.id)), 0)::int from cuotas q where q.alumna_id = a.id and pagado(q.id) < q.monto) as debe
        from alumnas a left join contactos t on t.alumna_id = a.id
        where a.activa
        order by a.nombre`,

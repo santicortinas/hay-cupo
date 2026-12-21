@@ -7,7 +7,7 @@ import { Avisos } from "@/componentes/Avisos";
 import { BuscarLugar } from "@/componentes/BuscarLugar";
 import { Detalle } from "@/componentes/Detalle";
 import { VerClase } from "@/componentes/VerClase";
-import { leerProfes, leerRecuperaciones, leerSemana } from "@/lib/consultas";
+import { contarDeudas, leerPrimerosPasos, leerProfes, leerRecuperaciones, leerSemana } from "@/lib/consultas";
 import { diaSemana, diaYMes, libres, textoLibres } from "@/lib/formato";
 import { exigirMiembro } from "@/lib/ingreso";
 import cama from "./cama.jpg";
@@ -15,44 +15,52 @@ import cama from "./cama.jpg";
 export const metadata: Metadata = { title: "Hoy" };
 
 export default async function Hoy() {
-  const { usuarioId, rol } = await exigirMiembro();
+  const { usuarioId, rol, nombre } = await exigirMiembro();
   const duena = rol === "duena";
-  const [{ hoy, clases }, recuperan, profes] = await Promise.all([
+  const [{ hoy, clases }, recuperan, profes, deben, pasos] = await Promise.all([
     leerSemana(usuarioId, 0),
     duena ? leerRecuperaciones(usuarioId) : [],
     duena ? leerProfes(usuarioId) : undefined,
+    duena ? contarDeudas(usuarioId) : 0,
+    duena ? leerPrimerosPasos(usuarioId) : null,
   ]);
   const deHoy = clases.filter((c) => c.fecha === hoy);
   const vienen = deHoy.filter((c) => !c.termino);
   const terminadas = deHoy.filter((c) => c.termino);
-  const total = vienen.reduce((n, c) => n + libres(c), 0);
-  const cantidad = recuperan.length === 1 ? "1 clase para recuperar" : `${recuperan.length} clases para recuperar`;
+  const total = vienen.filter((c) => !c.empezo && !c.cancelada).reduce((n, c) => n + libres(c), 0);
 
+  if (pasos && !(pasos.horarios && pasos.alumnas && pasos.lugares)) return <PrimerosPasos nombre={nombre} pasos={pasos} />;
   return (
     <ViewTransition>
       <div>
-        <header className="titulo">
+        <header className="titulo portada-hoy">
+          <div>
+          <p>Hola, {nombre}</p>
           <h1>
             {diaSemana(hoy)} {diaYMes(hoy)}
           </h1>
-          {vienen.length > 0 && (
-            <p>
-              {total === 0 ? "No quedan camas libres" : total === 1 ? "Queda 1 cama libre" : `Quedan ${total} camas libres`}{" "}
-              en las clases que vienen.
-            </p>
+          {!duena && vienen.length > 0 && (
+            <p>{vienen.length === 1 ? "Te queda 1 clase" : `Quedan ${vienen.length} clases`} por dar hoy.</p>
           )}
+          </div>
+          <Image src={cama} alt="" preload placeholder="blur" sizes="(min-width: 960px) 320px, 40vw" />
         </header>
-        {recuperan.length > 0 && (
-          <a href="#recuperan" className="atajo">
-            {cantidad}
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 5v14M6 13l6 6 6-6" />
-            </svg>
-          </a>
+        {duena && (
+          <nav className="resumen" aria-label="Para resolver">
+            <a href="#clases" className={total ? "libres" : undefined}>
+              <strong>{total}</strong> {total === 1 ? "lugar libre hoy" : "lugares libres hoy"}
+            </a>
+            <a href="#recuperan">
+              <strong>{recuperan.length}</strong> para recuperar
+            </a>
+            <Link href="/panel/cuotas">
+              <strong>{deben}</strong> {deben === 1 ? "debe la cuota" : "deben la cuota"}
+            </Link>
+          </nav>
         )}
         <Avisos>
         <div className={duena ? "hoy" : undefined}>
-          <section aria-label="Clases que vienen">
+          <section id="clases" aria-label="Clases que vienen">
             {vienen.map((c) => (
               <article key={c.id} className="clase" data-clase>
                 <header>
@@ -65,7 +73,7 @@ export default async function Hoy() {
                     </svg>
                   </VerClase>
                 </header>
-                {c.cancelada ? <p className="estado">Motivo: {c.cancelada}</p> : <Camas camas={c.camas} />}
+                {c.cancelada ? <p className="estado">Motivo: {c.cancelada}</p> : <Camas clase={c} duena={duena} />}
               </article>
             ))}
             {vienen.length === 0 && (
@@ -126,6 +134,43 @@ export default async function Hoy() {
           )}
         </div>
         </Avisos>
+      </div>
+    </ViewTransition>
+  );
+}
+
+function PrimerosPasos({ nombre, pasos }: { nombre: string; pasos: { horarios: boolean; alumnas: boolean; lugares: boolean } }) {
+  const lista = [
+    { hecho: pasos.horarios, titulo: "Cargá tus horarios", que: "Qué días y a qué hora hay clase, y cuántas camas tenés.", ir: "/panel/horarios", boton: "Ir a Horarios" },
+    { hecho: pasos.alumnas, titulo: "Agregá a tus alumnas", que: "Alcanza con el nombre. El teléfono sirve para escribirles.", ir: "/panel/alumnas", boton: "Ir a Alumnas" },
+    { hecho: pasos.lugares, titulo: "Dale a cada una su lugar", que: "En Horarios, tocá una cama libre y elegí quién la tiene fija.", ir: "/panel/horarios", boton: "Dar lugares" },
+  ];
+  const sigue = lista.findIndex((p) => !p.hecho);
+  return (
+    <ViewTransition>
+      <div className="pagina-estrecha">
+        <header className="titulo portada-hoy">
+          <div>
+            <p>Hola, {nombre}</p>
+            <h1>Armá tu estudio en tres pasos</h1>
+          </div>
+          <Image src={cama} alt="" preload placeholder="blur" sizes="(min-width: 960px) 320px, 40vw" />
+        </header>
+        <ol className="pasos">
+          {lista.map((p, i) => (
+            <li key={p.titulo} aria-current={i === sigue ? "step" : undefined}>
+              <h2>
+                {p.titulo} {p.hecho && <small>Listo</small>}
+              </h2>
+              {!p.hecho && <p>{p.que}</p>}
+              {i === sigue && (
+                <Link className="boton" href={p.ir}>
+                  {p.boton}
+                </Link>
+              )}
+            </li>
+          ))}
+        </ol>
       </div>
     </ViewTransition>
   );

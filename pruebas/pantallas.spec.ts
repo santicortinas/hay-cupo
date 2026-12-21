@@ -42,7 +42,7 @@ test("la profe no tiene Cuotas ni recuperaciones en su menú", async ({ page }) 
 test("en celular, Hoy muestra arriba cuántas clases hay para recuperar", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await ingresar(page, "duena@aljibe.test");
-  const atajo = page.getByRole("link", { name: /^\d+ clases? para recuperar$/ });
+  const atajo = page.getByRole("link", { name: /^\d+ para recuperar$/ });
   await expect(atajo).toBeInViewport();
   const menu = (await page.getByRole("navigation", { name: "Principal" }).boundingBox())!;
   expect(menu.y + menu.height).toBe(812);
@@ -82,6 +82,7 @@ test("la dueña agrega una alumna, le da una cama, la pausa y vuelve a abrir una
   await page.keyboard.press("Escape");
 
   await page.goto("/panel/horarios");
+  await page.getByRole("button", { name: /^Lunes/ }).click();
   const lunes = page.getByRole("region", { name: "Lunes" });
   await lunes.getByRole("button", { name: "Libre" }).click();
   await lunes.getByLabel("Alumna fija en la cama 3").selectOption({ label: "Quimey P." });
@@ -93,6 +94,7 @@ test("la dueña agrega una alumna, le da una cama, la pausa y vuelve a abrir una
   const clase = page.getByRole("button", { name: /09:00 Graciela/ });
   await expect(clase).toContainText("Completa");
   await clase.click();
+  await dialogo.getByText("Más opciones").click();
   await dialogo.getByText("Cancelar esta clase").click();
   await dialogo.getByLabel("Motivo").fill("Feriado");
   await dialogo.getByRole("button", { name: "Sí, cancelar la clase" }).click();
@@ -107,11 +109,18 @@ test("la dueña agrega una alumna, le da una cama, la pausa y vuelve a abrir una
   await page.getByRole("button", { name: /Quimey P\./ }).click();
   const hoy = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
   const enUnMes = new Date(Date.parse(hoy) + 30 * 86_400_000).toISOString().slice(0, 10);
-  await dialogo.getByLabel("Para desde").fill(hoy);
-  await dialogo.getByLabel("Vuelve el").fill(enUnMes);
   await dialogo.getByRole("button", { name: "Pausar" }).click();
+  await expect(dialogo.getByRole("heading", { name: "Pausar" })).toBeFocused();
+  await expect(dialogo.getByLabel("¿Desde cuándo no viene?")).toHaveValue(hoy);
+  await dialogo.getByLabel("¿Qué día vuelve?").fill(enUnMes);
+  await expect(dialogo.getByText("Qué va a pasar")).toBeVisible();
+  await expect(dialogo.getByText(/su lugar queda libre: Lun 09:00/)).toBeVisible();
+  await dialogo.getByRole("button", { name: "Pausar a Quimey P." }).click();
   await expect(dialogo.getByRole("status").first()).toContainText("Pausa cargada");
-  await expect(dialogo.getByLabel("Vuelve el")).toHaveValue(enUnMes);
+  await expect(dialogo.getByText(/En pausa hasta el/)).toBeVisible();
+  await dialogo.getByRole("button", { name: "Cambiar la vuelta" }).click();
+  await expect(dialogo.getByLabel("¿Qué día vuelve?")).toHaveValue(enUnMes);
+  await dialogo.getByRole("button", { name: "Volver" }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: /Quimey P\./ })).toContainText("En pausa hasta el");
   await page.goto("/panel/semana?semana=2");
@@ -131,7 +140,7 @@ test("la dueña carga una falta en el celular, ve los lugares, asigna uno y tien
   await ingresar(page, "duena@aljibe.test");
   await expect(page).toHaveURL(/panel\/hoy/);
   const clase = await abrirClase(page, 1, /09:00 Tomás/, /^Mar /);
-  await clase.getByRole("button", { name: "Cargar falta de Celia N." }).click();
+  await clase.getByRole("button", { name: /Celia N\./ }).click();
   await expect(clase.getByRole("radio", { name: "Avisó ahora" })).toBeChecked();
   await expect(clase.getByRole("radio", { name: "No avisó" })).toHaveCount(0);
   await clase.getByRole("button", { name: "Guardar falta" }).click();
@@ -142,6 +151,7 @@ test("la dueña carga una falta en el celular, ve los lugares, asigna uno y tien
   await clase.getByRole("button", { name: /^Asignar (Lunes|Martes|Miércoles|Jueves|Viernes|Sábado)/ }).first().click();
   await expect(clase.getByRole("status").filter({ hasText: "Listo: tiene la cama" })).toBeVisible();
   await expect(whatsapp).toHaveCount(0);
+  await clase.getByText("Más opciones").click();
   await clase.getByText("Registro de cambios").click();
   await expect(clase.getByText("Falta cargada: Celia N.")).toBeVisible();
 });
@@ -155,6 +165,38 @@ test("desde Hoy se busca lugar, y el aviso queda aunque la fila desaparezca", as
   const asignar = page.getByRole("dialog").getByRole("button", { name: /^Asignar / }).first();
   await asignar.click();
   await expect(page.getByText(/Listo: tiene la cama \d/).filter({ visible: true }).first()).toBeVisible();
+});
+
+test("la lista de alumnas se filtra por lo que hay para resolver", async ({ page }) => {
+  await ingresar(page, "duena@aljibe.test");
+  await page.getByRole("link", { name: "Alumnas" }).click();
+  const filas = page.locator(".fila");
+  await expect(filas.first()).toBeVisible();
+  const todas = await filas.count();
+  const deben = page.getByRole("button", { name: /^Deben \d+$/ });
+  await deben.click();
+  await expect(deben).toHaveAttribute("aria-pressed", "true");
+  const n = Number((await deben.innerText()).match(/\d+/)![0]);
+  await expect(filas).toHaveCount(n);
+  expect(n).toBeGreaterThan(0);
+  expect(n).toBeLessThan(todas);
+  for (const f of await filas.allInnerTexts()) expect(f).toContain("Debe $");
+  await page.getByLabel("Buscar por nombre").fill("xxxx");
+  await expect(page.getByText("Estás buscando solo en «Deben».")).toBeVisible();
+});
+
+test("la dueña ocupa un lugar libre con dos toques desde la clase", async ({ page }) => {
+  await ingresar(page, "duena@aljibe.test");
+  await expect(page).toHaveURL(/panel\/hoy/);
+  await expect(page.getByRole("navigation", { name: "Para resolver" }).getByRole("link")).toHaveCount(3);
+  // La primera clase de la semana que viene con lugar y alguien que puede venir.
+  const clase = await abrirClase(page, 1, /libre/);
+  await clase.getByRole("button", { name: /Libre.*Ocupar/ }).first().click();
+  const elegir = clase.getByRole("button", { name: /^Elegir a / }).first();
+  const quien = (await elegir.textContent())!.replace(/^Elegir a /, "");
+  await elegir.click();
+  await expect(clase.getByRole("status").filter({ hasText: "Listo: tiene la cama" })).toBeVisible();
+  await expect(clase.getByRole("button", { name: new RegExp(`${quien.replace(".", "\\.")}\\s*Recupera una clase`) })).toBeVisible();
 });
 
 test("la dueña cancela un día entero y lo vuelve a abrir", async ({ page }) => {
@@ -228,8 +270,8 @@ test("la profe carga una falta y nada de lo que recibe habla de recuperaciones",
     if (/text|x-component/.test(r.headers()["content-type"] ?? "") && r.url().includes("/panel")) recibido.push(await r.text().catch(() => ""));
   });
   const clase = await abrirClase(page, 2, /09:00 Tomás/);
-  await expect(clase.getByRole("button", { name: /Asignar|Buscar lugar/ })).toHaveCount(0);
-  await clase.getByRole("button", { name: "Cargar falta de Rosa T." }).click();
+  await expect(clase.getByRole("button", { name: /Ocupar|Buscar lugar/ })).toHaveCount(0);
+  await clase.getByRole("button", { name: /Rosa T\./ }).click();
   await clase.getByRole("button", { name: "Guardar falta" }).click();
   await expect(clase.getByText("Falta cargada.", { exact: true }).first()).toBeVisible();
   await expect(clase.getByText(/A tiempo|Tarde/)).toHaveCount(0);

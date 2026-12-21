@@ -14,7 +14,7 @@ En un estudio de reformer hay pocas camas y cada alumna tiene la suya en un hora
 ## Qué decidí
 - **Empezar por el día de hoy.** La primera pantalla responde qué clases hay, quién viene y qué lugar quedó libre.
 - **El verde de las clases significa una sola cosa: libre.** Así se ve de un vistazo dónde hay lugar.
-- **Recuperar en un paso.** La app solo ofrece clases con lugar y dentro del vencimiento.
+- **Ocupar un lugar en dos toques.** Se toca un lugar libre y se elige a la alumna. La app solo ofrece a quienes pueden recuperar en esa clase.
 - **Las alumnas no tienen cuenta.** Una app menos para ellas, y menos datos personales guardados.
 - **Dejar cosas afuera.** Sin cobros en línea, chat ni fichas médicas.
 
@@ -30,7 +30,7 @@ En un estudio de reformer hay pocas camas y cada alumna tiene la suya en un hora
 ![Página pública del estudio](pagina-publica.png)
 
 ## Resultado
-Una app funcionando en celular y computadora, con 110 pruebas automáticas de reglas, permisos, recorridos y accesibilidad.
+Una app funcionando en celular y computadora, con 112 pruebas automáticas de reglas, permisos, recorridos y accesibilidad.
 
 Todavía no la usa un estudio real. El próximo paso es probarla con uno.
 

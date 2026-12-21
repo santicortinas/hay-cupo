@@ -1,7 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { borrarAlumna, cambiarVuelta, guardarAlumna, pausarAlumna } from "@/lib/acciones";
-import { DIAS, diaYMes, type Alumna } from "@/lib/formato";
+import { DIAS, diaYMes, pesos, type Alumna } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { Avisos } from "./Avisos";
 import { Detalle } from "./Detalle";
@@ -14,54 +14,149 @@ const textoHorarios = (a: Alumna) =>
 const textoPausa = (p: NonNullable<Alumna["pausa"]>) =>
   p.empezo ? `En pausa hasta el ${diaYMes(p.vuelve)}` : `Para el ${diaYMes(p.desde)}, vuelve el ${diaYMes(p.vuelve)}`;
 
-function Datos({ a }: { a: Alumna }) {
-  const hoy = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+const HOY = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+
+function Pausar({ a, cobraPausa, alHacer }: { a: Alumna; cobraPausa: boolean; alHacer: () => void }) {
+  const [desde, setDesde] = useState(HOY());
+  const [vuelve, setVuelve] = useState("");
   return (
-    <div className="acciones-clase">
-      <Accion accion={guardarAlumna} ocultos={{ alumna: a.id }} boton="Guardar cambios">
-        <label>
-          Nombre
-          <input name="nombre" defaultValue={a.nombre} required />
-        </label>
-        <label>
-          Teléfono
-          <input name="telefono" type="tel" defaultValue={a.telefono ?? ""} autoComplete="off" />
-        </label>
-      </Accion>
-      {a.pausa ? (
-        <Accion key="vuelta" accion={cambiarVuelta} ocultos={{ alumna: a.id }} boton="Cambiar la vuelta">
-          <p>Para terminar la pausa hoy, elegí la fecha de hoy.</p>
-          <label>
-            Vuelve el
-            <input name="vuelve" type="date" min={hoy} defaultValue={a.pausa.vuelve} required />
-          </label>
-        </Accion>
-      ) : (
-        <Accion key="pausar" accion={pausarAlumna} ocultos={{ alumna: a.id }} boton="Pausar">
-          <p>Sus camas quedan libres esas fechas, conserva su horario y no pierde días para recuperar.</p>
-          <label>
-            Para desde
-            <input name="desde" type="date" min={hoy} required />
-          </label>
-          <label>
-            Vuelve el
-            <input name="vuelve" type="date" min={hoy} required />
-          </label>
-        </Accion>
+    <Accion accion={pausarAlumna} ocultos={{ alumna: a.id }} boton={`Pausar a ${a.nombre}`} onHecho={(r) => r.aviso && alHacer()}>
+      <p>Para cuando no viene por un tiempo, por un viaje o vacaciones. No pierde su lugar.</p>
+      <label>
+        ¿Desde cuándo no viene?
+        <input name="desde" type="date" min={HOY()} value={desde} onChange={(e) => setDesde(e.target.value)} required />
+      </label>
+      <label>
+        ¿Qué día vuelve?
+        <input name="vuelve" type="date" min={desde || HOY()} value={vuelve} onChange={(e) => setVuelve(e.target.value)} required />
+      </label>
+      {desde && vuelve > desde && (
+        <div className="que-pasa" role="status">
+          <strong>Qué va a pasar</strong>
+          <ul>
+            <li>
+              {a.nombre} no viene desde el {diaYMes(desde)} y vuelve el {diaYMes(vuelve)}.
+            </li>
+            {a.horarios.length > 0 && (
+              <li>
+                {a.horarios.length === 1 ? "Mientras tanto, su lugar queda libre" : "Mientras tanto, sus lugares quedan libres"}: {textoHorarios(a)}. Al volver,{" "}
+                {a.horarios.length === 1 ? "lo" : "los"} tiene de nuevo.
+              </li>
+            )}
+            {a.recuperar.length > 0 && <li>Los días de pausa no le hacen perder lo que tiene para recuperar.</li>}
+            <li>{cobraPausa ? "La cuota se cobra completa." : "La cuota baja por los días que no viene, salvo que ya la haya pagado."}</li>
+          </ul>
+        </div>
       )}
-      <Accion key="borrar" accion={borrarAlumna} ocultos={{ alumna: a.id }} boton="Borrar alumna" confirmar="Sí, borrar">
-        <p>
-          Se borran su teléfono, su horario y lo que tenía para recuperar. Su nombre queda en las clases a las que ya vino y en sus
-          cuotas. Lo que ya debe sigue en Cuotas.
-        </p>
-      </Accion>
+    </Accion>
+  );
+}
+
+function Ficha({ a, cobraPausa }: { a: Alumna; cobraPausa: boolean }) {
+  const [paso, setPaso] = useState<"" | "pausar" | "editar">("");
+  const movido = useRef(false);
+  const ir = (a: typeof paso) => {
+    movido.current = true;
+    setPaso(a);
+  };
+  const volver = () => ir("");
+  // Al cambiar de paso, el teclado y el lector de pantalla siguen en lo nuevo.
+  const foco = useCallback((e: HTMLElement | null) => {
+    if (movido.current) e?.focus();
+  }, []);
+  if (paso)
+    return (
+      <section key={paso} className="paso" aria-labelledby={`paso-${a.id}`}>
+        <h3 id={`paso-${a.id}`} tabIndex={-1} ref={foco}>
+          {paso === "editar" ? "Editar datos" : a.pausa ? "Cambiar la vuelta" : "Pausar"}
+        </h3>
+        {paso === "editar" && (
+          <Accion accion={guardarAlumna} ocultos={{ alumna: a.id }} boton="Guardar cambios" onHecho={(r) => r.aviso && volver()}>
+            <label>
+              Nombre
+              <input name="nombre" defaultValue={a.nombre} required />
+            </label>
+            <label>
+              Teléfono
+              <input name="telefono" type="tel" defaultValue={a.telefono ?? ""} autoComplete="off" />
+            </label>
+          </Accion>
+        )}
+        {paso === "pausar" && !a.pausa && <Pausar a={a} cobraPausa={cobraPausa} alHacer={volver} />}
+        {paso === "pausar" && a.pausa && (
+          <Accion accion={cambiarVuelta} ocultos={{ alumna: a.id }} boton="Guardar la vuelta" onHecho={(r) => r.aviso && volver()}>
+            <p>Desde ese día vuelve a tener su lugar. Si vuelve antes, elegí la fecha nueva, que puede ser hoy.</p>
+            <label>
+              ¿Qué día vuelve?
+              <input name="vuelve" type="date" min={HOY()} defaultValue={a.pausa.vuelve} required />
+            </label>
+          </Accion>
+        )}
+        <button type="button" className="boton suave" onClick={volver}>
+          Volver
+        </button>
+      </section>
+    );
+  return (
+    <div key="ficha" className="acciones-clase" tabIndex={-1} ref={foco}>
+      <dl className="ficha">
+        <div>
+          <dt>Viene</dt>
+          <dd>{textoHorarios(a)}</dd>
+        </div>
+        {a.pausa && (
+          <div>
+            <dt>Pausa</dt>
+            <dd>{textoPausa(a.pausa)}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Para recuperar</dt>
+          <dd>
+            {a.recuperar.length === 0 ? "Nada" : `${a.recuperar.length === 1 ? "1 clase" : `${a.recuperar.length} clases`}, hasta el ${diaYMes(a.recuperar[0])}`}
+          </dd>
+        </div>
+        <div>
+          <dt>Cuota</dt>
+          <dd className={a.debe ? "pronto" : undefined}>{a.debe ? `Debe ${pesos(a.debe)}` : "No debe nada"}</dd>
+        </div>
+        <div>
+          <dt>Teléfono</dt>
+          <dd>{a.telefono ?? "Sin cargar"}</dd>
+        </div>
+      </dl>
+      <div className="botones">
+        <button type="button" className="boton" onClick={() => ir("pausar")}>
+          {a.pausa ? "Cambiar la vuelta" : "Pausar"}
+        </button>
+        <button type="button" className="boton suave" onClick={() => ir("editar")}>
+          Editar datos
+        </button>
+        <Accion accion={borrarAlumna} ocultos={{ alumna: a.id }} boton="Borrar alumna" confirmar="Sí, borrar">
+          <p>
+            Se borran su teléfono, su horario y lo que tenía para recuperar. Su nombre queda en las clases a las que ya vino y en sus
+            cuotas. Lo que ya debe sigue en Cuotas.
+          </p>
+        </Accion>
+      </div>
     </div>
   );
 }
 
-export function Alumnas({ alumnas }: { alumnas: Alumna[] }) {
+const FILTROS: { nombre: string; es: (a: Alumna) => boolean }[] = [
+  { nombre: "Todas", es: () => true },
+  { nombre: "Para recuperar", es: (a) => a.recuperar.length > 0 },
+  { nombre: "Deben", es: (a) => a.debe > 0 },
+  { nombre: "En pausa", es: (a) => a.pausa !== null },
+  { nombre: "Sin horario", es: (a) => a.horarios.length === 0 },
+];
+
+export function Alumnas({ alumnas, cobraPausa }: { alumnas: Alumna[]; cobraPausa: boolean }) {
   const [buscar, setBuscar] = useState("");
-  const vistas = alumnas.filter((a) => sinTildes(a.nombre).includes(sinTildes(buscar.trim())));
+  const [filtro, setFiltro] = useState(0);
+  const elegido = FILTROS[filtro];
+  const vistas = alumnas.filter((a) => elegido.es(a) && sinTildes(a.nombre).includes(sinTildes(buscar.trim())));
+  const letras = [...new Set(vistas.map((a) => sinTildes(a.nombre)[0].toUpperCase()))];
   return (
     <Avisos>
       <div className="titulo con-acciones">
@@ -93,29 +188,43 @@ export function Alumnas({ alumnas }: { alumnas: Alumna[] }) {
           <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} autoComplete="off" />
         </label>
       </div>
-      {vistas.length === 0 && (
-        <div className="vacio">
-          <h2>{alumnas.length ? "Ninguna alumna se llama así" : "Todavía no hay alumnas"}</h2>
+      {alumnas.length > 0 && (
+        <div className="filtros" role="group" aria-label="Mostrar">
+          {FILTROS.map((f, i) => (
+            <button key={f.nombre} type="button" aria-pressed={i === filtro} onClick={() => setFiltro(i)}>
+              {f.nombre} <span>{alumnas.filter(f.es).length}</span>
+            </button>
+          ))}
         </div>
       )}
-      <ul className="alumnas">
-        {vistas.map((a) => (
-          <li key={a.id}>
-            <Detalle
-              id={`alumna-${a.id}`}
-              titulo={a.nombre}
-              subtitulo={textoHorarios(a)}
-              perezoso
-              className="fila"
-              contenido={<Datos a={a} />}
-            >
-              <strong>{a.nombre}</strong>
-              <small>{textoHorarios(a)}</small>
-              {a.pausa && <small>{textoPausa(a.pausa)}</small>}
-            </Detalle>
-          </li>
-        ))}
-      </ul>
+      {vistas.length === 0 && (
+        <div className="vacio">
+          <h2>{!alumnas.length ? "Todavía no hay alumnas" : buscar.trim() ? "Ninguna alumna se llama así" : "No hay alumnas acá"}</h2>
+          {buscar.trim() && filtro > 0 && <p>Estás buscando solo en «{elegido.nombre}».</p>}
+        </div>
+      )}
+      {letras.map((letra) => (
+        <section key={letra} className="letra" aria-labelledby={`letra-${letra}`}>
+          <h2 id={`letra-${letra}`}>{letra}</h2>
+          <ul className="alumnas">
+            {vistas.filter((a) => sinTildes(a.nombre)[0].toUpperCase() === letra).map((a) => (
+              <li key={a.id}>
+                <Detalle id={`alumna-${a.id}`} titulo={a.nombre} perezoso className="fila" contenido={<Ficha a={a} cobraPausa={cobraPausa} />}>
+                  <span className="quien">
+                    <strong>{a.nombre}</strong>
+                    <small>{textoHorarios(a)}</small>
+                  </span>
+                  <span className="marcas">
+                    {a.pausa && <small>{textoPausa(a.pausa)}</small>}
+                    {a.recuperar.length > 0 && <small>{a.recuperar.length} para recuperar</small>}
+                    {a.debe > 0 && <small className="pronto">Debe {pesos(a.debe)}</small>}
+                  </span>
+                </Detalle>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </Avisos>
   );
 }

@@ -1,15 +1,36 @@
-import type { Cama } from "@/lib/formato";
+import { diaSemana, type Clase } from "@/lib/formato";
+import { Detalle } from "./Detalle";
+import { OcuparLugar } from "./OcuparLugar";
 
-export function Camas({ camas }: { camas: Cama[] }) {
+export function Camas({ clase, duena }: { clase: Clase; duena: boolean }) {
   return (
     <ul className="camas">
-      {camas.map((k, i) => (
-        <li key={i} className={`cama ${k.estado}`}>
-          <strong>{k.estado === "libre" ? "Libre" : k.nombre}</strong>
-          {k.estado === "recupera" && <small>Recupera</small>}
-          {k.estado === "libre" && k.falta && <small>Falta {k.falta}</small>}
-        </li>
-      ))}
+      {clase.camas.map((k, i) =>
+        k.estado === "libre" && duena && !clase.empezo ? (
+          <li key={i}>
+            <Detalle
+              id={`ocupar-${clase.id}-${i}`}
+              titulo="Ocupar un lugar"
+              subtitulo={`${diaSemana(clase.fecha)} a las ${clase.hora}, con ${clase.profe}`}
+              perezoso
+              className="cama libre"
+              contenido={<OcuparLugar clase={clase.id} cama={i + 1} />}
+            >
+              <strong>Libre</strong>
+              {k.falta && <small>Falta {k.falta}</small>}
+              <span className="ocupar">
+                Ocupar<span className="oculto"> la cama {i + 1} de las {clase.hora}</span>
+              </span>
+            </Detalle>
+          </li>
+        ) : (
+          <li key={i} className={`cama ${k.estado}`}>
+            <strong>{k.estado === "libre" ? "Libre" : k.nombre}</strong>
+            {k.estado === "recupera" && <small>Recupera</small>}
+            {k.estado === "libre" && k.falta && <small>Falta {k.falta}</small>}
+          </li>
+        ),
+      )}
     </ul>
   );
 }

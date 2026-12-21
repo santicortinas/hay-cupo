@@ -63,7 +63,7 @@ if (celular) {
 
 const { BASE_ADMIN_URL, BASE_APP_URL, BASE_AUTH_URL, BASE_DEMO_URL, BETTER_AUTH_URL, CLAVE_INVENTADA } = process.env;
 const admin = new URL(BASE_ADMIN_URL);
-const carpeta = `.datos/${demo ? "demo" : prueba ? "prueba" : "dev"}`;
+const carpeta = `.datos/${demo ? "demo" : prueba ? `prueba${process.env.GRUPO ?? ""}` : "dev"}`;
 const ocupado = await new Promise((resolver) => {
   const s = connect(Number(admin.port), "localhost");
   s.on("connect", () => (s.destroy(), resolver(true))).on("error", () => resolver(false));

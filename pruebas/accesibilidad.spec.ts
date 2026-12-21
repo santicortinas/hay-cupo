@@ -35,4 +35,12 @@ for (const [equipo, viewport] of [["celular", { width: 390, height: 844 }], ["co
     await page.getByRole("button", { name: /09:00 Romina/ }).filter({ visible: true }).first().click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await revisar("detalle de la clase");
+    await page.getByRole("dialog").locator(".tocable").first().click();
+    await revisar("cargar una falta");
+    await page.goto("/panel/alumnas");
+    await page.locator(".fila").first().click();
+    await revisar("ficha de la alumna");
+    await page.getByRole("dialog").getByRole("button", { name: "Pausar" }).click();
+    await page.getByLabel("¿Qué día vuelve?").fill("2099-01-01");
+    await revisar("pausar");
   });

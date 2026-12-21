@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { alta, claveNueva, copiar, recuperar } from "../scripts/admin.mjs";
@@ -32,6 +33,12 @@ test("se da de alta un estudio: la dueña entra, está vacío, y una clave nueva
     await ingresar(page, mail, r.clave);
     await expect(page).toHaveURL(/panel\/hoy/);
     await expect(page.getByText("Estudio Ñandú").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Armá tu estudio en tres pasos" })).toBeVisible();
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.getByRole("link", { name: "Ir a Horarios" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Horarios" })).toBeVisible();
     for (const s of ["semana", "horarios", "alumnas", "cuotas", "cuenta", "pagina"]) {
       expect((await page.goto(`/panel/${s}`))!.status(), s).toBe(200);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

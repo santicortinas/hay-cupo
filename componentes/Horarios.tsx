@@ -17,14 +17,19 @@ const Profes = ({ profes, valor }: { profes: Profe[]; valor?: string }) => (
 
 export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; alumnas: Alumna[]; profes: Profe[] }) {
   const [elegida, setElegida] = useState<{ horario: string; cama: number } | null>(null);
+  const conClases = DIAS.map((_, i) => i).filter((i) => horarios.some((h) => h.dia === i + 1));
+  // Empieza en el día de hoy; si hoy no hay clases, en el primero que tenga.
+  const [pedido, setPedido] = useState(() => (new Date(new Date().toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" })).getUTCDay() + 6) % 7);
+  const dia = conClases.includes(pedido) ? pedido : conClases[0];
+  const [diaNuevo, setDiaNuevo] = useState(0);
   return (
     <Avisos>
       <details className="plegable">
         <summary className="boton">Agregar horario</summary>
-        <Accion accion={crearHorario} boton="Guardar horario" limpiar>
+        <Accion accion={crearHorario} boton="Guardar horario" limpiar onHecho={(x) => x.aviso && setPedido(diaNuevo)}>
           <label>
             Día
-            <select name="dia" required>
+            <select name="dia" required value={diaNuevo + 1} onChange={(e) => setDiaNuevo(Number(e.target.value) - 1)}>
               {DIAS.map((d, i) => (
                 <option key={d} value={i + 1}>
                   {d}
@@ -52,12 +57,26 @@ export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; a
           <p>Agregá el primero con el botón de arriba.</p>
         </div>
       )}
-      {DIAS.map((dia, i) => {
+      {conClases.length > 0 && (
+        <div className="dias siempre" role="group" aria-label="Elegir día">
+          {conClases.map((i) => {
+            const libres = horarios.filter((h) => h.dia === i + 1).reduce((n, h) => n + h.camas.filter((k) => !k).length, 0);
+            const texto = libres === 0 ? "Completo" : libres === 1 ? "1 libre" : `${libres} libres`;
+            return (
+              <button key={i} type="button" aria-pressed={i === dia} onClick={() => setPedido(i)}>
+                <span className="oculto">{DIAS[i]}</span>
+                <strong aria-hidden="true">{DIAS[i].slice(0, 3)}</strong>
+                <small>{texto}</small>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {conClases.filter((i) => i === dia).map((i) => {
         const delDia = horarios.filter((h) => h.dia === i + 1);
-        if (!delDia.length) return null;
         return (
-          <section key={dia} className="dia-horarios" aria-labelledby={`dia-${i}`}>
-            <h2 id={`dia-${i}`}>{dia}</h2>
+          <section key={i} className="dia-horarios" aria-labelledby={`dia-${i}`}>
+            <h2 id={`dia-${i}`}>{DIAS[i]}</h2>
             {delDia.map((h) => {
               const cama = elegida?.horario === h.id ? elegida.cama : 0;
               const ocupante = cama ? h.camas[cama - 1] : null;

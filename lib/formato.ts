@@ -72,6 +72,9 @@ export type Alumna = {
   telefono: string | null;
   horarios: { id: string; dia: number; hora: string }[];
   pausa: { desde: string; vuelve: string; empezo: boolean } | null;
+  /** Hasta cuándo puede usar cada clase que tiene para recuperar. */
+  recuperar: string[];
+  debe: number;
 };
 
 /** Lo que devuelve cada acción: un error para corregir o un aviso de que quedó hecho. */

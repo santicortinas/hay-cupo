@@ -1,14 +1,21 @@
 "use client";
-import { useEffect, useState } from "react";
-import { asignar, buscarCandidatas, cambiarProfe, cancelarClase, cargarFalta, quitarFalta, quitarRecuperacion, reabrirClase } from "@/lib/acciones";
-import { fecha, diaSemana, diaYMes, libres, textoLibres, type Candidata, type Clase, type Falta, type Profe } from "@/lib/formato";
+import { useState } from "react";
+import { cambiarProfe, cancelarClase, cargarFalta, quitarFalta, quitarRecuperacion, reabrirClase } from "@/lib/acciones";
+import { fecha, diaSemana, diaYMes, libres, textoLibres, type Clase, type Falta, type Profe } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { BuscarLugar } from "./BuscarLugar";
 import { Detalle } from "./Detalle";
+import { OcuparLugar } from "./OcuparLugar";
 
 const ZONA = "America/Argentina/Buenos_Aires";
 // "2026-12-21T14:05" a partes. El día se corta a mano: pasarlo por Date lo correría según la zona de quien mira.
 const cuando = (iso: string) => `${diaYMes(iso.slice(0, 10))} a las ${iso.slice(11, 16)}`;
+
+const Flecha = () => (
+  <svg className="flecha" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
 
 function FormFalta({ clase, lugar, falta, nombre, alCargar }: { clase: Clase; lugar: string; falta?: Falta; nombre: string; alCargar: () => void }) {
   const [elegido, setElegido] = useState(falta ? (falta.avisada ? "antes" : "no") : clase.empezo ? "no" : "ahora");
@@ -44,38 +51,6 @@ function FormFalta({ clase, lugar, falta, nombre, alCargar }: { clase: Clase; lu
   );
 }
 
-function ElegirAlumna({ clase, cama, alHacer }: { clase: string; cama: number; alHacer: () => void }) {
-  const [candidatas, setCandidatas] = useState<Candidata[] | undefined>();
-  const [fallo, setFallo] = useState(false);
-  useEffect(() => {
-    let vigente = true;
-    buscarCandidatas(clase).then((c) => vigente && setCandidatas(c), () => vigente && setFallo(true));
-    return () => {
-      vigente = false;
-    };
-  }, [clase]);
-  if (fallo) return <p role="alert">No pudimos conectarnos. Cerrá este panel y probá de nuevo.</p>;
-  if (!candidatas) return <p role="status">Cargando alumnas</p>;
-  if (!candidatas.length) return <p>Nadie puede recuperar en esta clase.</p>;
-  return (
-    <Accion accion={asignar} ocultos={{ clase, cama: String(cama) }} boton={`Asignar cama ${cama}`} onHecho={(r) => r.aviso && alHacer()}>
-      <label>
-        Alumna que recupera
-        <select name="recuperacion" required defaultValue="">
-          <option value="" disabled>
-            Elegí una alumna
-          </option>
-          {candidatas.map((c) => (
-            <option key={c.recuperacion} value={c.recuperacion}>
-              {c.nombre}, vence el {diaYMes(c.vence)}
-            </option>
-          ))}
-        </select>
-      </label>
-    </Accion>
-  );
-}
-
 function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; profes?: Profe[] }) {
   const [abierto, setAbierto] = useState<string | null>(null);
   const alternar = (clave: string) => setAbierto(abierto === clave ? null : clave);
@@ -85,124 +60,133 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
   const trasFalta = (lugar: string) => () => setAbierto(duena ? `buscar-${lugar}` : null);
   return (
     <>
+      {clase.cambiable && <p className="ayuda">Tocá a una alumna para cargar su falta{duena && sinEmpezar && ", o un lugar libre para ocuparlo"}.</p>}
       <ul className="lista-camas">
-        {clase.camas.map((k, i) => (
-          <li key={i}>
-            <span className={`numero ${k.estado}`}>{i + 1}</span>
-            <span className="quien">
-              <strong>{k.estado === "libre" ? "Libre" : k.nombre}</strong>
-              {k.estado === "recupera" && <small>Recupera una clase</small>}
-              {k.estado === "libre" && k.falta && <small>{k.falta} avisó que falta</small>}
-            </span>
-            {clase.cambiable && k.estado !== "libre" && (
-              <button
-                type="button"
-                className="boton suave"
-                aria-expanded={abierto === `falta-${k.lugar}`}
-                aria-label={`Cargar falta de ${k.nombre}`}
-                onClick={() => alternar(`falta-${k.lugar}`)}
-              >
-                Cargar falta
-              </button>
-            )}
-            {sinEmpezar && duena && k.estado === "libre" && (
-              <button
-                type="button"
-                className="boton"
-                aria-expanded={abierto === `asignar-${i}`}
-                aria-label={`Asignar la cama ${i + 1}`}
-                onClick={() => alternar(`asignar-${i}`)}
-              >
-                Asignar
-              </button>
-            )}
-            {k.estado !== "libre" && abierto === `falta-${k.lugar}` && (
-              <div className="panel-cama">
-                <FormFalta clase={clase} lugar={k.lugar} nombre={k.nombre} alCargar={trasFalta(k.lugar)} />
-              </div>
-            )}
-            {k.estado === "libre" && abierto === `asignar-${i}` && (
-              <div className="panel-cama">
-                <ElegirAlumna clase={clase.id} cama={i + 1} alHacer={() => setAbierto(null)} />
-              </div>
-            )}
-            {duena && sinEmpezar && k.estado === "recupera" && (
-              <div className="panel-cama">
-                <Accion
-                  accion={quitarRecuperacion}
-                  ocultos={{ lugar: k.lugar }}
-                  boton={<>Sacar de esta clase<span className="oculto"> a {k.nombre}</span></>}
-                  confirmar="Sí, sacarla de esta clase"
-                >
-                  <p>Su recuperación sigue disponible.</p>
-                </Accion>
-              </div>
-            )}
-          </li>
-        ))}
+        {clase.camas.map((k, i) => {
+          const libre = k.estado === "libre";
+          const clave = libre ? `ocupar-${i}` : `falta-${k.lugar}`;
+          const quien = (
+            <>
+              <span className={`numero ${k.estado}`}>{i + 1}</span>
+              <span className="quien">
+                <strong>{libre ? "Libre" : k.nombre}</strong>
+                {k.estado === "recupera" && <small>Recupera una clase</small>}
+                {libre && k.falta && <small>{k.falta} avisó que falta</small>}
+              </span>
+            </>
+          );
+          return (
+            <li key={i}>
+              {(libre ? duena && sinEmpezar : clase.cambiable) ? (
+                <button type="button" className="tocable" aria-expanded={abierto === clave} onClick={() => alternar(clave)}>
+                  {quien}
+                  {libre && <span className="ocupar">Ocupar</span>}
+                  <Flecha />
+                </button>
+              ) : (
+                quien
+              )}
+              {abierto === clave && (
+                <div className="panel-cama">
+                  {libre ? (
+                    <OcuparLugar clase={clase.id} cama={i + 1} alHacer={() => setAbierto(null)} />
+                  ) : (
+                    <>
+                      <FormFalta clase={clase} lugar={k.lugar} nombre={k.nombre} alCargar={trasFalta(k.lugar)} />
+                      {duena && sinEmpezar && k.estado === "recupera" && (
+                        <Accion
+                          accion={quitarRecuperacion}
+                          ocultos={{ lugar: k.lugar }}
+                          boton={<>Sacar de esta clase<span className="oculto"> a {k.nombre}</span></>}
+                          confirmar="Sí, sacarla de esta clase"
+                        >
+                          <p>Su recuperación sigue disponible.</p>
+                        </Accion>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
       {clase.faltas.length > 0 && (
         <section className="seccion" aria-labelledby={`faltas-${clase.id}`}>
           <h3 id={`faltas-${clase.id}`}>Faltas</h3>
           <ul className="lista-camas">
-            {clase.faltas.map((f) => (
-              <li key={f.lugar}>
-                <span className="numero">{f.cama}</span>
-                <span className="quien">
-                  <strong>{f.nombre}</strong>
-                  <small>{f.avisada ? `Avisó el ${cuando(f.avisada)}` : "No avisó"}</small>
-                  {duena && f.aTiempo !== null && <small>{f.aTiempo ? "A tiempo" : "Tarde: no la recupera"}</small>}
-                </span>
-                <div className="panel-cama botones">
-                  {clase.cambiable && (
-                    <>
-                      <button
-                        type="button"
-                        className="boton suave"
-                        aria-expanded={abierto === `falta-${f.lugar}`}
-                        aria-label={`Corregir aviso de ${f.nombre}`}
-                        onClick={() => alternar(`falta-${f.lugar}`)}
-                      >
-                        Corregir aviso
-                      </button>
-                      <Accion
-                        accion={quitarFalta}
-                        ocultos={{ lugar: f.lugar }}
-                        boton={<>Quitar la falta<span className="oculto"> de {f.nombre}</span></>}
-                        confirmar="Sí, quitar la falta"
-                      >
-                        <p>Vuelve a su cama, o a otra libre si ya se ocupó.</p>
-                      </Accion>
-                    </>
-                  )}
-                  {duena && f.recuperacion && (
-                    <button
-                      type="button"
-                      className="boton suave"
-                      aria-expanded={abierto === `buscar-${f.lugar}`}
-                      aria-label={`Buscar lugar para ${f.nombre}`}
-                      onClick={() => alternar(`buscar-${f.lugar}`)}
-                    >
-                      Buscar lugar
+            {clase.faltas.map((f) => {
+              const quien = (
+                <>
+                  <span className="numero">{f.cama}</span>
+                  <span className="quien">
+                    <strong>{f.nombre}</strong>
+                    <small>{f.avisada ? `Avisó el ${cuando(f.avisada)}` : "No avisó"}</small>
+                    {duena && f.aTiempo !== null && <small>{f.aTiempo ? "A tiempo" : "Tarde: no la recupera"}</small>}
+                  </span>
+                </>
+              );
+              const buscar = duena && f.recuperacion;
+              const abierta = [`mas-${f.lugar}`, `falta-${f.lugar}`, `buscar-${f.lugar}`].includes(abierto ?? "");
+              return (
+                <li key={f.lugar}>
+                  {clase.cambiable || buscar ? (
+                    <button type="button" className="tocable" aria-expanded={abierta} onClick={() => setAbierto(abierta ? null : `mas-${f.lugar}`)}>
+                      {quien}
+                      <Flecha />
                     </button>
+                  ) : (
+                    quien
                   )}
-                </div>
-                {abierto === `falta-${f.lugar}` && (
-                  <div className="panel-cama">
-                    <FormFalta clase={clase} lugar={f.lugar} falta={f} nombre={f.nombre} alCargar={trasFalta(f.lugar)} />
-                  </div>
-                )}
-                {duena && f.recuperacion && abierto === `buscar-${f.lugar}` && (
-                  <div className="panel-cama">
-                    <BuscarLugar recuperacion={f.recuperacion} />
-                  </div>
-                )}
-              </li>
-            ))}
+                  {abierta && (
+                    <div className="panel-cama">
+                      <div className="botones">
+                        {buscar && (
+                          <button
+                            type="button"
+                            className="boton"
+                            aria-expanded={abierto === `buscar-${f.lugar}`}
+                            onClick={() => setAbierto(abierto === `buscar-${f.lugar}` ? `mas-${f.lugar}` : `buscar-${f.lugar}`)}
+                          >
+                            Buscar lugar<span className="oculto"> para {f.nombre}</span>
+                          </button>
+                        )}
+                        {clase.cambiable && (
+                          <>
+                            <button
+                              type="button"
+                              className="boton suave"
+                              aria-expanded={abierto === `falta-${f.lugar}`}
+                              onClick={() => setAbierto(abierto === `falta-${f.lugar}` ? `mas-${f.lugar}` : `falta-${f.lugar}`)}
+                            >
+                              Corregir aviso<span className="oculto"> de {f.nombre}</span>
+                            </button>
+                            <Accion
+                              accion={quitarFalta}
+                              ocultos={{ lugar: f.lugar }}
+                              boton={<>Quitar la falta<span className="oculto"> de {f.nombre}</span></>}
+                              confirmar="Sí, quitar la falta"
+                            >
+                              <p>Vuelve a su cama, o a otra libre si ya se ocupó.</p>
+                            </Accion>
+                          </>
+                        )}
+                      </div>
+                      {abierto === `falta-${f.lugar}` && (
+                        <FormFalta clase={clase} lugar={f.lugar} falta={f} nombre={f.nombre} alCargar={trasFalta(f.lugar)} />
+                      )}
+                      {buscar && abierto === `buscar-${f.lugar}` && <BuscarLugar recuperacion={buscar} />}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
-      {duena && (
+      {duena && (editable || clase.cancelada || clase.cambios.length > 0) && (
+        <details className="plegable" open={Boolean(clase.cancelada)}>
+        <summary>Más opciones</summary>
         <div className="acciones-clase">
           {editable && profes && (
             <Accion key="profe" accion={cambiarProfe} ocultos={{ clase: clase.id }} boton="Guardar profe">
@@ -250,6 +234,7 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
             </details>
           )}
         </div>
+        </details>
       )}
     </>
   );

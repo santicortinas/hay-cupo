@@ -1,14 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { defineConfig } from "@playwright/test";
 
+// GRUPO=1 usa otros puertos y otra base: así se puede correr una parte de las pruebas al lado de la otra.
+const grupo = Number(process.env.GRUPO ?? 0);
 // Claves de un solo uso para la base de pruebas. Los procesos hijos heredan estas mismas.
 const clave = () => randomBytes(16).toString("hex");
-const url = (usuario: string) => `postgres://${usuario}:${clave()}@localhost:5434/postgres`;
+const url = (usuario: string) => `postgres://${usuario}:${clave()}@localhost:${5434 + grupo * 10}/postgres`;
 process.env.BASE_ADMIN_URL ??= url("postgres");
 process.env.BASE_APP_URL ??= url("hc_app");
 process.env.BASE_AUTH_URL ??= url("hc_auth");
 process.env.BETTER_AUTH_SECRET ??= clave();
-process.env.BETTER_AUTH_URL ??= "http://localhost:3100";
+process.env.BETTER_AUTH_URL ??= `http://localhost:${3100 + grupo * 10}`;
 process.env.CLAVE_INVENTADA ??= clave();
 
 // La demo corre aparte, con su propia base.
@@ -29,7 +31,8 @@ export default defineConfig({
       timeout: 60_000,
       gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
     },
-    {
+    // La demo la usan demo.spec.ts y administrar.spec.ts, que van en el grupo 0.
+    ...(grupo ? [] : [{
       command: "node scripts/local.mjs demo",
       url: "http://localhost:3200/ingresar",
       env: {
@@ -40,7 +43,7 @@ export default defineConfig({
         BETTER_AUTH_URL: "http://localhost:3200",
       },
       timeout: 60_000,
-      gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
-    },
+      gracefulShutdown: { signal: "SIGTERM" as const, timeout: 5_000 },
+    }]),
   ],
 });
