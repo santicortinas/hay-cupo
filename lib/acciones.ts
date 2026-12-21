@@ -1,26 +1,14 @@
 "use server";
-import { refresh } from "next/cache";
-import { comoUsuario } from "./base";
+import { randomBytes } from "node:crypto";
+import { huella } from "./alumna";
 import { leerCandidatas, leerOpciones } from "./consultas";
 import { DEMO, EN_DEMO } from "./demo";
+import { ejecutarComo } from "./ejecutar";
 import { leerMonto, normalizarTelefono, pesos, type Resultado } from "./formato";
 import { exigirMiembro } from "./ingreso";
 
-// Los permisos y las reglas están en las funciones de PostgreSQL: base/*.sql.
 async function ejecutar(sql: string, datos: unknown[], aviso: string | ((r: any) => string)): Promise<Resultado> {
-  const { usuarioId } = await exigirMiembro();
-  let r;
-  try {
-    r = await comoUsuario(usuarioId, async (db) => (await db.query(`select ${sql} as r`, datos)).rows[0].r);
-  } catch (error) {
-    const { code, message } = error as { code?: string; message: string };
-    // P0001 y 42501 son los mensajes que escribimos nosotros para la persona.
-    if (code === "P0001" || (code === "42501" && message.startsWith("Solo la dueña"))) return { error: message };
-    console.error("No se pudo guardar:", code, message);
-    return { error: "No pudimos guardar el cambio. Probá de nuevo." };
-  }
-  refresh();
-  return { aviso: typeof aviso === "string" ? aviso : aviso(r) };
+  return ejecutarComo((await exigirMiembro()).usuarioId, sql, datos, aviso);
 }
 
 const texto = (d: FormData, campo: string) => {
@@ -198,4 +186,15 @@ export async function reabrirClase(_: Resultado, d: FormData) {
 
 export async function cambiarProfe(_: Resultado, d: FormData) {
   return ejecutar("cambiar_profe($1, $2)", [texto(d, "clase"), texto(d, "profe")], "Cambiamos la profe de esta fecha.");
+}
+
+/** El enlace se muestra una sola vez: en la base queda su huella. */
+export async function crearEnlace(_: Resultado, d: FormData): Promise<Resultado> {
+  const clave = randomBytes(32).toString("base64url");
+  // Va después del #: el navegador no lo manda al servidor, así no queda en registros.
+  return ejecutar("dar_acceso($1, $2)", [texto(d, "alumna"), huella(clave)], `${process.env.BETTER_AUTH_URL}/mi/entrar#${clave}`);
+}
+
+export async function quitarEnlace(_: Resultado, d: FormData) {
+  return ejecutar("dar_acceso($1, null)", [texto(d, "alumna")], "Anulamos su enlace. Ya no puede entrar.");
 }

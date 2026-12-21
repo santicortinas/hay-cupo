@@ -35,6 +35,9 @@ export default async function Ingresar() {
             <button className="boton suave" name="rol" value="profe">
               Entrar como profe
             </button>
+            <button className="boton suave" name="rol" value="alumna">
+              Entrar como alumna
+            </button>
             <Link className="boton suave" href="/estudio-aljibe">
               Ver la página pública del estudio
             </Link>

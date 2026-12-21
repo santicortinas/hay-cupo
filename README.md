@@ -1,6 +1,6 @@
 # Hay Cupo
 
-App web para estudios chicos de reformer: horarios fijos, camas, faltas, recuperaciones y cuotas. La usan la dueña y las profes; las alumnas no tienen cuenta.
+App web para estudios chicos de reformer: horarios fijos, camas, faltas, recuperaciones y cuotas. La usan la dueña y las profes; las alumnas entran con un enlace personal, sin cuenta.
 
 Demo con datos inventados: https://hay-cupo-demo.vercel.app
 

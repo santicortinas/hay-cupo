@@ -100,3 +100,12 @@ test("si la base corta las conexiones quietas, la app sigue andando", async ({ p
   await page.goto("/panel/semana");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
+
+test("se entra como alumna y ve lo suyo", async ({ page }) => {
+  for (let i = 0; i < 2; i++) {
+    await page.goto("/ingresar");
+    await page.getByRole("button", { name: "Entrar como alumna" }).click();
+    await expect(page.getByRole("heading", { name: "Hola, Marta" })).toBeVisible();
+  }
+  await expect(page.getByRole("button", { name: /^Reservar/ }).first()).toBeVisible();
+});

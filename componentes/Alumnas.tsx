@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
-import { borrarAlumna, cambiarVuelta, guardarAlumna, pausarAlumna } from "@/lib/acciones";
-import { DIAS, diaYMes, pesos, type Alumna } from "@/lib/formato";
+import { borrarAlumna, cambiarVuelta, guardarAlumna, pausarAlumna, ponerFija } from "@/lib/acciones";
+import { DIAS, diaYMes, pesos, type Alumna, type Horario } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { Avisos } from "./Avisos";
 import { Detalle } from "./Detalle";
+import { EnlaceAlumna } from "./EnlaceAlumna";
 
 const sinTildes = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -52,8 +53,38 @@ function Pausar({ a, cobraPausa, alHacer }: { a: Alumna; cobraPausa: boolean; al
   );
 }
 
-function Ficha({ a, cobraPausa }: { a: Alumna; cobraPausa: boolean }) {
-  const [paso, setPaso] = useState<"" | "pausar" | "editar">("");
+function LugarFijo({ a, horarios, alHacer }: { a: Alumna; horarios: Horario[]; alHacer: () => void }) {
+  const con = horarios.filter((h) => h.camas.includes(null) && !a.horarios.some((x) => x.id === h.id));
+  if (!con.length) return <p>No quedan lugares fijos libres. Podés sumar camas o un horario nuevo en Horarios.</p>;
+  return (
+    <>
+      <p>Elegí el día y la hora. El lugar queda reservado para ella todas las semanas.</p>
+      <ul className="lista-camas candidatas">
+        {con.map((h) => (
+          <li key={h.id}>
+            <span className="quien">
+              <strong>
+                {DIAS[h.dia - 1]} {h.hora}
+              </strong>
+              <small>Con {h.profe}</small>
+            </span>
+            <Accion
+              accion={ponerFija}
+              ocultos={{ alumna: a.id, horario: h.id, cama: String(h.camas.indexOf(null) + 1) }}
+              boton={<>Dar lugar<span className="oculto"> {DIAS[h.dia - 1]} {h.hora}</span></>}
+              onHecho={(r) => r.aviso && alHacer()}
+            />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+const PASOS = { pausar: "Pausar", editar: "Editar datos", fijo: "Dar lugar fijo", enlace: "Su panel" };
+
+function Ficha({ a, cobraPausa, horarios }: { a: Alumna; cobraPausa: boolean; horarios: Horario[] }) {
+  const [paso, setPaso] = useState<"" | keyof typeof PASOS>("");
   const movido = useRef(false);
   const ir = (a: typeof paso) => {
     movido.current = true;
@@ -68,8 +99,10 @@ function Ficha({ a, cobraPausa }: { a: Alumna; cobraPausa: boolean }) {
     return (
       <section key={paso} className="paso" aria-labelledby={`paso-${a.id}`}>
         <h3 id={`paso-${a.id}`} tabIndex={-1} ref={foco}>
-          {paso === "editar" ? "Editar datos" : a.pausa ? "Cambiar la vuelta" : "Pausar"}
+          {paso === "pausar" && a.pausa ? "Cambiar la vuelta" : PASOS[paso]}
         </h3>
+        {paso === "fijo" && <LugarFijo a={a} horarios={horarios} alHacer={volver} />}
+        {paso === "enlace" && <EnlaceAlumna a={a} />}
         {paso === "editar" && (
           <Accion accion={guardarAlumna} ocultos={{ alumna: a.id }} boton="Guardar cambios" onHecho={(r) => r.aviso && volver()}>
             <label>
@@ -102,7 +135,12 @@ function Ficha({ a, cobraPausa }: { a: Alumna; cobraPausa: boolean }) {
       <dl className="ficha">
         <div>
           <dt>Viene</dt>
-          <dd>{textoHorarios(a)}</dd>
+          <dd>
+            {textoHorarios(a)}
+            <button type="button" className="enlace" onClick={() => ir("fijo")}>
+              Dar lugar fijo
+            </button>
+          </dd>
         </div>
         {a.pausa && (
           <div>
@@ -123,6 +161,15 @@ function Ficha({ a, cobraPausa }: { a: Alumna; cobraPausa: boolean }) {
         <div>
           <dt>Teléfono</dt>
           <dd>{a.telefono ?? "Sin cargar"}</dd>
+        </div>
+        <div>
+          <dt>Su panel</dt>
+          <dd>
+            {a.enlace ? `Enlace creado el ${diaYMes(a.enlace)}` : "Todavía no entra"}
+            <button type="button" className="enlace" onClick={() => ir("enlace")}>
+              {a.enlace ? "Cambiar o anular" : "Darle acceso"}
+            </button>
+          </dd>
         </div>
       </dl>
       <div className="botones">
@@ -151,12 +198,24 @@ const FILTROS: { nombre: string; es: (a: Alumna) => boolean }[] = [
   { nombre: "Sin horario", es: (a) => a.horarios.length === 0 },
 ];
 
-export function Alumnas({ alumnas, cobraPausa }: { alumnas: Alumna[]; cobraPausa: boolean }) {
+const POR_PAGINA = 10;
+
+export function Alumnas({ alumnas, cobraPausa, horarios }: { alumnas: Alumna[]; cobraPausa: boolean; horarios: Horario[] }) {
   const [buscar, setBuscar] = useState("");
   const [filtro, setFiltro] = useState(0);
+  const [pagina, setPagina] = useState(0);
+  const arriba = useRef<HTMLDivElement>(null);
   const elegido = FILTROS[filtro];
   const vistas = alumnas.filter((a) => elegido.es(a) && sinTildes(a.nombre).includes(sinTildes(buscar.trim())));
-  const letras = [...new Set(vistas.map((a) => sinTildes(a.nombre)[0].toUpperCase()))];
+  const paginas = Math.max(1, Math.ceil(vistas.length / POR_PAGINA));
+  // Si se borra una alumna, la última página puede dejar de existir.
+  const actual = Math.min(pagina, paginas - 1);
+  const enPagina = vistas.slice(actual * POR_PAGINA, (actual + 1) * POR_PAGINA);
+  const pasar = (n: number) => {
+    setPagina(n);
+    arriba.current?.focus();
+  };
+  const letras = [...new Set(enPagina.map((a) => sinTildes(a.nombre)[0].toUpperCase()))];
   return (
     <Avisos>
       <div className="titulo con-acciones">
@@ -185,13 +244,13 @@ export function Alumnas({ alumnas, cobraPausa }: { alumnas: Alumna[]; cobraPausa
       <div className="formulario buscador">
         <label>
           Buscar por nombre
-          <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} autoComplete="off" />
+          <input type="search" value={buscar} onChange={(e) => (setBuscar(e.target.value), setPagina(0))} autoComplete="off" />
         </label>
       </div>
       {alumnas.length > 0 && (
         <div className="filtros" role="group" aria-label="Mostrar">
           {FILTROS.map((f, i) => (
-            <button key={f.nombre} type="button" aria-pressed={i === filtro} onClick={() => setFiltro(i)}>
+            <button key={f.nombre} type="button" aria-pressed={i === filtro} onClick={() => (setFiltro(i), setPagina(0))}>
               {f.nombre} <span>{alumnas.filter(f.es).length}</span>
             </button>
           ))}
@@ -203,13 +262,14 @@ export function Alumnas({ alumnas, cobraPausa }: { alumnas: Alumna[]; cobraPausa
           {buscar.trim() && filtro > 0 && <p>Estás buscando solo en «{elegido.nombre}».</p>}
         </div>
       )}
+      <div ref={arriba} tabIndex={-1} className="lista-alumnas" role="group" aria-label={`Alumnas, página ${actual + 1} de ${paginas}`}>
       {letras.map((letra) => (
         <section key={letra} className="letra" aria-labelledby={`letra-${letra}`}>
           <h2 id={`letra-${letra}`}>{letra}</h2>
           <ul className="alumnas">
-            {vistas.filter((a) => sinTildes(a.nombre)[0].toUpperCase() === letra).map((a) => (
+            {enPagina.filter((a) => sinTildes(a.nombre)[0].toUpperCase() === letra).map((a) => (
               <li key={a.id}>
-                <Detalle id={`alumna-${a.id}`} titulo={a.nombre} perezoso className="fila" contenido={<Ficha a={a} cobraPausa={cobraPausa} />}>
+                <Detalle id={`alumna-${a.id}`} titulo={a.nombre} perezoso className="fila" contenido={<Ficha a={a} cobraPausa={cobraPausa} horarios={horarios} />}>
                   <span className="quien">
                     <strong>{a.nombre}</strong>
                     <small>{textoHorarios(a)}</small>
@@ -225,6 +285,20 @@ export function Alumnas({ alumnas, cobraPausa }: { alumnas: Alumna[]; cobraPausa
           </ul>
         </section>
       ))}
+      </div>
+      {paginas > 1 && (
+        <nav className="paginas" aria-label="Páginas de alumnas">
+          <button type="button" className="boton suave" disabled={actual === 0} onClick={() => pasar(actual - 1)}>
+            Anterior
+          </button>
+          <span>
+            {actual + 1} de {paginas}
+          </span>
+          <button type="button" className="boton suave" disabled={actual === paginas - 1} onClick={() => pasar(actual + 1)}>
+            Siguiente
+          </button>
+        </nav>
+      )}
     </Avisos>
   );
 }

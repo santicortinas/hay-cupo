@@ -35,7 +35,7 @@ export async function alta(db, estudio, duena, mailEscrito) {
   if (!slug || nombre.length > 80 || !persona || persona.length > 80) throw new Error("Revisá el nombre del estudio y el de la dueña: hasta 80 letras.");
   if (mail.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) throw new Error("Revisá el mail.");
   // Direcciones que ya usa la app.
-  if (["panel", "ingresar", "api"].includes(slug)) throw new Error("Ese nombre no se puede usar. Probá con «Estudio» adelante.");
+  if (["panel", "ingresar", "api", "mi"].includes(slug)) throw new Error("Ese nombre no se puede usar. Probá con «Estudio» adelante.");
   if ((await db.query("select from estudios where slug = $1", [slug])).rowCount) throw new Error("Ya hay un estudio con ese nombre.");
   if ((await db.query('select from auth."user" where "email" = $1', [mail])).rowCount) throw new Error("Ese mail ya tiene una cuenta.");
   const clave = nuevaClave();

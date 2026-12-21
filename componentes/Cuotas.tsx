@@ -1,6 +1,6 @@
 "use client";
 import { anularPago, cambiarCuota, cargarPago } from "@/lib/acciones";
-import { diaYMes, enPesos, fecha, pesos, type Cuota } from "@/lib/formato";
+import { diaYMes, enlaceRecordatorio, enPesos, fecha, pesos, type Cuota } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { Detalle } from "./Detalle";
 
@@ -16,6 +16,14 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
   const debe = q.monto - q.pagado;
   return (
     <div className="acciones-clase">
+      {debe > 0 &&
+        (q.telefono ? (
+          <a className="boton suave" href={enlaceRecordatorio(q.telefono, q)} target="_blank" rel="noopener noreferrer">
+            Recordarle por WhatsApp
+          </a>
+        ) : (
+          <p>Cargá su teléfono en Alumnas para mandarle un recordatorio.</p>
+        ))}
       {debe > 0 && (
         // La clave cambia con cada pago: el monto sugerido vuelve a ser lo que falta.
         <Accion key={`pago-${debe}`} accion={cargarPago} ocultos={{ cuota: q.id }} boton="Cargar pago">

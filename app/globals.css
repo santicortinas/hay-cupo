@@ -109,6 +109,22 @@ button { cursor: pointer; }
 .letra li:first-child { border-top: 0; }
 .letra .fila { display: flex; align-items: center; gap: 0.75rem; }
 .clase > .plegable { margin: 0.5rem 0 -0.5rem; }
+.lista-alumnas { scroll-margin-top: 5rem; }
+.lista-alumnas:focus { outline: 0; }
+.paginas { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 1rem 0; border-top: 1px solid var(--linea); }
+.paginas .boton:disabled { cursor: default; }
+.enlace { display: block; min-height: 44px; padding: 0; border: 0; background: none; color: var(--tinta); font-weight: 500; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+/* Panel de la alumna */
+.mi { width: 100%; max-width: 620px; margin: 0 auto; padding: 1rem 1rem 3rem; }
+.mi h1 { margin-bottom: 1.25rem; }
+.mi-arriba { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; font-weight: 600; }
+.mis-clases li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 0.5rem; padding: 0.75rem 1rem; border: 1px solid var(--linea); border-radius: 14px; background: var(--blanco); }
+.mis-clases .confirmar[open] { flex-basis: 100%; }
+.mis-clases .confirmar > summary { color: var(--tinta); border-color: #d8cfc0; }
+.liberada { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; padding: 1rem; border-radius: 14px; background: var(--libre-fondo); }
+.liberada strong { display: block; color: var(--libre); }
+.con-lugar { color: var(--libre); font-weight: 600; }
+.secundaria .boton { background: var(--blanco); color: var(--tinta); border-color: #d8cfc0; }
 .marcas { display: grid; justify-items: end; max-width: 48%; text-align: right; line-height: 1.35; }
 .fila .marcas small.pronto { color: var(--alerta); }
 .alumnas li { border-top: 1px solid var(--linea); }
@@ -380,7 +396,7 @@ button.cama[aria-pressed="true"] { outline: 2px solid var(--tinta); outline-offs
 .que-pasa ul li { border: 0; }
 .candidatas { margin-top: 0.75rem; }
 .paso { display: grid; justify-items: start; gap: 1rem; }
-.paso > .formulario { width: 100%; }
+.paso > .formulario, .paso > ul { width: 100%; }
 .paso h3:focus, .acciones-clase:focus { outline: 0; }
 .ficha { margin: 0; }
 .ficha > div { display: grid; grid-template-columns: 8.5rem 1fr; gap: 0.75rem; padding: 0.75rem 0; border-top: 1px solid var(--linea); }

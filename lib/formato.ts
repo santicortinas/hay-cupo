@@ -75,6 +75,20 @@ export type Alumna = {
   /** Hasta cuándo puede usar cada clase que tiene para recuperar. */
   recuperar: string[];
   debe: number;
+  /** Cuándo se creó su enlace para entrar. */
+  enlace: string | null;
+};
+
+/** Lo que ve la alumna en /mi. */
+export type PanelAlumna = {
+  nombre: string;
+  estudio: string;
+  horas: number;
+  whatsapp: string | null;
+  pausa: { desde: string; vuelve: string } | null;
+  recuperar: string[];
+  clases: { lugar: string; fecha: string; hora: string; profe: string; recupera: boolean; cancelada: boolean; falta: boolean; aTiempo: boolean }[];
+  opciones: { clase: string; fecha: string; hora: string; profe: string; libre: boolean; alerta: boolean }[];
 };
 
 /** Lo que devuelve cada acción: un error para corregir o un aviso de que quedó hecho. */
@@ -103,6 +117,12 @@ export function enlaceWhatsApp(
          opciones.length > 6 ? "Si ninguno te sirve, hay más. ¿Cuál preferís?" : "¿Cuál preferís?"]
       : ["Por ahora no hay lugares libres. Te aviso cuando se libere uno."]),
   ].join("\n");
+  return `https://wa.me/${telefono.replace(/\D/g, "")}?text=${encodeURIComponent(texto)}`;
+}
+
+/** Recordatorio de una cuota sin pagar. También lo manda la dueña. */
+export function enlaceRecordatorio(telefono: string, { nombre, mes, monto, pagado, vence, vencida }: Cuota) {
+  const texto = `Hola ${nombre.split(" ")[0]}! Te recuerdo que ${pagado ? "falta pagar una parte de" : "está pendiente"} la cuota de ${fecha(mes, { month: "long" })}: ${pesos(monto - pagado)}. ${vencida ? "Venció" : "Vence"} el ${diaYMes(vence)}. Si ya la pagaste, avisame. Gracias!`;
   return `https://wa.me/${telefono.replace(/\D/g, "")}?text=${encodeURIComponent(texto)}`;
 }
 

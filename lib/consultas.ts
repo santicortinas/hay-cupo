@@ -41,10 +41,10 @@ export function leerSemana(usuarioId: string, semana: number) {
                 from lugares l join alumnas a on a.id = l.alumna_id
                 -- Al cancelar se van las que recuperaban: ver quién queda le diría a la profe quiénes eran.
                 where l.clase_id = c.id and (c.cancelada is null or (select soy_duena()))), '[]') as lugares,
-              coalesce((select json_agg(json_build_object('que', k.que, 'alumna', a.nombre, 'quien', q.nombre,
+              coalesce((select json_agg(json_build_object('que', k.que, 'alumna', a.nombre, 'quien', coalesce(q.nombre, 'La alumna, desde su panel'),
                   'cuando', to_char(k.cuando at time zone $1, 'YYYY-MM-DD"T"HH24:MI'),
                   'avisada', to_char(k.avisada at time zone $1, 'YYYY-MM-DD"T"HH24:MI')) order by k.id desc)
-                from cambios k join alumnas a on a.id = k.alumna_id join miembros q on q.id = k.miembro_id
+                from cambios k join alumnas a on a.id = k.alumna_id left join miembros q on q.id = k.miembro_id
                 where k.clase_id = c.id), '[]') as cambios
        from clases c join miembros m on m.id = c.profe_id
        where c.cancelada is distinct from 'Horario dado de baja' and c.inicio >= $2::date::timestamp at time zone $1
@@ -174,6 +174,7 @@ export function leerAlumnas(usuarioId: string) {
               coalesce((select json_agg(v.vence order by v.vence) from recuperaciones r cross join lateral (select vence_real(r.estudio_id, r.vence) as vence) v
                 where r.alumna_id = a.id and r.usada_en is null and r.vence >= hoy() - 31 and v.vence >= hoy()), '[]') as recuperar,
               (select coalesce(sum(q.monto - pagado(q.id)), 0)::int from cuotas q where q.alumna_id = a.id and pagado(q.id) < q.monto) as debe
+              , (select dia_de(x.creado)::text from accesos x where x.alumna_id = a.id) as enlace
        from alumnas a left join contactos t on t.alumna_id = a.id
        where a.activa
        order by a.nombre`,

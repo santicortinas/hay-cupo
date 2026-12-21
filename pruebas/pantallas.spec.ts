@@ -171,16 +171,28 @@ test("la lista de alumnas se filtra por lo que hay para resolver", async ({ page
   await ingresar(page, "duena@aljibe.test");
   await page.getByRole("link", { name: "Alumnas" }).click();
   const filas = page.locator(".fila");
-  await expect(filas.first()).toBeVisible();
-  const todas = await filas.count();
+  const paginas = page.getByRole("navigation", { name: "Páginas de alumnas" });
+  await expect(filas).toHaveCount(10);
+  const primera = await filas.first().innerText();
+  await paginas.getByRole("button", { name: "Siguiente" }).click();
+  await expect(paginas).toContainText("2 de");
+  await expect(filas.first()).not.toHaveText(primera);
+  // Al filtrar vuelve a la primera página, y entre todas las páginas están todas las que deben.
   const deben = page.getByRole("button", { name: /^Deben \d+$/ });
   await deben.click();
-  await expect(deben).toHaveAttribute("aria-pressed", "true");
+  await expect(paginas).toContainText("1 de 2");
   const n = Number((await deben.innerText()).match(/\d+/)![0]);
-  await expect(filas).toHaveCount(n);
-  expect(n).toBeGreaterThan(0);
-  expect(n).toBeLessThan(todas);
+  expect(n).toBeGreaterThan(10);
   for (const f of await filas.allInnerTexts()) expect(f).toContain("Debe $");
+  await paginas.getByRole("button", { name: "Siguiente" }).click();
+  await expect(filas).toHaveCount(n - 10);
+  await expect(paginas.getByRole("button", { name: "Siguiente" })).toBeDisabled();
+  await page.getByRole("link", { name: "Cuotas" }).click();
+  await page.locator(".cuotas .fila").first().click();
+  const enlace = await page.getByRole("link", { name: "Recordarle por WhatsApp" }).getAttribute("href");
+  expect(decodeURIComponent(enlace!)).toMatch(/^https:\/\/wa\.me\/549\d+\?text=Hola \S+! Te recuerdo que .+ la cuota de [a-z]+: \$\s?[\d.]+\. (Venció|Vence) el \d+ de [a-z]+\./);
+  await page.goto("/panel/alumnas");
+  await deben.click();
   await page.getByLabel("Buscar por nombre").fill("xxxx");
   await expect(page.getByText("Estás buscando solo en «Deben».")).toBeVisible();
 });
@@ -285,6 +297,7 @@ test("la profe carga una falta y nada de lo que recibe habla de recuperaciones",
 test("la dueña borra una alumna", async ({ page }) => {
   await ingresar(page, "duena@aljibe.test");
   await page.getByRole("link", { name: "Alumnas" }).click();
+  await page.getByLabel("Buscar por nombre").fill("zoe");
   await page.getByRole("button", { name: /Zoe T\./ }).click();
   const ficha = page.getByRole("dialog");
   await ficha.locator("summary", { hasText: "Borrar alumna" }).click();
