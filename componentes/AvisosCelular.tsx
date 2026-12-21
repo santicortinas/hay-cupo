@@ -66,7 +66,7 @@ export function AvisosCelular({ clave }: { clave: string }) {
       )}
       {estado === "prendido" && (
         <>
-          <p role="status">Avisos activados en este dispositivo.</p>
+          <p role="status">Avisos activados en este dispositivo. Si tocás Salir, se apagan.</p>
           <button type="button" className="boton suave" disabled={ocupado} onClick={desactivar}>
             Desactivar
           </button>

@@ -323,7 +323,7 @@ button.cama[aria-pressed="true"] { outline: 2px solid var(--tinta); outline-offs
 .dias strong { font-size: 1.125rem; }
 .dias [aria-pressed="true"] { background: var(--tinta); color: var(--blanco); }
 .dias [aria-pressed="true"] > span, .dias [aria-pressed="true"] small { color: #d6d6d0; }
-.hora, .dia { display: none; }
+.hora, .dia, .columna { display: none; }
 .dia.elegido { display: grid; gap: 0.5rem; }
 .sin-clases { color: var(--suave); }
 .turno {
@@ -453,7 +453,9 @@ button.cama[aria-pressed="true"] { outline: 2px solid var(--tinta); outline-offs
   .recuperan { margin-top: 0; padding-top: 1rem; border-top: 1px solid var(--linea); }
 
   .dias:not(.siempre) { display: none; }
-  .semana { display: grid; grid-template-columns: 48px repeat(var(--dias), minmax(0, 1fr)); gap: 8px; }
+  /* Una línea entre días, en el medio del espacio, para que las clases no se mezclen */
+  .semana { --entre: 20px; display: grid; grid-template-columns: 48px repeat(var(--dias), minmax(0, 1fr)); gap: 8px var(--entre); }
+  .columna { display: block; grid-column: var(--col); margin-left: calc(var(--entre) / -2 - 0.5px); border-left: 1px solid var(--linea); pointer-events: none; }
   .hora { display: block; padding-top: 0.625rem; color: var(--suave); font-size: 0.875rem; }
   .dia, .dia.elegido { display: contents; }
   .sin-clases { display: none; }
@@ -472,7 +474,7 @@ button.cama[aria-pressed="true"] { outline: 2px solid var(--tinta); outline-offs
   main { padding-inline: 1.5rem; }
   .hoy { grid-template-columns: minmax(0, 1fr) 280px; gap: 2rem; }
   .hoy .camas { grid-template-columns: repeat(3, 1fr); }
-  .semana { gap: 6px; }
+  .semana { --entre: 14px; }
   .turno { grid-template-columns: minmax(0, 1fr); justify-items: start; }
   .turno .mini { width: 100%; }
 }

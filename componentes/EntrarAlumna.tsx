@@ -10,7 +10,10 @@ export function EntrarAlumna() {
   useEffect(() => {
     verInvitacion(location.hash.slice(1)).then(setInv, () => setInv({ error: "No pudimos conectarnos. Probá de nuevo." }));
   }, []);
+  // Lo escrito vuelve al formulario: React lo vacía al terminar.
+  const [escrito, setEscrito] = useState({ email: "", password: "", vez: 0 });
   const [error, crear, creando] = useActionState(async (_: string, d: FormData) => {
+    setEscrito((e) => ({ email: String(d.get("email") ?? ""), password: String(d.get("password")), vez: e.vez + 1 }));
     const r = await usarInvitacion(location.hash.slice(1), String(d.get("email") ?? ""), String(d.get("password"))).catch(() => null);
     if (!r) return "No pudimos conectarnos. Probá de nuevo.";
     if ("error" in r) return r.error;
@@ -32,16 +35,16 @@ export function EntrarAlumna() {
     <>
       <h1>{inv.mail ? "Elegí otra contraseña" : `Hola, ${inv.nombre.split(" ")[0]}. Creá tu cuenta`}</h1>
       <p>{inv.mail ? `Para entrar a ${inv.estudio} con ${inv.mail}.` : `Con ella vas a ver tus clases en ${inv.estudio}, avisar si no podés ir y elegir cuándo recuperar.`}</p>
-      <form action={crear} className="formulario">
+      <form action={crear} className="formulario" key={escrito.vez}>
         {!inv.mail && (
           <label>
             Tu mail
-            <input name="email" type="email" autoComplete="username" maxLength={200} required />
+            <input name="email" type="email" autoComplete="username" maxLength={200} required defaultValue={escrito.email} />
           </label>
         )}
         <label>
           Contraseña, de 8 caracteres o más
-          <input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required />
+          <input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required defaultValue={escrito.password} />
         </label>
         <p role="alert">{error}</p>
         <button className="boton" disabled={creando}>

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { auth } from "@/lib/ingreso";
 import { FormularioIngreso } from "@/componentes/FormularioIngreso";
 import { DEMO } from "@/lib/demo";
 import { entrarDemo } from "@/lib/entrar-demo";
@@ -12,6 +15,9 @@ export const metadata: Metadata = { title: "Ingresar" };
 
 export default async function Ingresar() {
   await connection();
+  // El panel manda a cada quien a lo suyo: a la alumna, a /mi.
+  // En la demo no: ahí se vuelve a la entrada para probar otro papel.
+  if (!DEMO && (await auth.api.getSession({ headers: await headers() }))) redirect("/panel/hoy");
   return (
     <main className="ingreso">
       <div className="ingreso-foto">

@@ -106,7 +106,7 @@ export default async function MisClases() {
           ) : (
             <>
               <p>
-                {n === 1 ? "Tenés 1 clase para recuperar, hasta" : `Tenés ${n} clases para recuperar. La primera vence`} el {diaYMes(p.recuperar[0])}.
+                {n === 1 ? "Tenés 1 clase para recuperar, hasta" : `Tenés ${n} clases para recuperar. La primera vence`} el {diaYMes(p.recuperar[0])}. Hay un máximo de recuperaciones por mes: al llegar, ese mes ya no aparece.
               </p>
               <LugaresParaRecuperar opciones={p.opciones} />
             </>

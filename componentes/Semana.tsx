@@ -32,6 +32,7 @@ export function Semana({ dias, hoy, clases, duena, profes }: { dias: string[]; h
             const suyas = clases.filter((c) => c.fecha === d);
             return (
               <section key={d} className={d === elegido ? "dia elegido" : "dia"} aria-labelledby={`dia-${d}`}>
+                {i > 0 && <span className="columna" aria-hidden="true" style={{ "--col": i + 2, gridRow: `1 / ${horas.length + 2}` } as React.CSSProperties} />}
                 <h2
                   id={`dia-${d}`}
                   className={d === hoy ? "es-hoy" : undefined}

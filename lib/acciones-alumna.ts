@@ -6,6 +6,7 @@ import { DEMO, EN_DEMO } from "./demo";
 import { ejecutarComo } from "./ejecutar";
 import type { Resultado } from "./formato";
 import { auth } from "./ingreso";
+import { refresh } from "next/cache";
 
 const leerInvitacion = async (clave: string) =>
   (await comoUsuario("", (db) => db.query<{ i: { nombre: string; estudio: string; usuario: string | null } }>(
@@ -63,7 +64,12 @@ export async function usarInvitacion(clave: string, escrito: string, nueva: stri
 async function comoAlumna(sql: string, datos: unknown[], aviso: string | ((r: any) => string)): Promise<Resultado> {
   // Los ids vienen del navegador: uno mal escrito no tiene que llegar como error raro.
   if (!/^[0-9a-f-]{36}$/.test(String(datos[0]))) return { error: "No encontramos esa clase." };
-  return ejecutarComo(await exigirSesion(), sql, datos, aviso);
+  const r = await ejecutarComo(await exigirSesion(), sql, datos, aviso);
+  if (!r?.error) return r;
+  // Algo cambió desde que cargó la página (otra pestaña, otra alumna): se muestra lo de ahora.
+  refresh();
+  // Los mensajes de la base están escritos para la dueña.
+  return { error: r.error.replace(/^La alumna ya está anotada/, "Ya estás anotada").replace(/^La alumna ya llegó/, "Ya llegaste") };
 }
 
 export async function avisarFalta(_: Resultado, d: FormData) {
