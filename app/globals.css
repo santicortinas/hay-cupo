@@ -79,6 +79,7 @@ button { cursor: pointer; }
 .formulario [role="status"] { font-size: 0.9375rem; }
 .formulario input[type="search"] { appearance: none; }
 .formulario .boton { justify-self: start; }
+.descargas { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
 .formulario textarea { width: 100%; padding: 0.75rem 0.875rem; border: 1px solid #8d8d86; border-radius: 10px; font: inherit; color: inherit; resize: vertical; }
 .formulario input[type="color"] { width: 96px; padding: 4px; }
 .formulario input[type="file"] { padding: 0.625rem 0.875rem; }

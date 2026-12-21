@@ -83,7 +83,7 @@ export default async function Cuenta() {
             <section className="seccion" aria-labelledby="t-descargar">
               <h2 id="t-descargar">Descargar datos</h2>
               <p>Archivos para abrir en Excel. Tienen datos personales: cuidá con quién los compartís.</p>
-              <div className="acciones-clase">
+              <div className="descargas">
                 <a className="boton suave" href="/panel/exportar?que=alumnas" download>
                   Descargar alumnas
                 </a>
