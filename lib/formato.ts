@@ -35,7 +35,7 @@ export type Clase = {
 
 export type Profe = { id: string; nombre: string; duena: boolean; provisoria: boolean };
 
-export type Cobros = { una: number | null; dos: number | null; tres: number | null; cobraPausa: boolean };
+export type Cobros = { una: number | null; dos: number | null; tres: number | null; cobraPausa: boolean; alumnaVe: boolean; alias: string | null };
 
 export type Pago = {
   id: string; monto: number; fecha: string; medio: string; quien: string | null;
@@ -90,6 +90,29 @@ export type PanelAlumna = {
   recuperar: string[];
   clases: { lugar: string; fecha: string; hora: string; profe: string; recupera: boolean; cancelada: boolean; falta: boolean; aTiempo: boolean }[];
   opciones: { clase: string; fecha: string; hora: string; profe: string; libre: boolean; alerta: boolean }[];
+};
+
+/** Lo que comparten las tres pestañas de la alumna. */
+export type Progreso = {
+  nombre: string;
+  estudio: string;
+  hoy: string;
+  vePlan: boolean;
+  /** Las clases de su horario fijo de este mes, y a cuántas ya fue o recuperó. */
+  mes: { total: number; hechas: number };
+  anio: number;
+  total: number;
+  racha: number;
+  hitos: { n: number; fecha: string }[];
+  historial: { id: string; fecha: string; hora: string; profe: string; recupera: boolean; cancelada: boolean; falta: boolean }[];
+};
+
+export type Plan = {
+  veces: number;
+  precios: (number | null)[];
+  alias: string | null;
+  whatsapp: string | null;
+  cuotas: { mes: string; monto: number; pagado: number; vence: string; vencida: boolean; pagos: { monto: number; fecha: string; medio: string }[] }[];
 };
 
 /** Lo que devuelve cada acción: un error para corregir o un aviso de que quedó hecho. */

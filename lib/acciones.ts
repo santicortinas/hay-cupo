@@ -99,6 +99,10 @@ export async function guardarCobros(_: Resultado, d: FormData) {
     "Guardamos los precios. Valen para las cuotas que crees desde ahora.");
 }
 
+export async function guardarPlanAlumna(_: Resultado, d: FormData) {
+  return ejecutar("guardar_plan_alumna($1, $2)", [d.get("ve") === "si", texto(d, "alias")], "Guardamos lo que ven las alumnas.");
+}
+
 export async function crearCuotas(_: Resultado, d: FormData) {
   return ejecutar("crear_cuotas($1)", [texto(d, "mes")], (n) =>
     n === 0 ? "Ya estaban todas creadas." : n === 1 ? "Creamos 1 cuota." : `Creamos ${n} cuotas.`);

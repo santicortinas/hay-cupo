@@ -5,7 +5,7 @@ import { Accion } from "@/componentes/Accion";
 import { Avisos } from "@/componentes/Avisos";
 import { CambiarClave } from "@/componentes/CambiarClave";
 import { Profes } from "@/componentes/Profes";
-import { guardarCobros, guardarReglas } from "@/lib/acciones";
+import { guardarCobros, guardarPlanAlumna, guardarReglas } from "@/lib/acciones";
 import { leerCobros, leerProfes, leerReglas } from "@/lib/consultas";
 import { DEMO } from "@/lib/demo";
 import { enPesos } from "@/lib/formato";
@@ -68,6 +68,21 @@ export default async function Cuenta() {
                   </label>
                 </fieldset>
                 <p>Si no paga la pausa, la cuota baja sola cuando la cargás. Si ya la había pagado, no cambia.</p>
+              </Accion>
+            </section>
+          )}
+          {cobros && (
+            <section className="seccion" aria-labelledby="t-ven">
+              <h2 id="t-ven">Lo que ven las alumnas</h2>
+              <Accion accion={guardarPlanAlumna} boton="Guardar">
+                <label className="opcion">
+                  <input type="checkbox" name="ve" value="si" defaultChecked={cobros.alumnaVe} />
+                  Mostrarle a cada una su cuota, sus pagos y los precios
+                </label>
+                <label>
+                  Alias o CBU para transferir (opcional)
+                  <input name="alias" autoComplete="off" autoCapitalize="none" maxLength={22} defaultValue={cobros.alias ?? ""} />
+                </label>
               </Accion>
             </section>
           )}

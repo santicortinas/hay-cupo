@@ -79,7 +79,7 @@ test("una copia se recupera entera en otra base, y no pisa una que ya tiene dato
     expect((await relaciones(otra)).rows).toEqual((await relaciones(db)).rows);
     // Sigue numerando y calculando donde había quedado.
     await otra.query("select set_config('app.usuario', (select id from auth.\"user\" where email = 'duena@aljibe.test'), false)");
-    await otra.query("select cambiar_cuota((select id from cuotas where estudio_id = mi_estudio() limit 1), 50000, 'Prueba')");
+    await otra.query("select cambiar_cuota((select id from cuotas where estudio_id = mi_estudio() and pagado(id) = 0 limit 1), 50000, 'Prueba')");
     expect((await otra.query("select from pg_trigger where not tgisinternal and tgenabled = 'D'")).rowCount).toBe(0);
     await expect(recuperar(otra, copia)).rejects.toThrow(/ya tiene datos/);
   } finally {

@@ -19,7 +19,7 @@ $$;
 revoke execute on function vaciar_demo() from public;
 grant execute on function vaciar_demo() to hc_demo;
 grant execute on function hoy(), mi_id(), pausar_alumna(uuid, date, date), guardar_cobros(integer, integer, integer, boolean),
-  crear_cuotas(date), guardar_pagina(boolean, text, text, text, text, boolean) to hc_demo;
+  crear_cuotas(date), guardar_pagina(boolean, text, text, text, text, boolean), guardar_plan_alumna(boolean, text) to hc_demo;
 
 grant usage on schema auth to hc_demo;
 grant select ("id", "email") on auth."user" to hc_demo;

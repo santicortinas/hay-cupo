@@ -117,12 +117,32 @@ button { cursor: pointer; }
 /* Panel de la alumna */
 @media (display-mode: standalone) { .en-navegador { display: none; } }
 .en-navegador p + p { margin-top: 0.5rem; }
-.mi { width: 100%; max-width: 620px; margin: 0 auto; padding: 1rem 1rem 3rem; }
+.mi { width: 100%; max-width: 620px; margin: 0 auto; padding: 1rem 1rem 6.5rem; }
 .mi h1 { margin-bottom: 1.25rem; }
 .mi-arriba { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; font-weight: 600; }
 .mis-clases li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 0.5rem; padding: 0.75rem 1rem; border: 1px solid var(--linea); border-radius: 14px; background: var(--blanco); }
 .mis-clases .confirmar[open] { flex-basis: 100%; }
 .mis-clases .confirmar > summary { color: var(--tinta); border-color: #d8cfc0; }
+.tarjeta { display: grid; gap: 1rem; margin-bottom: 1.25rem; padding: 1.125rem 1rem; border: 1px solid var(--linea); border-radius: 16px; background: var(--blanco); }
+.tarjeta small, .grande, .historial li > span > small { display: block; }
+.tarjeta small, .historial small, .hitos small, .numeros dt { color: var(--suave); }
+.grande { font-size: 1.5rem; line-height: 1.25; font-weight: 650; letter-spacing: -0.02em; }
+.del-mes > p { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+.barra { display: flex; gap: 4px; }
+.barra i { flex: 1; height: 10px; border-radius: 5px; background: #e9e0d2; }
+.barra .hecha { background: var(--tinta); }
+.alias { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--linea); overflow-wrap: anywhere; }
+.numeros { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin: 0 0 1.5rem; }
+.numeros div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 1rem; border: 1px solid var(--linea); border-radius: 16px; background: var(--blanco); }
+.numeros dd { margin: 0; font-size: 2.5rem; line-height: 1.1; font-weight: 650; letter-spacing: -0.03em; }
+.hitos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.5rem; }
+.hitos li { padding: 0.75rem 1rem; border: 1px solid var(--tinta); border-radius: 14px; background: var(--blanco); }
+.hitos .falta { border: 1px dashed #b9b9b3; background: none; }
+.hitos small { display: block; }
+.historial { margin-bottom: 1rem; }
+.historial li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.625rem 0; border-top: 1px solid var(--linea); }
+.mes { display: block; }
+.mes::first-letter { text-transform: uppercase; }
 .liberada { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; padding: 1rem; border-radius: 14px; background: var(--libre-fondo); }
 .liberada strong { display: block; color: var(--libre); }
 .con-lugar { color: var(--libre); font-weight: 600; }
@@ -459,6 +479,7 @@ button.cama[aria-pressed="true"] { outline: 2px solid var(--tinta); outline-offs
   .hora { display: block; padding-top: 0.625rem; color: var(--suave); font-size: 0.875rem; }
   .dia, .dia.elegido { display: contents; }
   .sin-clases { display: none; }
+  .mi .nav-alumna { flex-direction: row; margin-bottom: 1.5rem; }
   .dia > h2 { grid-row: 1; grid-column: var(--col); padding: 0.25rem 0.625rem; color: var(--suave); font-size: 0.9375rem; font-weight: 500; }
   .dia > h2.es-hoy { color: var(--tinta); font-weight: 650; box-shadow: inset 0 -2px var(--tinta); }
   .celda { display: grid; min-width: 0; grid-column: var(--col); grid-row: var(--fila); }

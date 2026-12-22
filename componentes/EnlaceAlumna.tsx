@@ -1,13 +1,13 @@
 "use client";
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState } from "react";
 import { crearInvitacion, quitarAcceso } from "@/lib/acciones";
 import type { Alumna } from "@/lib/formato";
 import { Accion } from "./Accion";
+import { Copiar } from "./Copiar";
 
 /** La invitación con la que la alumna crea su cuenta. */
 export function EnlaceAlumna({ a }: { a: Alumna }) {
   const [resultado, crear, creando] = useActionState(crearInvitacion, null);
-  const [copiado, setCopiado] = useState(false);
   const enlace = resultado?.aviso;
   if (enlace && a.invitada) {
     const para = a.cuenta ? "Con este enlace elegís una contraseña nueva." : "Creá tu cuenta para ver tus clases, avisar si no venís y elegir cuándo recuperar.";
@@ -24,9 +24,7 @@ export function EnlaceAlumna({ a }: { a: Alumna }) {
           Invitación de {a.nombre}
           <input readOnly value={enlace} onFocus={(e) => e.target.select()} />
         </label>
-        <button type="button" className="boton suave" onClick={() => navigator.clipboard.writeText(enlace).then(() => setCopiado(true), () => {})}>
-          {copiado ? "Copiado" : "Copiar"}
-        </button>
+        <Copiar texto={enlace} />
       </div>
     );
   }

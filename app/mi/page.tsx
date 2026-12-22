@@ -1,44 +1,54 @@
 import type { Metadata } from "next";
 import { Accion } from "@/componentes/Accion";
-import { Avisos } from "@/componentes/Avisos";
 import { AvisosCelular, PonerEnInicio } from "@/componentes/AvisosCelular";
 import { LugaresParaRecuperar } from "@/componentes/LugaresParaRecuperar";
-import { Salir } from "@/componentes/Salir";
+import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { avisarFalta, reservarClase } from "@/lib/acciones-alumna";
-import { leerPanel } from "@/lib/alumna";
+import { leerPanel, leerProgreso } from "@/lib/alumna";
 import { CLAVE_AVISOS } from "@/lib/avisos";
-import { DEMO } from "@/lib/demo";
-import { diaSemana, diaYMes } from "@/lib/formato";
+import { diaSemana, diaYMes, fecha } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Mis clases", robots: { index: false } };
 
 export default async function MisClases() {
-  const p = await leerPanel();
-  if (!p)
-    return (
-      <main className="mi">
-        <div className="vacio">
-          <h1>Esta cuenta no es de una alumna</h1>
-          <p>Si tomás clases, pedile una invitación a tu estudio. Si trabajás en uno, andá a tu panel.</p>
-          <a className="boton" href="/panel/hoy">
-            Ir al panel
-          </a>
-          <Salir />
-        </div>
-      </main>
-    );
+  const progreso = await leerProgreso();
+  const p = progreso && (await leerPanel());
+  if (!p) return <NoEsAlumna />;
   const cuando = (c: { fecha: string; hora: string }) => `${diaSemana(c.fecha)} ${diaYMes(c.fecha)}, ${c.hora}`;
   const liberadas = p.opciones.filter((o) => o.alerta && o.libre);
   const n = p.recuperar.length;
+  const proxima = p.clases.find((c) => !c.cancelada && !c.falta);
+  const dias = proxima && (Date.parse(proxima.fecha) - Date.parse(progreso.hoy)) / 86_400_000;
+  const { hechas, total } = progreso.mes;
   return (
-    <main className="mi">
-      <header className="mi-arriba">
-        <p>{p.estudio}</p>
-        <Salir />
-      </header>
-      {DEMO && <p className="provisoria">Es una demo con datos inventados. Se borra cada día y la comparten todas las visitas.</p>}
-      <h1>Hola, {p.nombre.split(" ")[0]}</h1>
-      <Avisos>
+    <PantallaAlumna p={progreso} titulo={`Hola, ${p.nombre.split(" ")[0]}`}>
+        {(proxima || total > 0) && (
+          <section className="tarjeta" aria-label="Tu mes">
+            {proxima && (
+              <p>
+                <small>Tu próxima clase</small>
+                <strong className="grande">
+                  {dias === 0 ? "Hoy" : dias === 1 ? "Mañana" : `${diaSemana(proxima.fecha)} ${diaYMes(proxima.fecha)}`}, {proxima.hora}
+                </strong>
+                Con {proxima.profe}
+              </p>
+            )}
+            {total > 0 && (
+              <div className="del-mes">
+                <p>
+                  Tus clases de {fecha(progreso.hoy, { month: "long" })}
+                  <strong>
+                    <span className="oculto">: fuiste a {hechas} de {total}</span>
+                    <span aria-hidden="true">{hechas}/{total}</span>
+                  </strong>
+                </p>
+                <div className="barra" aria-hidden="true">
+                  {Array.from({ length: total }, (_, i) => <i key={i} className={i < hechas ? "hecha" : undefined} />)}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
         {p.pausa && (
           <p className="que-pasa">
             Estás en pausa desde el {diaYMes(p.pausa.desde)}. Volvés el {diaYMes(p.pausa.vuelve)}.
@@ -118,7 +128,6 @@ export default async function MisClases() {
             Escribirle al estudio
           </a>
         )}
-      </Avisos>
-    </main>
+    </PantallaAlumna>
   );
 }

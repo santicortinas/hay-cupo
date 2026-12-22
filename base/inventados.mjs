@@ -4,6 +4,7 @@ import { hashPassword } from "better-auth/crypto";
 const ZONA = "America/Argentina/Buenos_Aires";
 const SEMANAS_ATRAS = 4;
 const SEMANAS_ADELANTE = 4;
+const SEMANAS_DE_HISTORIA = 30;
 
 // [día, hora, profe, camas]. "+Ana" recupera; "-" libre; "-Ana" es fija y avisó que falta esta semana.
 const ALJIBE = {
@@ -167,6 +168,19 @@ export async function cargarInventados(db, clave) {
       }
     }
 
+    // Meses anteriores, para que las alumnas tengan historia. Cada tanto alguna faltó sin aviso.
+    await db.query(
+      `insert into clases (estudio_id, horario_id, inicio, profe_id, cupo)
+       select c.estudio_id, c.horario_id, ((c.inicio at time zone $2) - n * interval '1 week') at time zone $2, c.profe_id, c.cupo
+       from (select horario_id, min(inicio) as inicio from clases where estudio_id = $1 group by 1) x
+       join clases c using (horario_id, inicio) cross join generate_series(1, $3::int) n`, [estudio, ZONA, SEMANAS_DE_HISTORIA]);
+    await db.query(
+      `insert into lugares (estudio_id, clase_id, alumna_id, cama, tipo, falta_avisada, a_tiempo)
+       select f.estudio_id, c.id, f.alumna_id, f.cama, 'fija', case when x.falta then c.inicio end, case when x.falta then false end
+       from clases c join fijas f using (horario_id)
+       cross join lateral (select (extract(week from c.inicio)::int + f.cama * 2) % 13 = 0 as falta) x
+       where c.estudio_id = $1 and not exists (select from lugares l where l.clase_id = c.id)`, [estudio]);
+
     // Desde acá, como la dueña: usa las mismas funciones que la app.
     await db.query(`select set_config('app.usuario', usuario_id, true) from miembros where id = $1`, [profes[e.gente[0][1]]]);
     if (e.enPausa) await db.query("select pausar_alumna($1, hoy(), hoy() + 20)", [alumnas[e.enPausa]]);
@@ -177,6 +191,7 @@ export async function cargarInventados(db, clave) {
         e.pagina.descripcion, e.pagina.direccion, e.pagina.whatsapp, e.pagina.color,
       ]);
     await db.query("select guardar_cobros(48000, 72000, 90000, true)");
+    if (e.pagina) await db.query("select guardar_plan_alumna(true, 'estudio.aljibe.demo')");
     await db.query("select crear_cuotas(date_trunc('month', hoy()::timestamp)::date)");
     await db.query("update cuotas set vence = mes + 9 where estudio_id = $1", [estudio]);
     for (const [i, id] of Object.values(alumnas).entries()) {
@@ -185,6 +200,12 @@ export async function cargarInventados(db, clave) {
           `insert into cuotas (estudio_id, alumna_id, mes, base, monto, vence)
            select estudio_id, alumna_id, m, base, monto, m + 9
            from cuotas, lateral (select (mes - interval '1 month')::date as m) x where alumna_id = $1`, [id]);
+      // Marta es la alumna de la demo: ve también lo que pagó antes.
+      if (id === alumnas["Marta S."])
+        await db.query(
+          `insert into cuotas (estudio_id, alumna_id, mes, base, monto, vence)
+           select estudio_id, alumna_id, m, base, monto, m + 9
+           from cuotas, generate_series(1, 5) n, lateral (select (mes - make_interval(months => n))::date as m) x where alumna_id = $1`, [id]);
       if (i % 9 !== 4)
         await db.query(
           `insert into pagos (estudio_id, cuota_id, monto, fecha, medio, cargado_por)

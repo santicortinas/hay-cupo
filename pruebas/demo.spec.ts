@@ -109,3 +109,40 @@ test("se entra como alumna y ve lo suyo", async ({ page }) => {
   }
   await expect(page.getByRole("button", { name: /^Reservar/ }).first()).toBeVisible();
 });
+
+test("la alumna recorre su progreso y su plan, y la dueña lo puede apagar", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/ingresar");
+  await page.getByRole("button", { name: "Entrar como alumna" }).click();
+  const revisar = async (titulo: string | RegExp) => {
+    await expect(page.getByRole("heading", { level: 1, name: titulo })).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${titulo}: ${v.id}`)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${titulo} desborda`).toBe(true);
+  };
+  await revisar("Hola, Marta");
+  await expect(page.getByText(/fuiste a \d+ de \d+/)).toBeAttached();
+  await page.getByRole("link", { name: "Mi progreso" }).click();
+  await revisar("Mi progreso");
+  await expect(page.getByText("50 clases", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Mi plan" }).click();
+  await revisar("Mi plan");
+  await expect(page.getByText("Tu plan", { exact: true })).toBeVisible();
+  await expect(page.getByText("estudio.aljibe.demo")).toBeVisible();
+
+  const duena = await (await browser.newContext()).newPage();
+  await duena.goto("/ingresar");
+  await duena.getByRole("button", { name: "Entrar como dueña" }).click();
+  await expect(duena).toHaveURL(/hoy/);
+  const mostrar = async (si: boolean) => {
+    await duena.goto("/panel/cuenta");
+    await duena.getByLabel("Mostrarle a cada una").setChecked(si);
+    await duena.getByRole("region", { name: "Lo que ven las alumnas" }).getByRole("button", { name: "Guardar" }).click();
+    await expect(duena.getByText("Guardamos lo que ven las alumnas.").filter({ visible: true }).first()).toBeVisible();
+  };
+  await mostrar(false);
+  await page.goto("/mi/plan");
+  await expect(page).toHaveURL(/\/mi$/);
+  await expect(page.getByRole("link", { name: "Mi plan" })).toHaveCount(0);
+  await mostrar(true);
+  await duena.context().close();
+});
