@@ -40,7 +40,7 @@ test.describe("progreso y plan", () => {
   });
   test.afterEach(() => db.query("rollback"));
 
-  test("la barra del mes: una falta recién se completa cuando la recupera", async () => {
+  test("la barra del mes baja al faltar, vuelve al recuperar y suma lo que viene de otro mes", async () => {
     // Dentro de este mes, sin depender de qué día es hoy: pasadas al principio, futuras al final.
     const inicio = "date_trunc('month', now())", fin = "date_trunc('month', now()) + interval '1 month'";
     const paso = await uno("select now() > date_trunc('month', now()) + interval '1 day'");
@@ -51,12 +51,18 @@ test.describe("progreso y plan", () => {
     await clase(`${fin} - interval '4 hours'`);
     await soy("u-nueva");
     // La cancelada sin recuperación no cuenta.
-    expect((await progreso()).mes).toEqual({ total: 3, hechas: 1 });
+    expect((await progreso()).mes).toEqual({ total: 3, anotadas: 2, hechas: 1 });
     await soy(duena);
     const otra = await clase(`${inicio} + interval '7 hours'`, { tipo: "recupera" });
     await db.query("insert into recuperaciones (estudio_id, alumna_id, lugar_id, usada_en, vence) values (mi_estudio(), $1, $2, $3, hoy() + 9)", [id, falto, otra]);
     await soy("u-nueva");
-    expect((await progreso()).mes).toEqual({ total: 3, hechas: 2 });
+    expect((await progreso()).mes).toEqual({ total: 3, anotadas: 3, hechas: 2 });
+    // Una recuperación de otro mes, reservada para este.
+    await soy(duena);
+    const extra = await clase(`${fin} - interval '5 hours'`, { tipo: "recupera" });
+    await db.query("insert into recuperaciones (estudio_id, alumna_id, usada_en, vence) values (mi_estudio(), $1, $2, hoy() + 9)", [id, extra]);
+    await soy("u-nueva");
+    expect((await progreso()).mes).toEqual({ total: 4, anotadas: 4, hechas: 2 });
   });
 
   test("racha y logros: una semana sin clases no corta, una falta sí", async () => {

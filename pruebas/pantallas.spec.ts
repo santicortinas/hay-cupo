@@ -34,7 +34,7 @@ test("la dueña ingresa, abre una clase, la cierra con Escape y sale", async ({ 
 
 test("la profe no tiene Cuotas ni recuperaciones en su menú", async ({ page }) => {
   await ingresar(page, "belen@aljibe.test");
-  await expect(page.getByRole("link", { name: "Semana" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Semana", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Cuotas" })).toHaveCount(0);
   await expect(page.getByText("Para recuperar")).toHaveCount(0);
 });

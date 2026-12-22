@@ -130,7 +130,9 @@ button { cursor: pointer; }
 .del-mes > p { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
 .barra { display: flex; gap: 4px; }
 .barra i { flex: 1; height: 10px; border-radius: 5px; background: #e9e0d2; }
+.barra .anotada { background: #9c8f7b; }
 .barra .hecha { background: var(--tinta); }
+.barra + small { margin-top: 0.5rem; }
 .alias { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--linea); overflow-wrap: anywhere; }
 .numeros { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin: 0 0 1.5rem; }
 .numeros div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 1rem; border: 1px solid var(--linea); border-radius: 16px; background: var(--blanco); }

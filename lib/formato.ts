@@ -98,8 +98,8 @@ export type Progreso = {
   estudio: string;
   hoy: string;
   vePlan: boolean;
-  /** Las clases de su horario fijo de este mes, y a cuántas ya fue o recuperó. */
-  mes: { total: number; hechas: number };
+  /** Las clases que le tocan este mes, en cuántas está anotada y a cuántas de esas ya fue. */
+  mes: { total: number; anotadas: number; hechas: number };
   anio: number;
   total: number;
   racha: number;

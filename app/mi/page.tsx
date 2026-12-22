@@ -19,7 +19,8 @@ export default async function MisClases() {
   const n = p.recuperar.length;
   const proxima = p.clases.find((c) => !c.cancelada && !c.falta);
   const dias = proxima && (Date.parse(proxima.fecha) - Date.parse(progreso.hoy)) / 86_400_000;
-  const { hechas, total } = progreso.mes;
+  const { hechas, anotadas, total } = progreso.mes;
+  const quedan = anotadas - hechas;
   return (
     <PantallaAlumna p={progreso} titulo={`Hola, ${p.nombre.split(" ")[0]}`}>
         {(proxima || total > 0) && (
@@ -38,13 +39,17 @@ export default async function MisClases() {
                 <p>
                   Tus clases de {fecha(progreso.hoy, { month: "long" })}
                   <strong>
-                    <span className="oculto">: fuiste a {hechas} de {total}</span>
-                    <span aria-hidden="true">{hechas}/{total}</span>
+                    <span className="oculto">: estás anotada en {anotadas} de {total}</span>
+                    <span aria-hidden="true">{anotadas}/{total}</span>
                   </strong>
                 </p>
                 <div className="barra" aria-hidden="true">
-                  {Array.from({ length: total }, (_, i) => <i key={i} className={i < hechas ? "hecha" : undefined} />)}
+                  {Array.from({ length: total }, (_, i) => <i key={i} className={i < hechas ? "hecha" : i < anotadas ? "anotada" : undefined} />)}
                 </div>
+                <small>
+                  {hechas === 0 ? "Todavía no fuiste a ninguna" : `Ya fuiste a ${hechas}`}
+                  {quedan > 0 && (quedan === 1 ? ". Te queda 1" : `. Te quedan ${quedan}`)}.
+                </small>
               </div>
             )}
           </section>

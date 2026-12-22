@@ -120,7 +120,7 @@ test("la alumna recorre su progreso y su plan, y la dueña lo puede apagar", asy
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${titulo} desborda`).toBe(true);
   };
   await revisar("Hola, Marta");
-  await expect(page.getByText(/fuiste a \d+ de \d+/)).toBeAttached();
+  await expect(page.getByText(/anotada en \d+ de \d+/)).toBeAttached();
   await page.getByRole("link", { name: "Mi progreso" }).click();
   await revisar("Mi progreso");
   await expect(page.getByText("50 clases", { exact: true })).toBeVisible();
