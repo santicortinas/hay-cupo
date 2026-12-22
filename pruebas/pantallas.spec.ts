@@ -234,6 +234,7 @@ test("la dueña agrega una profe; ella entra, cambia su contraseña, y al sacarl
   await ingresar(page, "duena@aljibe.test");
   await page.getByRole("link", { name: "Ajustes" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Ajustes" })).toBeVisible();
+  await page.getByRole("region", { name: "Profes" }).locator(".ajuste").click();
   await page.getByRole("region", { name: "Profes" }).getByLabel("Nombre").fill("Carmen");
   await page.getByLabel("Mail").fill("carmen@aljibe.test");
   await page.getByRole("button", { name: "Agregar profe" }).click();
@@ -257,6 +258,7 @@ test("la dueña agrega una profe; ella entra, cambia su contraseña, y al sacarl
   await expect(otra.getByText("Cambiaste la contraseña.")).toBeVisible();
   await expect(otra.getByText("Estás usando una contraseña provisoria.")).toHaveCount(0);
 
+  await page.getByRole("region", { name: "Profes" }).locator(".ajuste").click();
   const fila = page.locator(".profes > li", { hasText: "Carmen" });
   await fila.locator("summary", { hasText: "Darle una contraseña nueva" }).click();
   await fila.getByRole("button", { name: "Sí, darle una contraseña nueva" }).click();
@@ -316,6 +318,7 @@ test("el modo oscuro se elige en Ajustes y queda al volver a abrir", async ({ pa
   await page.waitForURL(/panel\/hoy/);
   await page.goto("/panel/cuenta");
   const claro = await fondo();
+  await page.locator(".ajuste", { hasText: "Colores de la pantalla" }).click();
   await page.getByRole("button", { name: "Oscuro" }).click();
   const oscuro = await fondo();
   expect(oscuro).not.toBe(claro);
@@ -325,6 +328,7 @@ test("el modo oscuro se elige en Ajustes y queda al volver a abrir", async ({ pa
   await page.goto("/estudio-aljibe");
   expect(await fondo()).toBe(claro);
   await page.goto("/panel/cuenta");
+  await page.locator(".ajuste", { hasText: "Colores de la pantalla" }).click();
   await page.getByRole("button", { name: "Como el dispositivo" }).click();
   expect(await fondo()).toBe(claro);
 });
@@ -334,8 +338,9 @@ test("si la sesión se cerró al guardar, la entrada lo explica", async ({ page,
   await page.waitForURL(/panel\/hoy/);
   await page.goto("/panel/cuenta");
   await page.waitForLoadState("networkidle");
+  await page.locator(".ajuste", { hasText: "Reglas para recuperar" }).click();
   await context.clearCookies();
-  await page.getByRole("button", { name: "Guardar" }).first().click();
+  await page.getByRole("button", { name: "Guardar reglas" }).click();
   await expect(page.getByText("Se cerró tu sesión", { exact: false })).toBeVisible();
 });
 

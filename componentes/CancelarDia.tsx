@@ -25,7 +25,7 @@ export function CancelarDia({ cancelables, cerrados }: { cancelables: string[]; 
       <div className="acciones-clase">
         {cancelables.length > 0 && (
           <Accion accion={cancelarDia} boton="Cancelar el día" confirmar="Sí, cancelar el día" limpiar>
-            <p>Se cancelan todas las clases que quedan ese día y cada alumna fija gana una clase para recuperar.</p>
+            <p>Se cancelan todas las clases que quedan ese día y cada alumna fija gana una clase para recuperar. A quien reservó con su plan del mes, no se le cuenta.</p>
             <label>
               Día
               <Dias dias={cancelables} />

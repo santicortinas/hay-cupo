@@ -70,6 +70,7 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
               <span className="quien">
                 <strong>{libre ? "Libre" : k.nombre}</strong>
                 {k.estado === "recupera" && <small>Recupera una clase</small>}
+                {k.estado === "plan" && <small>Reservó con su plan del mes</small>}
                 {libre && k.falta && <small>{k.falta} avisó que falta</small>}
               </span>
             </>
@@ -92,14 +93,14 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
                   ) : (
                     <>
                       <FormFalta clase={clase} lugar={k.lugar} nombre={k.nombre} alCargar={trasFalta(k.lugar)} />
-                      {duena && sinEmpezar && k.estado === "recupera" && (
+                      {duena && sinEmpezar && k.estado !== "fija" && (
                         <Accion
                           accion={quitarRecuperacion}
-                          ocultos={{ lugar: k.lugar }}
+                          ocultos={k.estado === "plan" ? { lugar: k.lugar, plan: "si" } : { lugar: k.lugar }}
                           boton={<>Sacar de esta clase<span className="oculto"> a {k.nombre}</span></>}
                           confirmar="Sí, sacarla de esta clase"
                         >
-                          <p>Su recuperación sigue disponible.</p>
+                          <p>{k.estado === "plan" ? "La clase vuelve a su plan del mes." : "Su recuperación sigue disponible."}</p>
                         </Accion>
                       )}
                     </>
@@ -203,7 +204,7 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
           )}
           {sinEmpezar && (
             <Accion key="cancelar" accion={cancelarClase} ocultos={{ clase: clase.id }} boton="Cancelar esta clase" confirmar="Sí, cancelar la clase">
-              <p>Cada alumna fija gana una clase para recuperar, y quien venía a recuperar no la pierde.</p>
+              <p>Cada alumna fija gana una clase para recuperar, y quien venía a recuperar no la pierde. A quien reservó con su plan del mes, no se le cuenta.</p>
               <label>
                 Motivo
                 <input name="motivo" maxLength={80} required />

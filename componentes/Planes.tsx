@@ -16,8 +16,15 @@ function Campos({ p }: { p?: PlanEstudio }) {
         <input name="descripcion" maxLength={200} autoComplete="off" defaultValue={p?.descripcion ?? ""} />
       </label>
       <label>
-        Veces por semana
-        <input name="veces" type="number" inputMode="numeric" min={1} max={7} defaultValue={p?.veces} required />
+        Cuántas clases
+        <input name="cuantas" type="number" inputMode="numeric" min={1} max={60} defaultValue={p?.clases ?? p?.veces ?? undefined} required />
+      </label>
+      <label>
+        Cada cuánto
+        <select name="cada" defaultValue={p?.clases ? "mes" : "semana"}>
+          <option value="semana">Por semana, con lugar fijo</option>
+          <option value="mes">Por mes, reserva donde haya lugar</option>
+        </select>
       </label>
       <label>
         Precio por mes
@@ -29,8 +36,7 @@ function Campos({ p }: { p?: PlanEstudio }) {
 
 export function Planes({ planes }: { planes: PlanEstudio[] }) {
   return (
-    <section className="seccion" aria-labelledby="t-planes">
-      <h2 id="t-planes">Planes</h2>
+    <>
       <p>Lo que ofrecés y cuánto sale por mes. A cada alumna le elegís el suyo en Alumnas.</p>
       {planes.map((p) => (
         <details key={p.id} className="plegable plan">
@@ -66,6 +72,6 @@ export function Planes({ planes }: { planes: PlanEstudio[] }) {
           <Campos />
         </Accion>
       </details>
-    </section>
+    </>
   );
 }

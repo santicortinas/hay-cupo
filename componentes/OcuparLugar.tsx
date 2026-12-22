@@ -21,20 +21,22 @@ export function OcuparLugar({ clase, cama, alHacer }: { clase: string; cama: num
   return (
     <>
       {candidatas.length === 0 ? (
-        <p>Nadie tiene una clase para recuperar en este horario.</p>
+        <p>Nadie tiene clases para recuperar ni de un plan por mes que pueda usar en este horario.</p>
       ) : (
         <>
-          <p>Elegí quién viene a recuperar su clase. Primero está la que se le vence antes.</p>
+          <p>Elegí quién viene. Primero están las que recuperan, por fecha de vencimiento.</p>
           <ul className="lista-camas candidatas">
             {candidatas.map((c) => (
-              <li key={c.recuperacion}>
+              <li key={c.alumna}>
                 <span className="quien">
                   <strong>{c.nombre}</strong>
-                  <small>Puede recuperar hasta el {diaYMes(c.vence)}</small>
+                  <small>
+                    {c.recuperacion !== null ? `Puede recuperar hasta el ${diaYMes(c.vence)}` : `Le ${c.quedan === 1 ? "queda 1 clase" : `quedan ${c.quedan} clases`} de su plan ese mes`}
+                  </small>
                 </span>
                 <Accion
                   accion={asignar}
-                  ocultos={{ clase, cama: String(cama), recuperacion: c.recuperacion }}
+                  ocultos={{ clase, cama: String(cama), ...(c.recuperacion !== null ? { recuperacion: c.recuperacion } : { alumna: c.alumna }) }}
                   boton={<>Elegir<span className="oculto"> a {c.nombre}</span></>}
                   onHecho={(r) => r.aviso && alHacer?.()}
                 />

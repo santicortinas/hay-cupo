@@ -51,7 +51,8 @@ export default async function MisClases() {
                 </div>
                 <small>
                   {hechas === 0 ? "Todavía no fuiste a ninguna" : `Ya fuiste a ${hechas}`}
-                  {quedan > 0 && (quedan === 1 ? ". Te queda 1" : `. Te quedan ${quedan}`)}.
+                  {!p.plan && quedan > 0 && (quedan === 1 ? ". Te queda 1" : `. Te quedan ${quedan}`)}.
+                  {p.plan && (total > anotadas ? ` Podés reservar ${total - anotadas} más.` : " Ya reservaste todas.")}
                 </small>
               </div>
             )}
@@ -61,6 +62,9 @@ export default async function MisClases() {
           <p className="que-pasa">
             {p.pausa.desde > progreso.hoy ? "Vas a estar" : "Estás"} en pausa desde el {diaYMes(p.pausa.desde)}. Volvés el {diaYMes(p.pausa.vuelve)}.
           </p>
+        )}
+        {p.frenada && (
+          <p className="que-pasa">Tu estudio congeló tus reservas. Escribiles para resolverlo. Las clases que ya tenés siguen igual.</p>
         )}
         {liberadas.map((o) => (
           <section key={o.clase} className="liberada" aria-label="Se liberó un lugar">
@@ -84,6 +88,7 @@ export default async function MisClases() {
                   <small>
                     Con {c.profe}
                     {c.recupera && ". Recuperás una clase"}
+                    {c.delPlan && ". De tu plan del mes"}
                   </small>
                 </span>
                 {c.cancelada ? (
@@ -93,12 +98,16 @@ export default async function MisClases() {
                 ) : (
                   <Accion
                     accion={avisarFalta}
-                    ocultos={{ lugar: c.lugar }}
+                    ocultos={c.delPlan ? { lugar: c.lugar, plan: "si" } : { lugar: c.lugar }}
                     boton={<>No puedo ir<span className="oculto"> el {cuando(c)}</span></>}
                     confirmar="Sí, avisar que no voy"
                   >
                     <p>
-                      {c.aTiempo
+                      {c.delPlan
+                        ? c.aTiempo
+                          ? "Estás a tiempo: la clase vuelve a tu plan y podés reservar otra del mismo mes."
+                          : `Falta menos de ${horas}, así que cuenta como usada. Igual avisá: otra puede usar tu lugar.`
+                        : c.aTiempo
                         ? "Estás a tiempo: vas a poder recuperar esta clase otro día. Tu lugar queda libre para otra."
                         : `Falta menos de ${horas}, así que no la vas a poder recuperar. Igual avisá: otra puede usar tu lugar.`}
                     </p>
@@ -118,15 +127,23 @@ export default async function MisClases() {
           })}
         </section>
         <section className="seccion" aria-labelledby="t-recuperar">
-          <h2 id="t-recuperar">Para recuperar</h2>
-          {n === 0 ? (
+          <h2 id="t-recuperar">{p.plan ? "Reservar una clase" : "Para recuperar"}</h2>
+          {p.plan && (
+            <p>
+              Tu plan es de {p.plan.clases} clases por mes. Este mes {p.plan.usadas === 0 ? "no usaste ninguna" : `usaste o reservaste ${p.plan.usadas}`}
+              {p.plan.proximo > 0 && `, y del próximo reservaste ${p.plan.proximo}`}. Las que no uses no pasan al mes siguiente.
+            </p>
+          )}
+          {p.plan && n === 0 ? (
+            !p.frenada && <LugaresParaRecuperar opciones={p.opciones} />
+          ) : n === 0 ? (
             <p>No tenés clases para recuperar. Si avisás con {horas} o más que no podés ir, la clase aparece acá.</p>
           ) : (
             <>
               <p>
                 {n === 1 ? "Tenés 1 clase para recuperar, hasta" : `Tenés ${n} clases para recuperar. La primera vence`} el {diaYMes(p.recuperar[0])}. Hay un máximo de recuperaciones por mes: al llegar, ese mes ya no aparece.
               </p>
-              <LugaresParaRecuperar opciones={p.opciones} />
+              {!p.frenada && <LugaresParaRecuperar opciones={p.opciones} />}
             </>
           )}
         </section>
@@ -149,7 +166,10 @@ export default async function MisClases() {
           </section>
         )}
         {CLAVE_AVISOS ? <AvisosCelular clave={CLAVE_AVISOS} /> : <PonerEnInicio />}
-        <Tema />
+        <section className="seccion" aria-labelledby="t-tema">
+          <h2 id="t-tema">Colores de la pantalla</h2>
+          <Tema />
+        </section>
     </PantallaAlumna>
   );
 }

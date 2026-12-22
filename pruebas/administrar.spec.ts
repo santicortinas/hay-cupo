@@ -103,6 +103,7 @@ test("la dueña descarga sus datos; la profe y un visitante no", async ({ page, 
   await db.query("update alumnas set nombre = '=1+1;\"x\"' where id = $1", [id.id]);
   try {
     await page.goto("/panel/cuenta");
+    await page.locator(".ajuste", { hasText: "Descargar datos" }).click();
     const [bajada] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Descargar alumnas" }).click()]);
     expect(bajada.suggestedFilename()).toBe("alumnas.csv");
     const alumnas = await (await page.request.get("/panel/exportar?que=alumnas")).text();

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ViewTransition } from "react";
+import { type ReactNode, ViewTransition } from "react";
 import { Accion } from "@/componentes/Accion";
 import { Avisos } from "@/componentes/Avisos";
 import { CambiarClave } from "@/componentes/CambiarClave";
@@ -17,12 +17,40 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await exigirMiembro()).rol === "duena" ? "Ajustes" : "Mi cuenta" };
 }
 
+function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section className="grupo-ajustes" aria-label={titulo}>
+      <h2>{titulo}</h2>
+      <div className="tarjeta-ajustes">{children}</div>
+    </section>
+  );
+}
+
+/** Un renglón: se ve cómo está hoy y se abre para cambiarlo. */
+function Ajuste({ titulo, detalle, abierto, children }: { titulo: string; detalle?: string; abierto?: boolean; children: ReactNode }) {
+  return (
+    <section aria-label={titulo}>
+      <details open={abierto}>
+        <summary className="ajuste">
+          <span className="quien">
+            <h3>{titulo}</h3>
+            {detalle && <small>{detalle}</small>}
+          </span>
+        </summary>
+        <div className="ajuste-abierto">{children}</div>
+      </details>
+    </section>
+  );
+}
+
 export default async function Cuenta() {
   const { usuarioId, rol } = await exigirMiembro();
   const duena = rol === "duena";
   const [reglas, profes, cobros, planes] = duena
     ? await Promise.all([leerReglas(usuarioId), leerProfes(usuarioId), leerCobros(usuarioId), leerPlanes(usuarioId)])
     : [undefined, [], undefined, undefined];
+  const otras = profes.filter((p) => !p.duena);
+  const activos = planes?.filter((p) => p.activo).length ?? 0;
   return (
     <ViewTransition>
       <div className="pagina-estrecha">
@@ -30,9 +58,10 @@ export default async function Cuenta() {
           <h1>{duena ? "Ajustes" : "Mi cuenta"}</h1>
         </header>
         <Avisos>
-          {reglas && (
-            <section className="seccion" aria-labelledby="t-reglas">
-              <h2 id="t-reglas">Reglas para recuperar</h2>
+          {reglas && cobros && planes && (
+            <>
+            <Grupo titulo="Clases y cobros">
+              <Ajuste titulo="Reglas para recuperar" detalle={`Avisar ${reglas.horas === 1 ? "1 hora" : `${reglas.horas} horas`} antes. Vence a los ${reglas.dias} días. Hasta ${reglas.max} por mes.`}>
               <Accion accion={guardarReglas} boton="Guardar reglas">
                 <label>
                   Horas de aviso para recuperar
@@ -47,12 +76,11 @@ export default async function Cuenta() {
                   <input name="max" type="number" inputMode="numeric" min={1} max={31} defaultValue={reglas.max} required />
                 </label>
               </Accion>
-            </section>
-          )}
-          {planes && <Planes planes={planes} />}
-          {cobros && (
-            <section className="seccion" aria-labelledby="t-cuotas">
-              <h2 id="t-cuotas">Cuotas</h2>
+              </Ajuste>
+              <Ajuste titulo="Planes" detalle={activos === 0 ? "Todavía no hay" : activos === 1 ? "1 plan" : `${activos} planes`}>
+              <Planes planes={planes} />
+              </Ajuste>
+              <Ajuste titulo="Cuotas" detalle={cobros.cobraPausa ? "En pausa se paga completa" : "En pausa no se paga"}>
               <Accion accion={cobrarPausa} boton="Guardar">
                 <p>Vencen el día 10 de cada mes.</p>
                 <fieldset className="grupo">
@@ -68,11 +96,10 @@ export default async function Cuenta() {
                 </fieldset>
                 <p>Si no paga la pausa, la cuota baja sola cuando la cargás. Si ya la había pagado o le cambiaste el monto, no cambia.</p>
               </Accion>
-            </section>
-          )}
-          {cobros && (
-            <section className="seccion" aria-labelledby="t-ven">
-              <h2 id="t-ven">Lo que ven las alumnas</h2>
+              </Ajuste>
+            </Grupo>
+            <Grupo titulo="Lo que se ve">
+              <Ajuste titulo="Lo que ven las alumnas" detalle={cobros.alumnaVe ? "Ven su cuota y los precios" : "No ven cuotas ni precios"}>
               <Accion accion={guardarPlanAlumna} boton="Guardar">
                 <label className="opcion">
                   <input type="checkbox" name="ve" value="si" defaultChecked={cobros.alumnaVe} />
@@ -83,19 +110,19 @@ export default async function Cuenta() {
                   <input name="alias" autoComplete="off" autoCapitalize="none" maxLength={22} defaultValue={cobros.alias ?? ""} />
                 </label>
               </Accion>
-            </section>
-          )}
-          {duena && (
-            <section className="seccion" aria-labelledby="t-pagina">
-              <h2 id="t-pagina">Página pública</h2>
-              <Link className="boton suave" href="/panel/pagina">
-                Editar la página de tu estudio
+              </Ajuste>
+              <Link className="ajuste" href="/panel/pagina">
+                <span className="quien">
+                  <strong>Página pública</strong>
+                  <small>Editar la página de tu estudio, el logo y el color</small>
+                </span>
               </Link>
-            </section>
-          )}
-          {duena && (
-            <section className="seccion" aria-labelledby="t-descargar">
-              <h2 id="t-descargar">Descargar datos</h2>
+            </Grupo>
+            <Grupo titulo="Equipo y datos">
+              <Ajuste titulo="Profes" detalle={otras.length === 0 ? "Todavía no hay" : otras.map((p) => p.nombre).join(", ")}>
+              <Profes profes={otras} />
+              </Ajuste>
+              <Ajuste titulo="Descargar datos" detalle="Alumnas y cuotas, para Excel">
               <p>Archivos para abrir en Excel. Tienen datos personales: cuidá con quién los compartís.</p>
               <div className="descargas">
                 <a className="boton suave" href="/panel/exportar?que=alumnas" download>
@@ -105,21 +132,20 @@ export default async function Cuenta() {
                   Descargar cuotas
                 </a>
               </div>
-            </section>
+              </Ajuste>
+            </Grupo>
+            </>
           )}
-          {duena && (
-            <section className="seccion" aria-labelledby="t-profes">
-              <h2 id="t-profes">Profes</h2>
-              <Profes profes={profes.filter((p) => !p.duena)} />
-            </section>
-          )}
-          <Tema />
-          {!DEMO && (
-            <section className="seccion" aria-labelledby="t-clave">
-              <h2 id="t-clave">Cambiar contraseña</h2>
+            <Grupo titulo="Tu cuenta">
+              <Ajuste titulo="Colores de la pantalla" detalle="Claro, oscuro o como el dispositivo">
+              <Tema />
+              </Ajuste>
+              {!DEMO && (
+              <Ajuste titulo="Cambiar contraseña" abierto={!duena}>
               <CambiarClave />
-            </section>
-          )}
+              </Ajuste>
+              )}
+            </Grupo>
           {DEMO && !duena && <p>En la demo no se cambia la contraseña.</p>}
         </Avisos>
       </div>

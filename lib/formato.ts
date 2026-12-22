@@ -1,5 +1,5 @@
 export type Cama =
-  | { estado: "fija" | "recupera"; nombre: string; lugar: string }
+  | { estado: "fija" | "recupera" | "plan"; nombre: string; lugar: string }
   | { estado: "libre"; falta?: string };
 
 export type Falta = {
@@ -53,8 +53,8 @@ export type Reglas = { horas: number; dias: number; max: number };
 /** Una clase con lugar donde la alumna puede recuperar. */
 export type Opcion = { clase: string; fecha: string; hora: string; profe: string; libres: number };
 
-/** Una alumna que puede recuperar en una clase. */
-export type Candidata = { recuperacion: string; nombre: string; vence: string };
+/** Una alumna que puede venir a una clase: a recuperar, o con las clases de su plan del mes. */
+export type Candidata = { alumna: string; nombre: string } & ({ recuperacion: string; vence: string } | { recuperacion: null; quedan: number });
 
 export type Horario = {
   id: string;
@@ -75,7 +75,10 @@ export type Alumna = {
   /** Hasta cuándo puede usar cada clase que tiene para recuperar. */
   recuperar: string[];
   debe: number;
-  plan: { id: string; nombre: string; veces: number; precio: number } | null;
+  /** Por semana (veces) o por mes (clases); usadas es de este mes. */
+  plan: { id: string; nombre: string; veces: number | null; clases: number | null; usadas: number; precio: number } | null;
+  /** No puede reservar sola. */
+  congelada: boolean;
   /** Si ya tiene la cuota de este mes. */
   conCuota: boolean;
   /** Cuándo se creó la invitación que todavía no usó. */
@@ -91,7 +94,10 @@ export type PanelAlumna = {
   whatsapp: string | null;
   pausa: { desde: string; vuelve: string } | null;
   recuperar: string[];
-  clases: { lugar: string; fecha: string; hora: string; profe: string; recupera: boolean; cancelada: boolean; falta: boolean; aTiempo: boolean }[];
+  /** Solo si su plan es por mes. Las usadas incluyen las reservadas. */
+  plan: { clases: number; usadas: number; proximo: number } | null;
+  frenada: boolean;
+  clases: { lugar: string; fecha: string; hora: string; profe: string; recupera: boolean; delPlan: boolean; cancelada: boolean; falta: boolean; aTiempo: boolean }[];
   opciones: { clase: string; fecha: string; hora: string; profe: string; libre: boolean; alerta: boolean }[];
 };
 
@@ -118,7 +124,7 @@ export type Plan = {
 };
 
 /** Un plan que ofrece el estudio, y cuántas alumnas lo tienen. */
-export type PlanEstudio = { id: string; nombre: string; descripcion: string | null; veces: number; precio: number; activo: boolean; alumnas: number };
+export type PlanEstudio = { id: string; nombre: string; descripcion: string | null; veces: number | null; clases: number | null; precio: number; activo: boolean; alumnas: number };
 
 /** Lo que queda del mes contando hoy, redondeado a $100. */
 export function proporcional(precio: number, hoy: string) {

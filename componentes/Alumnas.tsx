@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
-import { borrarAlumna, cambiarVuelta, guardarAlumna, pausarAlumna, ponerFija, ponerPlan } from "@/lib/acciones";
+import { borrarAlumna, cambiarVuelta, congelarAlumna, guardarAlumna, pausarAlumna, ponerFija, ponerPlan } from "@/lib/acciones";
 import { DIAS, diaYMes, enPesos, fecha, pesos, proporcional, type Alumna, type Horario, type PlanEstudio } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { Avisos } from "./Avisos";
@@ -104,9 +104,9 @@ function ElegirPlan({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[]; 
         <>
           <label>
             Cuota de {fecha(HOY(), { month: "long" })}
-            <input key={id} name="monto" inputMode="numeric" autoComplete="off" defaultValue={enPesos(proporcional(elegido.precio, HOY()))} />
+            <input key={id} name="monto" inputMode="numeric" autoComplete="off" defaultValue={enPesos(elegido.clases ? elegido.precio : proporcional(elegido.precio, HOY()))} />
           </label>
-          <p>Te sugerimos la parte del mes que queda. Si paga otra cosa, cambiala. Si la dejás vacía, la creás después en Cuotas, por el mes completo.</p>
+          <p>{elegido.clases ? "Te sugerimos el mes completo, porque puede usar todas las clases." : "Te sugerimos la parte del mes que queda."} Si paga otra cosa, cambiala. Si la dejás vacía, la creás después en Cuotas, por el mes completo.</p>
         </>
       )}
       {a.plan && <p>La cuota que ya está creada no cambia. Lo nuevo vale para las próximas.</p>}
@@ -116,12 +116,14 @@ function ElegirPlan({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[]; 
 
 /** Avisa, pero no frena: a veces es a propósito. */
 function noCoincide({ plan, horarios: { length: n } }: Alumna) {
+  // En un plan por mes reserva ella: no necesita lugar fijo.
+  if (!plan?.veces) return null;
   // «3 veces por semana o más» también vale para quien viene 4.
-  if (!plan || n === plan.veces || (n > plan.veces && /o más$/i.test(plan.nombre))) return null;
+  if (n === plan.veces || (n > plan.veces && /o más$/i.test(plan.nombre))) return null;
   return `El plan es de ${plan.veces === 1 ? "1 vez" : `${plan.veces} veces`} por semana y tiene ${n === 0 ? "0 lugares fijos" : n === 1 ? "1 lugar fijo" : `${n} lugares fijos`}.`;
 }
 
-const PASOS = { pausar: "Pausar", editar: "Editar datos", fijo: "Dar lugar fijo", enlace: "Su panel", plan: "Plan" };
+const PASOS = { pausar: "Pausar", editar: "Editar datos", fijo: "Dar lugar fijo", enlace: "Su panel", plan: "Plan", congelar: "Congelar reservas" };
 
 function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boolean; horarios: Horario[]; planes: PlanEstudio[] }) {
   const [paso, setPaso] = useState<"" | keyof typeof PASOS>("");
@@ -139,11 +141,28 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
     return (
       <section key={paso} className="paso" aria-labelledby={`paso-${a.id}`}>
         <h3 id={`paso-${a.id}`} tabIndex={-1} ref={foco}>
-          {paso === "pausar" && a.pausa ? "Cambiar la vuelta" : PASOS[paso]}
+          {paso === "pausar" && a.pausa ? "Cambiar la vuelta" : paso === "congelar" && a.congelada ? "Descongelar reservas" : PASOS[paso]}
         </h3>
         {paso === "fijo" && <LugarFijo a={a} horarios={horarios} alHacer={volver} />}
         {paso === "plan" && <ElegirPlan a={a} planes={planes} alHacer={volver} />}
         {paso === "enlace" && <EnlaceAlumna a={a} />}
+        {paso === "congelar" && (
+          <Accion
+            accion={congelarAlumna}
+            ocultos={{ alumna: a.id, congelar: a.congelada ? "no" : "si" }}
+            boton={a.congelada ? "Descongelar" : "Congelar"}
+            onHecho={(r) => r.aviso && volver()}
+          >
+            {a.congelada ? (
+              <p>Va a poder reservar y poner alertas de nuevo.</p>
+            ) : (
+              <>
+                <p>Desde su panel no va a poder reservar clases ni poner alertas. Le va a aparecer que hable con el estudio.</p>
+                <p>Conserva su lugar fijo y lo que ya reservó, y la cuota se sigue cobrando. Vos la podés anotar igual. Si no viene por un tiempo, usá Pausar.</p>
+              </>
+            )}
+          </Accion>
+        )}
         {paso === "editar" && (
           <Accion accion={guardarAlumna} ocultos={{ alumna: a.id }} boton="Guardar cambios" onHecho={(r) => r.aviso && volver()}>
             <label>
@@ -200,8 +219,18 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
           <dd>
             {a.plan ? `${a.plan.nombre}, ${pesos(a.plan.precio)}` : "Sin plan: no se le crea la cuota"}
             {noCoincide(a) && <small>{noCoincide(a)}</small>}
+            {a.plan?.clases && <small>Usó o reservó {a.plan.usadas} de {a.plan.clases} clases este mes.</small>}
             <button type="button" className="enlace" onClick={() => ir("plan")}>
               {a.plan ? "Cambiar plan" : "Elegir plan"}
+            </button>
+          </dd>
+        </div>
+        <div>
+          <dt>Reservas</dt>
+          <dd>
+            {a.congelada ? "Congeladas: no puede reservar" : "Puede reservar desde su panel"}
+            <button type="button" className="enlace" onClick={() => ir("congelar")}>
+              {a.congelada ? "Descongelar" : "Congelar"}
             </button>
           </dd>
         </div>
@@ -248,7 +277,7 @@ const FILTROS: { nombre: string; es: (a: Alumna) => boolean }[] = [
   { nombre: "Para recuperar", es: (a) => a.recuperar.length > 0 },
   { nombre: "Deben", es: (a) => a.debe > 0 },
   { nombre: "En pausa", es: (a) => a.pausa !== null },
-  { nombre: "Sin horario", es: (a) => a.horarios.length === 0 },
+  { nombre: "Sin horario", es: (a) => a.horarios.length === 0 && !a.plan?.clases },
   { nombre: "Sin plan", es: (a) => !a.plan },
 ];
 
@@ -330,10 +359,11 @@ export function Alumnas({ alumnas, cobraPausa, horarios, planes }: { alumnas: Al
                 <Detalle id={`alumna-${a.id}`} titulo={a.nombre} perezoso className="fila" contenido={<Ficha a={a} cobraPausa={cobraPausa} horarios={horarios} planes={planes} />}>
                   <span className="quien">
                     <strong>{a.nombre}</strong>
-                    <small>{textoHorarios(a)}</small>
+                    <small>{a.plan?.clases && !a.horarios.length ? a.plan.nombre : textoHorarios(a)}</small>
                   </span>
                   <span className="marcas">
                     {a.pausa && <small>{textoPausa(a.pausa)}</small>}
+                    {a.congelada && <small>Congelada</small>}
                     {a.recuperar.length > 0 && <small>{a.recuperar.length} para recuperar</small>}
                     {a.debe > 0 && <small className="pronto">Debe {pesos(a.debe)}</small>}
                   </span>

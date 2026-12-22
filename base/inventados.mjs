@@ -194,6 +194,12 @@ export async function cargarInventados(db, clave) {
     for (const [nombre, veces, precio] of [["1 vez por semana", 1, 48000], ["2 veces por semana", 2, 72000], ["3 veces por semana o más", 3, 90000]])
       planes.push((await db.query("select guardar_plan(null, $1, null, $2, $3) as id", [nombre, veces, precio])).rows[0].id);
     await db.query("select poner_plan(alumna_id, ($1::uuid[])[least(count(*), 3)], null) from fijas where estudio_id = $2 group by alumna_id", [planes, estudio]);
+    if (e.pagina) {
+      // Una con plan por mes: no tiene lugar fijo, reserva donde haya.
+      const plan = (await db.query("select guardar_plan(null, '8 clases por mes', 'Reservás donde haya lugar.', null, 78000, 8) as id")).rows[0].id;
+      await db.query("insert into alumnas (estudio_id, nombre) values ($1, 'Renata G.')", [estudio]);
+      await db.query("select poner_plan(id, $1, null) from alumnas where nombre = 'Renata G.' and estudio_id = $2", [plan, estudio]);
+    }
     await db.query("select cobrar_pausa(true)");
     if (e.pagina) await db.query("select guardar_plan_alumna(true, 'estudio.aljibe.demo')");
     await db.query("select crear_cuotas(date_trunc('month', hoy()::timestamp)::date)");

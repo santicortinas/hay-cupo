@@ -67,12 +67,14 @@ export async function quitarFalta(_: Resultado, d: FormData) {
 }
 
 export async function asignar(_: Resultado, d: FormData) {
+  const alumna = texto(d, "alumna");
+  if (alumna) return ejecutar("asignar_plan($1, $2, $3)", [alumna, texto(d, "clase"), texto(d, "cama")], (cama) => `Listo: tiene la cama ${cama}.`);
   return ejecutar("asignar($1, $2, $3)", [texto(d, "recuperacion"), texto(d, "clase"), texto(d, "cama")],
     (cama) => `Listo: tiene la cama ${cama}.`);
 }
 
 export async function quitarRecuperacion(_: Resultado, d: FormData) {
-  return ejecutar("quitar_recuperacion($1)", [texto(d, "lugar")], "La sacamos de esta clase. Su recuperación sigue disponible.");
+  return ejecutar("quitar_recuperacion($1)", [texto(d, "lugar")], d.has("plan") ? "La sacamos de esta clase. Vuelve a su plan del mes." : "La sacamos de esta clase. Su recuperación sigue disponible.");
 }
 
 export async function cancelarDia(_: Resultado, d: FormData) {
@@ -98,7 +100,9 @@ export async function cobrarPausa(_: Resultado, d: FormData) {
 export async function guardarPlan(_: Resultado, d: FormData) {
   const precio = leerMonto(texto(d, "precio") ?? "");
   if (precio === null) return MONTO;
-  return ejecutar("guardar_plan($1, $2, $3, $4, $5)", [texto(d, "plan"), texto(d, "nombre"), texto(d, "descripcion"), texto(d, "veces"), precio],
+  const porMes = d.get("cada") === "mes";
+  return ejecutar("guardar_plan($1, $2, $3, $4, $5, $6)",
+    [texto(d, "plan"), texto(d, "nombre"), texto(d, "descripcion"), porMes ? null : texto(d, "cuantas"), precio, porMes ? texto(d, "cuantas") : null],
     d.has("plan") ? "Guardamos el plan. El precio vale para las cuotas que crees desde ahora." : "Agregamos el plan. Ya se lo podés dar a tus alumnas.");
 }
 
@@ -114,6 +118,11 @@ export async function ponerPlan(_: Resultado, d: FormData) {
   const plan = texto(d, "plan");
   return ejecutar("poner_plan($1, $2, $3)", [texto(d, "alumna"), plan, plan ? monto : null],
     !plan ? "Quedó sin plan. No se le crean más cuotas." : monto === null ? "Guardamos su plan. Vale para las cuotas que crees desde ahora." : "Guardamos su plan y creamos la cuota de este mes.");
+}
+
+export async function congelarAlumna(_: Resultado, d: FormData) {
+  const si = d.get("congelar") === "si";
+  return ejecutar("frenar_reservas($1, $2)", [texto(d, "alumna"), si], si ? "Congelamos sus reservas." : "Ya puede reservar de nuevo.");
 }
 
 export async function guardarPlanAlumna(_: Resultado, d: FormData) {

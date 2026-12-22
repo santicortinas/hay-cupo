@@ -92,7 +92,7 @@ test.describe("progreso y plan", () => {
     const p = await plan();
     expect(p).toMatchObject({ alias: "mi.alias" });
     expect(p.planes.filter((x: any) => x.suyo)).toEqual([{ nombre: "Especial", descripcion: null, precio: 1000, suyo: true }]);
-    expect(p.planes.length).toBe(4);
+    expect(p.planes.length).toBe(await uno("select count(*)::int from planes p join alumnas a using (estudio_id) where a.id = $1 and p.activo", [id]));
     expect(p.cuotas).toHaveLength(1);
     expect(p.cuotas[0]).toMatchObject({ monto: 48000, pagado: 20000, vencida: true });
     await soy(duena);

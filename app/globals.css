@@ -446,6 +446,7 @@ button.cama[aria-pressed="true"] { outline: 2px solid var(--tinta); outline-offs
 .lista-camas { margin-bottom: 1.25rem; }
 .lista-camas li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; min-height: 60px; padding-block: 0.5rem; border-top: 1px solid var(--linea); }
 .numero { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--panel); font-size: 0.875rem; }
+.numero.plan { margin: 0; border: 0; }
 .numero.libre { background: var(--libre-fondo); color: var(--libre); font-weight: 600; }
 .tocable { display: flex; flex: 1 0 100%; align-items: center; gap: 0.75rem; min-height: 44px; padding: 0; border: 0; background: none; text-align: left; }
 .flecha { color: var(--suave); transition: transform 0.2s var(--curva); }
@@ -554,3 +555,17 @@ button.cama[aria-pressed="true"] { outline: 2px solid var(--tinta); outline-offs
   .cargando i, .ingreso-foto img, .portada-foto img { animation: none; }
   ::view-transition-group(*) { animation-duration: 1ms !important; }
 }
+
+/* Ajustes: grupos de renglones que se abren de a uno. */
+.seccion > p + .filtros { margin-top: 0.75rem; }
+.grupo-ajustes { margin-bottom: 2rem; }
+.grupo-ajustes > h2 { margin-bottom: 0.625rem; color: var(--suave); font-size: 1rem; }
+.tarjeta-ajustes { border: 1px solid var(--linea); border-radius: 16px; background: var(--blanco); }
+.tarjeta-ajustes > * + * { border-top: 1px solid var(--linea); }
+.ajuste { display: flex; align-items: center; gap: 0.75rem; min-height: 64px; padding: 0.75rem 1rem; color: var(--tinta); text-decoration: none; cursor: pointer; list-style: none; }
+.ajuste::-webkit-details-marker { display: none; }
+.ajuste h3, .ajuste strong { margin: 0; font-size: 1rem; font-weight: 600; }
+.ajuste::after { content: ""; flex: none; width: 0.5rem; height: 0.5rem; margin-right: 0.25rem; border: solid var(--suave); border-width: 0 1.75px 1.75px 0; transform: rotate(45deg); }
+a.ajuste::after { transform: rotate(-45deg); }
+[open] > .ajuste::after { transform: rotate(-135deg); }
+.ajuste-abierto { padding: 0.25rem 1rem 1.25rem; }

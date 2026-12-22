@@ -135,6 +135,7 @@ test("la alumna recorre su progreso y su plan, y la dueña lo puede apagar", asy
   await expect(duena).toHaveURL(/hoy/);
   const mostrar = async (si: boolean) => {
     await duena.goto("/panel/cuenta");
+    await duena.locator(".ajuste", { hasText: "Lo que ven las alumnas" }).click();
     await duena.getByLabel("Mostrarle a cada una").setChecked(si);
     await duena.getByRole("region", { name: "Lo que ven las alumnas" }).getByRole("button", { name: "Guardar" }).click();
     await expect(duena.getByText("Guardamos lo que ven las alumnas.").filter({ visible: true }).first()).toBeVisible();

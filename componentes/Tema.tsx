@@ -19,15 +19,14 @@ export function Tema() {
     }
   };
   return (
-    <section className="seccion" aria-labelledby="t-tema">
-      <h2 id="t-tema">Colores de la pantalla</h2>
-      <div className="filtros" role="group" aria-labelledby="t-tema">
+    <>
+      <div className="filtros" role="group" aria-label="Colores de la pantalla">
         {TEMAS.map(([t, nombre]) => (
           <button key={t} type="button" aria-pressed={tema === t} onClick={() => elegir(t)}>
             {nombre}
           </button>
         ))}
       </div>
-    </section>
+    </>
   );
 }

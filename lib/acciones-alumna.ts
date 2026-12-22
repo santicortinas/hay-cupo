@@ -69,12 +69,14 @@ async function comoAlumna(sql: string, datos: unknown[], aviso: string | ((r: an
   // Algo cambió desde que cargó la página (otra pestaña, otra alumna): se muestra lo de ahora.
   refresh();
   // Va como aviso porque al actualizar puede desaparecer el formulario. Los mensajes de la base están escritos para la dueña.
-  return { aviso: r.error.replace(/^La alumna ya está anotada/, "Ya estás anotada").replace(/^La alumna ya llegó/, "Ya llegaste") };
+  return { aviso: r.error.replace(/^La alumna ya está anotada/, "Ya estás anotada").replace(/^La alumna ya llegó/, "Ya llegaste").replace(/^La alumna ya usó las clases de su plan/, "Ya usaste las clases de tu plan").replace(/^La alumna está en pausa/, "Estás en pausa") };
 }
 
 export async function avisarFalta(_: Resultado, d: FormData) {
   return comoAlumna("alumna_falta($1)", [d.get("lugar")], (bien) =>
-    bien ? "Listo, avisaste que no vas. Tenés una clase para recuperar." : "Listo, avisaste que no vas. Fue tarde para recuperarla.");
+    d.has("plan")
+      ? bien ? "Listo, avisaste que no vas. La clase vuelve a tu plan." : "Listo, avisaste que no vas. Fue tarde: cuenta como usada."
+      : bien ? "Listo, avisaste que no vas. Tenés una clase para recuperar." : "Listo, avisaste que no vas. Fue tarde para recuperarla.");
 }
 
 export async function reservarClase(_: Resultado, d: FormData) {

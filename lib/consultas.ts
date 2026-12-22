@@ -4,7 +4,7 @@ import type { Alumna, Cama, Candidata, Clase, Cobros, Cuota, Falta, Horario, Opc
 
 const ZONA = "America/Argentina/Buenos_Aires";
 
-type Lugar = Falta & { tipo: "fija" | "recupera"; falta: boolean };
+type Lugar = Falta & { tipo: "fija" | "recupera" | "plan"; falta: boolean };
 type FilaClase = Omit<Clase, "camas" | "faltas"> & { cupo: number; lugares: Lugar[] };
 
 const armarCamas = (cupo: number, lugares: Lugar[]): Cama[] =>
@@ -133,17 +133,21 @@ export function leerOpciones(usuarioId: string, recuperacion: string) {
   });
 }
 
-/** Quiénes pueden recuperar en esta clase; primero a la que se le vence antes. */
+/** Quiénes pueden venir a esta clase: primero a la que se le vence antes una recuperación, después las que tienen plan por mes. */
 export function leerCandidatas(usuarioId: string, clase: string) {
-  return comoUsuario(usuarioId, async (db) => (await db.query<Candidata>(
+  return comoUsuario(usuarioId, async (db): Promise<Candidata[]> => {
+    const { rows: recuperan } = await db.query<Candidata>(
     `select * from (
-       select distinct on (a.id) r.id as recuperacion, a.nombre, vence_real(r.estudio_id, r.vence)::text as vence
+       select distinct on (a.id) r.id as recuperacion, a.id as alumna, a.nombre, vence_real(r.estudio_id, r.vence)::text as vence
        from clases c join recuperaciones r on r.estudio_id = c.estudio_id and r.usada_en is null and r.vence >= hoy() - 31
        join alumnas a on a.id = r.alumna_id
        where c.id = $1 and puede_recuperar(r.id, c.id) order by a.id, r.vence) x
      order by vence, nombre`,
-    [clase],
-  )).rows);
+      [clase],
+    );
+    const { rows: conPlan } = await db.query<Candidata>("select alumna, nombre, quedan, null as recuperacion from candidatas_plan($1) order by nombre", [clase]);
+    return [...recuperan, ...conPlan.filter((c) => !recuperan.some((r) => r.alumna === c.alumna))];
+  });
 }
 
 export function leerHorarios(usuarioId: string) {
@@ -174,8 +178,10 @@ export function leerAlumnas(usuarioId: string) {
               coalesce((select json_agg(v.vence order by v.vence) from recuperaciones r cross join lateral (select vence_real(r.estudio_id, r.vence) as vence) v
                 where r.alumna_id = a.id and r.usada_en is null and r.vence >= hoy() - 31 and v.vence >= hoy()), '[]') as recuperar,
               (select coalesce(sum(q.monto - pagado(q.id)), 0)::int from cuotas q where q.alumna_id = a.id and q.mes <= hoy() and pagado(q.id) < q.monto) as debe,
-              (select json_build_object('id', p.id, 'nombre', p.nombre, 'veces', p.veces, 'precio', p.precio)
+              (select json_build_object('id', p.id, 'nombre', p.nombre, 'veces', p.veces, 'clases', p.clases, 'precio', p.precio,
+                  'usadas', case when p.clases is null then 0 else clases_usadas(a.id, hoy()) end)
                 from planes_alumna x join planes p on p.id = x.plan_id where x.alumna_id = a.id) as plan,
+              exists (select from reservas_frenadas f where f.alumna_id = a.id) as congelada,
               exists (select from cuotas q where q.alumna_id = a.id and q.mes = date_trunc('month', hoy()::timestamp)::date) as "conCuota"
               , (select dia_de(x.creado)::text from accesos x where x.alumna_id = a.id and x.creado > now() - interval '30 days') as invitada,
               exists (select from cuentas_alumna x where x.alumna_id = a.id) as cuenta
@@ -211,9 +217,9 @@ export function leerCobros(usuarioId: string) {
 /** Primero los que se ofrecen. */
 export function leerPlanes(usuarioId: string) {
   return comoUsuario(usuarioId, async (db) => (await db.query<PlanEstudio>(
-    `select p.id, p.nombre, p.descripcion, p.veces, p.precio, p.activo,
+    `select p.id, p.nombre, p.descripcion, p.veces, p.clases, p.precio, p.activo,
             (select count(*)::int from planes_alumna x join alumnas a on a.id = x.alumna_id where x.plan_id = p.id and a.activa) as alumnas
-     from planes p order by not p.activo, p.veces, p.precio`)).rows);
+     from planes p order by not p.activo, p.veces nulls last, p.clases, p.precio`)).rows);
 }
 
 export function leerMiPagina(usuarioId: string) {

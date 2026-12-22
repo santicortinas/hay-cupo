@@ -27,6 +27,7 @@ export function Camas({ clase, duena }: { clase: Clase; duena: boolean }) {
           <li key={i} className={`cama ${k.estado}`}>
             <strong>{k.estado === "libre" ? "Libre" : k.nombre}</strong>
             {k.estado === "recupera" && <small>Recupera</small>}
+            {k.estado === "plan" && <small>Reservó</small>}
             {k.estado === "libre" && k.falta && <small>Falta {k.falta}</small>}
           </li>
         ),

@@ -26,7 +26,7 @@ const cuota = (nombre: string, mes = MES) =>
   uno(`select q.id from cuotas q join alumnas a on a.id = q.alumna_id where a.nombre = $1 and q.mes = ${mes}`, [nombre]);
 /** Los tres planes que trae el estudio inventado. */
 const precios = async (una: number, dos: number, tres: number, pausa: boolean) => {
-  await db.query("select guardar_plan(id, nombre, null, veces, ($1::int[])[veces]) from planes where estudio_id = mi_estudio()", [[una, dos, tres]]);
+  await db.query("select guardar_plan(id, nombre, null, veces, ($1::int[])[veces]) from planes where veces is not null and estudio_id = mi_estudio()", [[una, dos, tres]]);
   await db.query("select cobrar_pausa($1)", [pausa]);
 };
 const monto = (id: string) => uno("select monto from cuotas where id = $1", [id]);
@@ -311,6 +311,7 @@ test("cambia los precios en Ajustes y crea las cuotas del mes que viene", async 
   await entrar(page);
   await page.goto("/panel/cuenta");
   const planes = page.getByRole("region", { name: "Planes" });
+  await planes.locator(".ajuste").click();
   await planes.locator(".plan > summary", { hasText: "1 vez por semana" }).click();
   const precio = planes.getByLabel("Precio por mes").filter({ visible: true });
   const guardar = planes.getByRole("button", { name: "Guardar plan" }).filter({ visible: true });
@@ -322,6 +323,7 @@ test("cambia los precios en Ajustes y crea las cuotas del mes que viene", async 
   await guardar.click();
   await expect(page.getByText(/Guardamos el plan/)).toBeVisible();
   const cuotas = page.getByRole("region", { name: "Cuotas" });
+  await cuotas.locator(".ajuste").click();
   await cuotas.getByLabel("No paga los días en pausa").check();
   await cuotas.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByText(/^Guardado\./)).toBeVisible();
@@ -338,10 +340,11 @@ test("arma un plan, se lo da a una alumna nueva con la parte del mes y avisa que
   await entrar(page);
   await page.goto("/panel/cuenta");
   const planes = page.getByRole("region", { name: "Planes" });
+  await planes.locator(".ajuste").click();
   await planes.locator("summary", { hasText: "Agregar plan" }).click();
   const campo = (n: string) => planes.getByLabel(n).filter({ visible: true });
   await campo("Nombre").fill("Mañanas");
-  await campo("Veces por semana").fill("2");
+  await campo("Cuántas clases").fill("2");
   await campo("Precio por mes").fill("31.000");
   await planes.getByRole("button", { name: "Agregar", exact: true }).click();
   await expect(planes.locator(".plan > summary", { hasText: "Mañanas" })).toContainText("0 alumnas");

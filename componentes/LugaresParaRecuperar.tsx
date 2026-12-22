@@ -10,7 +10,7 @@ export function LugaresParaRecuperar({ opciones }: { opciones: PanelAlumna["opci
   const orden = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
   const dias = orden.filter((d) => opciones.some((o) => diaSemana(o.fecha) === d));
   const vistas = opciones.filter((o) => !dia || diaSemana(o.fecha) === dia);
-  if (!opciones.length) return <p>Por ahora no hay clases donde la puedas usar.</p>;
+  if (!opciones.length) return <p>Por ahora no hay clases que puedas reservar.</p>;
   return (
     <>
       <div className="filtros" role="group" aria-label="Qué día te sirve">
