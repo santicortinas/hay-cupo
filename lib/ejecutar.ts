@@ -12,6 +12,11 @@ export async function ejecutarComo(usuarioId: string, sql: string, datos: unknow
     r = await comoUsuario(usuarioId, async (db) => (await db.query(`select ${sql} as r`, datos)).rows[0].r);
   } catch (error) {
     const { code, message } = error as { code?: string; message: string };
+    // Algo cambió mientras la pantalla estaba abierta. Va como aviso: al actualizar, el formulario puede desaparecer.
+    if (code === "HC001") {
+      refresh();
+      return { aviso: message };
+    }
     // P0001 y 42501 son los mensajes que escribimos nosotros para la persona.
     if (code === "P0001" || (code === "42501" && /^(Solo la dueña|Tu cuenta)/.test(message))) return { error: message };
     console.error("No se pudo guardar:", code, message);

@@ -79,6 +79,16 @@ test("cuenta la hora en que avisó y no la hora en que se carga, y queda el regi
   await falla("select cargar_falta($1, null, true)", [l], /todavía no empezó/);
 });
 
+test("una falta nueva no pisa el aviso que ya estaba: solo se cambia corrigiéndolo", async () => {
+  const c = await lunes9(1);
+  const l = await lugar(c, "Vera T.");
+  expect(await uno("select cargar_falta($1, (now() - interval '1 day')::timestamp, false, false)", [l])).not.toBeNull();
+  await falla("select cargar_falta($1, null, false, false)", [l], /ya estaba cargada y no la cambiamos/);
+  expect(await uno("select a_tiempo from lugares where id = $1", [l])).toBe(true);
+  expect(await uno("select count(*)::int from recuperaciones where lugar_id = $1", [l])).toBe(1);
+  expect(await uno("select cargar_falta($1, null, false, true)", [l])).not.toBeUndefined();
+});
+
 test("quien no avisó no recupera, y pasada una semana ya no se toca", async () => {
   const c = await lunes9(1);
   const l = await lugar(c, "Vera T.");

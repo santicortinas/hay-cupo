@@ -128,6 +128,28 @@ test.describe("reglas de cuotas", () => {
     expect(await uno("select count(*)::int from cambios_cuota where cuota_id = $1", [nora])).toBe(3);
   });
 
+  test("si ya pagó más de lo que queda con la pausa, no debe nada, y al sacar la pausa vuelve a deber", async () => {
+    await db.query("select guardar_cobros(30000, 60000, 90000, false)");
+    await db.query(`select crear_cuotas(${QUE_VIENE})`);
+    const q = await cuota("Paula G.", QUE_VIENE);
+    const id = await uno("select id from alumnas where nombre = 'Paula G.'");
+    await db.query("select cargar_pago($1, 50000, hoy(), 'efectivo')", [q]);
+    await db.query(`select pausar_alumna($1, ${QUE_VIENE}, ${QUE_VIENE} + 11)`, [id]);
+    expect(await monto(q)).toBe(50000);
+    await db.query("delete from pausas where alumna_id = $1", [id]);
+    expect(await monto(q)).toBe(60000);
+  });
+
+  test("un pago cargado desde una pantalla vieja no entra dos veces", async () => {
+    const q = await cuota("Nora V.");
+    const total = await monto(q);
+    await db.query("select cargar_pago($1, 10000, hoy(), 'efectivo', $2)", [q, total]);
+    await falla("select cargar_pago($1, 10000, hoy(), 'efectivo', $2)", [q, total], /Esta cuota cambió y no cargamos el pago/);
+    expect(await uno("select pagado($1)", [q])).toBe(10000);
+    await db.query("select cargar_pago($1, 10000, hoy(), 'efectivo', $2)", [q, total - 10000]);
+    expect(await uno("select pagado($1)", [q])).toBe(20000);
+  });
+
   test("con la pausa ya cargada, la cuota nace con el descuento", async () => {
     await db.query("select guardar_cobros(30000, 60000, 90000, false)");
     const nora = await uno("select id from alumnas where nombre = 'Nora V.'");
@@ -198,6 +220,35 @@ async function entrar(page: Page) {
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page).toHaveURL(/panel\/hoy/);
 }
+
+test("si se corta la conexión después de guardar un pago, queda lo escrito y repetirlo no lo carga de nuevo", async ({ page }) => {
+  const { id, nombre } = (await db.query(`select q.id, a.nombre from cuotas q join alumnas a on a.id = q.alumna_id
+    where a.activa and a.estudio_id = (select estudio_id from miembros where usuario_id = $1) and q.mes = ${MES} and q.monto > 20000 and pagado(q.id) = 0 and a.nombre <> 'Nora V.'
+      and not exists (select from cuotas o where o.alumna_id = a.id and o.id <> q.id) order by a.nombre limit 1`, [ids["duena@aljibe.test"]])).rows[0];
+  try {
+    await entrar(page);
+    await page.goto("/panel/cuotas");
+    await page.getByRole("region", { name: "Deben", exact: true }).getByRole("button", { name: nombre }).click();
+    const panel = page.getByRole("dialog");
+    await panel.getByLabel("Cuánto pagó").fill("10.000");
+    await panel.getByLabel("Cómo pagó").selectOption("efectivo");
+    await page.route("**/panel/cuotas**", async (r) => {
+      if (r.request().method() !== "POST") return r.fallback();
+      await r.fetch();
+      await r.abort();
+    });
+    await panel.getByRole("button", { name: "Cargar pago" }).click();
+    await expect(panel.getByText(/No pudimos confirmar si se guardó/)).toBeVisible();
+    await expect(panel.getByLabel("Cuánto pagó")).toHaveValue("10.000");
+    await page.unrouteAll();
+    await panel.getByRole("button", { name: "Cargar pago" }).click();
+    await expect(panel.getByText(/Esta cuota cambió y no cargamos el pago/)).toBeVisible();
+    await expect(panel.getByLabel("Cuánto pagó")).not.toHaveValue("10.000");
+    expect(await uno("select pagado($1)", [id])).toBe(10000);
+  } finally {
+    await db.query("delete from pagos where cuota_id = $1", [id]);
+  }
+});
 
 test("en el celular carga una parte, el resto, y anula un pago", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });

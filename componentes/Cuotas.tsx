@@ -26,7 +26,7 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
         ))}
       {debe > 0 && (
         // La clave cambia con cada pago: el monto sugerido vuelve a ser lo que falta.
-        <Accion key={`pago-${debe}`} accion={cargarPago} ocultos={{ cuota: q.id }} boton="Cargar pago">
+        <Accion key={`pago-${debe}`} accion={cargarPago} ocultos={{ cuota: q.id, debe: String(debe) }} boton="Cargar pago">
           <label>
             Cuánto pagó
             <input name="monto" inputMode="numeric" defaultValue={enPesos(debe)} autoComplete="off" required />

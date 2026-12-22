@@ -274,6 +274,22 @@ test("la dueña agrega una profe; ella entra, cambia su contraseña, y al sacarl
   await expect(otra).toHaveURL(/ingresar/);
 });
 
+test("con la clase abierta de antes, cargar una falta que ya estaba avisa y no la cambia", async ({ page, context }) => {
+  await ingresar(page, "duena@aljibe.test");
+  await expect(page).toHaveURL(/panel\/hoy/);
+  const vieja = await context.newPage();
+  const [a, b] = [await abrirClase(page, 3, /09:00 Tomás/), await abrirClase(vieja, 3, /09:00 Tomás/)];
+  for (const clase of [a, b]) {
+    await clase.getByRole("button", { name: /Rosa T\./ }).first().click();
+    await clase.getByRole("button", { name: "Guardar falta" }).click();
+    if (clase === a) await expect(a.getByText(/^Falta cargada/).first()).toBeVisible();
+  }
+  await expect(b.getByText(/Su falta ya estaba cargada y no la cambiamos/).first()).toBeVisible();
+  // En el registro queda la primera, y ninguna corrección.
+  await expect(b.getByText(/^Falta cargada/)).toHaveCount(1);
+  await expect(b.getByText(/Aviso corregido/)).toHaveCount(0);
+});
+
 test("la profe carga una falta y nada de lo que recibe habla de recuperaciones", async ({ page }) => {
   await ingresar(page, "tomas@aljibe.test");
   await expect(page).toHaveURL(/panel\/hoy/);

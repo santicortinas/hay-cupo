@@ -1,4 +1,5 @@
 "use client";
+import { unstable_rethrow } from "next/navigation";
 import { startTransition, use, useActionState, useRef } from "react";
 import type { Resultado } from "@/lib/formato";
 import { Avisar } from "./Avisos";
@@ -28,7 +29,14 @@ export function Accion({
   const form = useRef<HTMLFormElement>(null);
   const [resultado, enviar, enviando] = useActionState(async (antes: Resultado, datos: FormData) => {
     avisar("");
-    const r = await accion(antes, datos);
+    let r: Resultado;
+    try {
+      r = await accion(antes, datos);
+    } catch (error) {
+      unstable_rethrow(error);
+      // Sin conexión no se sabe si llegó a guardarse. Lo escrito queda.
+      return { error: "No pudimos confirmar si se guardó. Revisá tu conexión y fijate si el cambio está antes de repetirlo." };
+    }
     if (r?.aviso) {
       avisar(r.aviso);
       if (limpiar) form.current?.reset();

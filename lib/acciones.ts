@@ -56,7 +56,7 @@ export async function cargarFalta(_: Resultado, d: FormData) {
   const cuando = texto(d, "cuando");
   const avisada = cuando === "antes" ? texto(d, "avisada") : null;
   if (cuando === "antes" && !avisada) return { error: "Elegí el día y la hora en que avisó." };
-  return ejecutar("cargar_falta($1, $2, $3)", [texto(d, "lugar"), avisada, cuando === "no"], (recuperacion) =>
+  return ejecutar("cargar_falta($1, $2, $3, $4)", [texto(d, "lugar"), avisada, cuando === "no", texto(d, "corrige") === "si"], (recuperacion) =>
     rol !== "duena" ? "Falta cargada."
       : recuperacion ? "Falta cargada. Avisó a tiempo: tiene una clase para recuperar."
         : cuando === "no" ? "Falta cargada. No avisó, así que no la recupera." : "Falta cargada. Avisó tarde, así que no la recupera.");
@@ -111,7 +111,7 @@ export async function crearCuotas(_: Resultado, d: FormData) {
 export async function cargarPago(_: Resultado, d: FormData) {
   const monto = leerMonto(texto(d, "monto") ?? "");
   if (monto === null) return MONTO;
-  return ejecutar("cargar_pago($1, $2, $3, $4)", [texto(d, "cuota"), monto, texto(d, "fecha"), texto(d, "medio")], (resta) =>
+  return ejecutar("cargar_pago($1, $2, $3, $4, $5)", [texto(d, "cuota"), monto, texto(d, "fecha"), texto(d, "medio"), Number(texto(d, "debe") ?? -1)], (resta) =>
     resta ? `Pago cargado. Le quedan ${pesos(resta)}.` : "Pago cargado. La cuota está paga.");
 }
 

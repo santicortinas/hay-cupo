@@ -25,7 +25,7 @@ function FormFalta({ clase, lugar, falta, nombre, alCargar }: { clase: Clase; lu
     ...(clase.empezo ? [["no", "No avisó"]] : []),
   ];
   return (
-    <Accion accion={cargarFalta} ocultos={{ lugar }} boton="Guardar falta" onHecho={(r) => r.aviso && alCargar()}>
+    <Accion accion={cargarFalta} ocultos={{ lugar, corrige: falta ? "si" : "no" }} boton="Guardar falta" onHecho={(r) => r.aviso && alCargar()}>
       <fieldset className="grupo">
         <legend>¿Cuándo avisó? <span className="oculto">{nombre}</span></legend>
         {opciones.map(([valor, texto]) => (
