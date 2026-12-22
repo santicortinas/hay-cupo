@@ -5,13 +5,16 @@ import { Accion } from "@/componentes/Accion";
 import { Avisos } from "@/componentes/Avisos";
 import { CambiarClave } from "@/componentes/CambiarClave";
 import { Profes } from "@/componentes/Profes";
+import { Tema } from "@/componentes/Tema";
 import { guardarCobros, guardarPlanAlumna, guardarReglas } from "@/lib/acciones";
 import { leerCobros, leerProfes, leerReglas } from "@/lib/consultas";
 import { DEMO } from "@/lib/demo";
 import { enPesos } from "@/lib/formato";
 import { exigirMiembro } from "@/lib/ingreso";
 
-export const metadata: Metadata = { title: "Ajustes" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await exigirMiembro()).rol === "duena" ? "Ajustes" : "Mi cuenta" };
+}
 
 export default async function Cuenta() {
   const { usuarioId, rol } = await exigirMiembro();
@@ -67,7 +70,7 @@ export default async function Cuenta() {
                     No paga los días en pausa
                   </label>
                 </fieldset>
-                <p>Si no paga la pausa, la cuota baja sola cuando la cargás. Si ya la había pagado, no cambia.</p>
+                <p>Si no paga la pausa, la cuota baja sola cuando la cargás. Si ya la había pagado o le cambiaste el monto, no cambia.</p>
               </Accion>
             </section>
           )}
@@ -114,6 +117,7 @@ export default async function Cuenta() {
               <Profes profes={profes.filter((p) => !p.duena)} />
             </section>
           )}
+          <Tema />
           {!DEMO && (
             <section className="seccion" aria-labelledby="t-clave">
               <h2 id="t-clave">Cambiar contraseña</h2>

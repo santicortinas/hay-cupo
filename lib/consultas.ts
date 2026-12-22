@@ -126,7 +126,7 @@ export function leerOpciones(usuarioId: string, recuperacion: string) {
        from recuperaciones r join clases c on c.estudio_id = r.estudio_id and c.inicio > now()
          and dia_de(c.inicio) <= r.vence + 31
        join miembros m on m.id = c.profe_id
-       where r.id = $1 and traba(r, c) is null order by c.inicio`,
+       where r.id = $1 and puede_recuperar(r.id, c.id) order by c.inicio`,
       [recuperacion, ZONA],
     );
     return { ...quien[0], opciones };
@@ -140,7 +140,7 @@ export function leerCandidatas(usuarioId: string, clase: string) {
        select distinct on (a.id) r.id as recuperacion, a.nombre, vence_real(r.estudio_id, r.vence)::text as vence
        from clases c join recuperaciones r on r.estudio_id = c.estudio_id and r.usada_en is null and r.vence >= hoy() - 31
        join alumnas a on a.id = r.alumna_id
-       where c.id = $1 and traba(r, c) is null order by a.id, r.vence) x
+       where c.id = $1 and puede_recuperar(r.id, c.id) order by a.id, r.vence) x
      order by vence, nombre`,
     [clase],
   )).rows);
@@ -173,7 +173,7 @@ export function leerAlumnas(usuarioId: string) {
                 from pausas p where p.alumna_id = a.id and p.vuelve > hoy()) as pausa,
               coalesce((select json_agg(v.vence order by v.vence) from recuperaciones r cross join lateral (select vence_real(r.estudio_id, r.vence) as vence) v
                 where r.alumna_id = a.id and r.usada_en is null and r.vence >= hoy() - 31 and v.vence >= hoy()), '[]') as recuperar,
-              (select coalesce(sum(q.monto - pagado(q.id)), 0)::int from cuotas q where q.alumna_id = a.id and pagado(q.id) < q.monto) as debe
+              (select coalesce(sum(q.monto - pagado(q.id)), 0)::int from cuotas q where q.alumna_id = a.id and q.mes <= hoy() and pagado(q.id) < q.monto) as debe
               , (select dia_de(x.creado)::text from accesos x where x.alumna_id = a.id and x.creado > now() - interval '30 days') as invitada,
               exists (select from cuentas_alumna x where x.alumna_id = a.id) as cuenta
        from alumnas a left join contactos t on t.alumna_id = a.id
@@ -224,7 +224,7 @@ export function leerCuotas(usuarioId: string, mes: number) {
       [mes],
     );
     const { rows } = await db.query<Cuota>(
-      `select q.id, a.nombre, t.telefono, q.mes::text, q.monto, q.vence::text, p.pagado,
+      `select q.id, a.nombre, a.activa, t.telefono, q.mes::text, q.monto, q.vence::text, p.pagado,
               p.pagado < q.monto and q.vence < hoy() as vencida,
               coalesce((select json_agg(json_build_object('id', g.id, 'monto', g.monto, 'fecha', g.fecha, 'medio', g.medio, 'quien', c.nombre,
                   'anulado', case when g.anulado is not null then json_build_object('motivo', g.motivo, 'quien', n.nombre,

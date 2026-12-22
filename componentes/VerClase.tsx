@@ -20,7 +20,7 @@ const Flecha = () => (
 function FormFalta({ clase, lugar, falta, nombre, alCargar }: { clase: Clase; lugar: string; falta?: Falta; nombre: string; alCargar: () => void }) {
   const [elegido, setElegido] = useState(falta ? (falta.avisada ? "antes" : "no") : clase.empezo ? "no" : "ahora");
   const opciones = [
-    ["ahora", "Avisó ahora"],
+    ...(clase.empezo ? [] : [["ahora", "Avisó ahora"]]),
     ["antes", "Avisó antes"],
     ...(clase.empezo ? [["no", "No avisó"]] : []),
   ];
@@ -54,7 +54,6 @@ function FormFalta({ clase, lugar, falta, nombre, alCargar }: { clase: Clase; lu
 function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; profes?: Profe[] }) {
   const [abierto, setAbierto] = useState<string | null>(null);
   const alternar = (clave: string) => setAbierto(abierto === clave ? null : clave);
-  const editable = !clase.cancelada && !clase.termino;
   const sinEmpezar = !clase.cancelada && !clase.empezo;
   // Al cargar una falta que da recuperación, queda abierto el panel de esa falta.
   const trasFalta = (lugar: string) => () => setAbierto(duena ? `buscar-${lugar}` : null);
@@ -122,7 +121,7 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
                   <span className="quien">
                     <strong>{f.nombre}</strong>
                     <small>{f.avisada ? `Avisó el ${cuando(f.avisada)}` : "No avisó"}</small>
-                    {duena && f.aTiempo !== null && <small>{f.aTiempo ? "A tiempo" : "Tarde: no la recupera"}</small>}
+                    {duena && f.aTiempo !== null && <small>{f.aTiempo ? "A tiempo" : clase.cancelada ? "Tarde" : "Tarde: no la recupera"}</small>}
                   </span>
                 </>
               );
@@ -184,11 +183,11 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
           </ul>
         </section>
       )}
-      {duena && (editable || clase.cancelada || clase.cambios.length > 0) && (
+      {duena && (sinEmpezar || clase.cancelada || clase.cambios.length > 0) && (
         <details className="plegable" open={Boolean(clase.cancelada)}>
         <summary>Más opciones</summary>
         <div className="acciones-clase">
-          {editable && profes && (
+          {sinEmpezar && profes && (
             <Accion key="profe" accion={cambiarProfe} ocultos={{ clase: clase.id }} boton="Guardar profe">
               <label>
                 Cambiar la profe de esta fecha
@@ -202,7 +201,7 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
               </label>
             </Accion>
           )}
-          {editable && (
+          {sinEmpezar && (
             <Accion key="cancelar" accion={cancelarClase} ocultos={{ clase: clase.id }} boton="Cancelar esta clase" confirmar="Sí, cancelar la clase">
               <p>Cada alumna fija gana una clase para recuperar, y quien venía a recuperar no la pierde.</p>
               <label>
@@ -211,7 +210,7 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
               </label>
             </Accion>
           )}
-          {clase.cancelada && !clase.termino && (
+          {clase.cancelada && !clase.empezo && (
             <Accion key="abrir" accion={reabrirClase} ocultos={{ clase: clase.id }} boton="Volver a abrir la clase" />
           )}
           {clase.cambios.length > 0 && (

@@ -9,11 +9,18 @@ export const metadata: Metadata = {
   title: { default: MARCA, template: `%s | ${MARCA}` },
   appleWebApp: { capable: true, title: MARCA },
 };
-export const viewport: Viewport = { themeColor: "#ffffff" };
+export const viewport: Viewport = { themeColor: [
+  { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+  { media: "(prefers-color-scheme: dark)", color: "#1f1c19" },
+] };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-AR" className={geist.variable}>
+    // El guion pone el tema elegido antes de dibujar: por eso <html> puede diferir de lo que mandó el servidor.
+    <html lang="es-AR" className={geist.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("tema");if(t)document.documentElement.dataset.tema=t}catch(e){}` }} />
+      </head>
       <body>{children}</body>
     </html>
   );

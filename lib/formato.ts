@@ -43,7 +43,7 @@ export type Pago = {
 };
 
 export type Cuota = {
-  id: string; nombre: string; telefono: string | null; mes: string; monto: number; pagado: number;
+  id: string; nombre: string; activa: boolean; telefono: string | null; mes: string; monto: number; pagado: number;
   vence: string; vencida: boolean; pagos: Pago[];
   cambios: { antes: number; despues: number; motivo: string; quien: string; cuando: string }[];
 };
@@ -124,7 +124,8 @@ export const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sáb
 export function normalizarTelefono(texto: string) {
   const n = texto.replace(/\D/g, "");
   const local = n.replace(/^(549?(?=\d{10}$)|0)/, "");
-  if (local.length === 10) return `+549${local}`;
+  // "15 2345-6789" también tiene diez números, pero le falta el código de área.
+  if (local.length === 10 && !local.startsWith("15")) return `+549${local}`;
   return /^\s*\+(?!54)/.test(texto) && n.length >= 8 && n.length <= 15 ? `+${n}` : null;
 }
 
@@ -139,7 +140,7 @@ export function enlaceWhatsApp(
     ...(opciones.length
       ? ["Hay lugar en:", ...opciones.slice(0, 6).map((o) => `- ${cuando(o.fecha)}, ${o.hora}, con ${o.profe}`),
          opciones.length > 6 ? "Si ninguno te sirve, hay más. ¿Cuál preferís?" : "¿Cuál preferís?"]
-      : ["Por ahora no hay lugares libres. Te aviso cuando se libere uno."]),
+      : ["Por ahora no tengo una clase para ofrecerte. Te aviso cuando haya una."]),
   ].join("\n");
   return `https://wa.me/${telefono.replace(/\D/g, "")}?text=${encodeURIComponent(texto)}`;
 }

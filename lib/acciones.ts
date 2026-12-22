@@ -81,7 +81,7 @@ export async function cancelarDia(_: Resultado, d: FormData) {
 }
 
 export async function reabrirDia(_: Resultado, d: FormData) {
-  return ejecutar("reabrir_dia($1)", [texto(d, "dia")], "Las clases de ese día están abiertas de nuevo.");
+  return ejecutar("reabrir_dia($1)", [texto(d, "dia")], "Las clases de ese día están abiertas de nuevo. Si alguien venía a recuperar, tiene que volver a elegir la clase.");
 }
 
 export async function guardarReglas(_: Resultado, d: FormData) {
@@ -133,7 +133,7 @@ export async function guardarPagina(_: Resultado, d: FormData) {
   if (escrito && !whatsapp) return { error: "Revisá el WhatsApp: característica y número, sin 0 ni 15." };
   const publicada = d.has("publicada");
   return ejecutar("guardar_pagina($1, $2, $3, $4, $5, $6)",
-    [publicada, texto(d, "descripcion"), texto(d, "direccion"), whatsapp, texto(d, "color")?.toLowerCase(), d.has("precios")],
+    [publicada, texto(d, "descripcion")?.replace(/\r\n/g, "\n"), texto(d, "direccion"), whatsapp, texto(d, "color")?.toLowerCase(), d.has("precios")],
     publicada ? "Guardamos la página. Está publicada." : "Guardamos la página. Todavía no está publicada.");
 }
 
@@ -165,15 +165,18 @@ export async function buscarCandidatas(clase: string) {
 }
 
 export async function terminarHorario(_: Resultado, d: FormData) {
-  return ejecutar("terminar_horario($1)", [texto(d, "horario")], "Horario dado de baja.");
+  return ejecutar("terminar_horario($1)", [texto(d, "horario")], (n) =>
+    n === 0 ? "Horario dado de baja."
+      : n === 1 ? "Horario dado de baja. Una alumna recuperaba ahí y tiene que elegir otra clase."
+        : `Horario dado de baja. ${n} alumnas recuperaban ahí y tienen que elegir otra clase.`);
 }
 
 export async function ponerFija(_: Resultado, d: FormData) {
-  return ejecutar("poner_fija($1, $2, $3)", [texto(d, "horario"), texto(d, "cama"), texto(d, "alumna")], conChoques("Ya tiene su cama fija."));
+  return ejecutar("poner_fija($1, $2, $3)", [texto(d, "horario"), texto(d, "cama"), texto(d, "alumna")], conChoques("Ya tiene su cama fija. Si su cuota ya está creada, no cambia sola: corregila en Cuotas."));
 }
 
 export async function sacarFija(_: Resultado, d: FormData) {
-  return ejecutar("sacar_fija($1, $2)", [texto(d, "horario"), texto(d, "alumna")], "Cama liberada.");
+  return ejecutar("sacar_fija($1, $2)", [texto(d, "horario"), texto(d, "alumna")], "Cama liberada. Si su cuota ya está creada, no cambia sola: corregila en Cuotas.");
 }
 
 export async function cancelarClase(_: Resultado, d: FormData) {
@@ -182,7 +185,7 @@ export async function cancelarClase(_: Resultado, d: FormData) {
 }
 
 export async function reabrirClase(_: Resultado, d: FormData) {
-  return ejecutar("reabrir_clase($1)", [texto(d, "clase")], "La clase está abierta de nuevo.");
+  return ejecutar("reabrir_clase($1)", [texto(d, "clase")], "La clase está abierta de nuevo. Si alguien venía a recuperar, tiene que volver a elegirla.");
 }
 
 export async function cambiarProfe(_: Resultado, d: FormData) {

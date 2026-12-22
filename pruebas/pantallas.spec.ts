@@ -101,7 +101,7 @@ test("la dueña agrega una alumna, le da una cama, la pausa y vuelve a abrir una
   await expect(dialogo.getByRole("status").first()).toHaveText("Clase cancelada. 4 alumnas tienen una clase para recuperar.");
   await expect(dialogo.getByRole("status").first()).toBeInViewport();
   await dialogo.getByRole("button", { name: "Volver a abrir la clase" }).click();
-  await expect(dialogo.getByRole("status").first()).toHaveText("La clase está abierta de nuevo.");
+  await expect(dialogo.getByRole("status").first()).toHaveText(/^La clase está abierta de nuevo\. Si alguien venía a recuperar/);
   await page.keyboard.press("Escape");
 
   await page.goto("/panel/alumnas");
@@ -227,7 +227,7 @@ test("la dueña cancela un día entero y lo vuelve a abrir", async ({ page }) =>
   await expect(panel.getByRole("button", { name: "Volver a abrir el día" })).toBeVisible();
   await panel.getByLabel("Día").last().selectOption({ index: 1 });
   await panel.getByRole("button", { name: "Volver a abrir el día" }).click();
-  await expect(panel.getByText("Las clases de ese día están abiertas de nuevo.")).toBeVisible();
+  await expect(panel.getByText(/^Las clases de ese día están abiertas de nuevo\./)).toBeVisible();
 });
 
 test("la dueña agrega una profe; ella entra, cambia su contraseña, y al sacarla no entra más", async ({ page, browser }) => {
@@ -308,6 +308,35 @@ test("la profe carga una falta y nada de lo que recibe habla de recuperaciones",
   const todo = recibido.join("");
   expect(todo).toContain("Rosa T.");
   expect(todo).not.toMatch(/estado\\?":\\?"recupera|aTiempo\\?":(true|false)|recuperacion\\?":\\?"/);
+});
+
+test("el modo oscuro se elige en Ajustes y queda al volver a abrir", async ({ page }) => {
+  const fondo = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await ingresar(page, "duena@aljibe.test");
+  await page.waitForURL(/panel\/hoy/);
+  await page.goto("/panel/cuenta");
+  const claro = await fondo();
+  await page.getByRole("button", { name: "Oscuro" }).click();
+  const oscuro = await fondo();
+  expect(oscuro).not.toBe(claro);
+  await page.goto("/panel/hoy");
+  expect(await fondo()).toBe(oscuro);
+  // La página pública lleva el color del estudio: queda clara.
+  await page.goto("/estudio-aljibe");
+  expect(await fondo()).toBe(claro);
+  await page.goto("/panel/cuenta");
+  await page.getByRole("button", { name: "Como el dispositivo" }).click();
+  expect(await fondo()).toBe(claro);
+});
+
+test("si la sesión se cerró al guardar, la entrada lo explica", async ({ page, context }) => {
+  await ingresar(page, "duena@aljibe.test");
+  await page.waitForURL(/panel\/hoy/);
+  await page.goto("/panel/cuenta");
+  await page.waitForLoadState("networkidle");
+  await context.clearCookies();
+  await page.getByRole("button", { name: "Guardar" }).first().click();
+  await expect(page.getByText("Se cerró tu sesión", { exact: false })).toBeVisible();
 });
 
 test("la dueña borra una alumna", async ({ page }) => {

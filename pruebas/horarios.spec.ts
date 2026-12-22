@@ -264,5 +264,5 @@ test("los teléfonos se guardan como los pide WhatsApp", () => {
   for (const t of ["11 2345-6789", "011 2345 6789", "+54 9 11 2345-6789", "54 11 2345 6789"])
     expect(normalizarTelefono(t)).toBe("+5491123456789");
   expect(normalizarTelefono("+598 99 123 456")).toBe("+59899123456");
-  for (const t of ["2345-6789", "hola", "+54 11 2345"]) expect(normalizarTelefono(t)).toBeNull();
+  for (const t of ["2345-6789", "15 2345-6789", "hola", "+54 11 2345"]) expect(normalizarTelefono(t)).toBeNull();
 });

@@ -24,9 +24,14 @@ export const auth = betterAuth({
 
 export type Miembro = { usuarioId: string; rol: "duena" | "profe"; nombre: string; estudio: string; claveProvisoria: boolean };
 
+/** Si se cortó al guardar algo, la entrada explica por qué aparece. */
+export async function pedirIngreso(): Promise<never> {
+  redirect((await headers()).has("next-action") ? "/ingresar?vencida" : "/ingresar");
+}
+
 export const exigirMiembro = cache(async (): Promise<Miembro> => {
   const sesion = await auth.api.getSession({ headers: await headers() });
-  if (!sesion) redirect("/ingresar");
+  if (!sesion) return pedirIngreso();
   const usuarioId = sesion.user.id;
   await reiniciarDemo();
   const { rows } = await comoUsuario(usuarioId, (db) =>

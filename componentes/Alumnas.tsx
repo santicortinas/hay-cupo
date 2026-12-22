@@ -44,8 +44,9 @@ function Pausar({ a, cobraPausa, alHacer }: { a: Alumna; cobraPausa: boolean; al
                 {a.horarios.length === 1 ? "lo" : "los"} tiene de nuevo.
               </li>
             )}
+            <li>Si tenía una clase reservada para recuperar en esos días, se suelta y la puede volver a elegir.</li>
             {a.recuperar.length > 0 && <li>Los días de pausa no le hacen perder lo que tiene para recuperar.</li>}
-            <li>{cobraPausa ? "La cuota se cobra completa." : "La cuota baja por los días que no viene, salvo que ya la haya pagado."}</li>
+            <li>{cobraPausa ? "La cuota se cobra completa." : "La cuota baja por los días que no viene, salvo que ya la haya pagado o le hayas cambiado el monto."}</li>
           </ul>
         </div>
       )}
@@ -190,6 +191,8 @@ function Ficha({ a, cobraPausa, horarios }: { a: Alumna; cobraPausa: boolean; ho
   );
 }
 
+// Array.from no parte al medio un nombre que empieza con un emoji.
+const inicial = (a: Alumna) => Array.from(sinTildes(a.nombre))[0].toUpperCase();
 const FILTROS: { nombre: string; es: (a: Alumna) => boolean }[] = [
   { nombre: "Todas", es: () => true },
   { nombre: "Para recuperar", es: (a) => a.recuperar.length > 0 },
@@ -215,7 +218,7 @@ export function Alumnas({ alumnas, cobraPausa, horarios }: { alumnas: Alumna[]; 
     setPagina(n);
     arriba.current?.focus();
   };
-  const letras = [...new Set(enPagina.map((a) => sinTildes(a.nombre)[0].toUpperCase()))];
+  const letras = [...new Set(enPagina.map(inicial))];
   return (
     <Avisos>
       <div className="titulo con-acciones">
@@ -256,6 +259,10 @@ export function Alumnas({ alumnas, cobraPausa, horarios }: { alumnas: Alumna[]; 
           ))}
         </div>
       )}
+      {/* Para el lector de pantalla: cuántas quedaron al buscar o filtrar. */}
+      <p role="status" className="oculto">
+        {(buscar.trim() || filtro > 0) && (vistas.length === 1 ? "1 alumna" : `${vistas.length} alumnas`)}
+      </p>
       {vistas.length === 0 && (
         <div className="vacio">
           <h2>{!alumnas.length ? "Todavía no hay alumnas" : buscar.trim() ? "Ninguna alumna se llama así" : "No hay alumnas acá"}</h2>
@@ -267,7 +274,7 @@ export function Alumnas({ alumnas, cobraPausa, horarios }: { alumnas: Alumna[]; 
         <section key={letra} className="letra" aria-labelledby={`letra-${letra}`}>
           <h2 id={`letra-${letra}`}>{letra}</h2>
           <ul className="alumnas">
-            {enPagina.filter((a) => sinTildes(a.nombre)[0].toUpperCase() === letra).map((a) => (
+            {enPagina.filter((a) => inicial(a) === letra).map((a) => (
               <li key={a.id}>
                 <Detalle id={`alumna-${a.id}`} titulo={a.nombre} perezoso className="fila" contenido={<Ficha a={a} cobraPausa={cobraPausa} horarios={horarios} />}>
                   <span className="quien">

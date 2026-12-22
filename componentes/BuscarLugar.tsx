@@ -42,7 +42,7 @@ export function BuscarLugar({ recuperacion }: { recuperacion: string }) {
       )}
       <p role="alert">{error}</p>
       {opciones.length === 0 ? (
-        <p>No hay lugares libres antes de esa fecha.</p>
+        <p>No hay clases donde la pueda usar antes de esa fecha: están completas, o ya llegó al máximo de recuperaciones por mes.</p>
       ) : (
         <ul className="lista-camas opciones">
           {vistas.map((o) => (

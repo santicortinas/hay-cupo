@@ -15,7 +15,12 @@ export function AvisosCelular({ clave }: { clave: string }) {
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return iphone ? "instalar" : "no";
       const registro = await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
       if (Notification.permission === "denied") return "bloqueado";
-      return (await registro.pushManager.getSubscription()) ? "prendido" : "apagado";
+      const s = await registro.pushManager.getSubscription();
+      if (!s) return "apagado";
+      // Puede haber quedado de otra cuenta: se anota de nuevo para esta.
+      const { keys } = s.toJSON();
+      const r = await activarAvisos(s.endpoint, keys!.p256dh, keys!.auth);
+      return r?.error ? "apagado" : "prendido";
     })().then(setEstado, () => setEstado("no"));
   }, []);
   const hacer = async (que: () => Promise<Estado>) => {

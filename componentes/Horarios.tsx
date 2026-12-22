@@ -49,6 +49,7 @@ export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; a
             Camas
             <input name="camas" type="number" inputMode="numeric" min={1} max={30} defaultValue={6} required />
           </label>
+          <p>Si ya cancelaste algún día, por ejemplo un feriado, cancelá también la clase nueva de esa fecha.</p>
         </Accion>
       </details>
       {horarios.length === 0 && (
@@ -96,6 +97,7 @@ export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; a
                           onClick={() => setElegida(cama === j + 1 ? null : { horario: h.id, cama: j + 1 })}
                         >
                           <strong>{k ? k.nombre : "Libre"}</strong>
+                          <span className="oculto">, cama {j + 1}, {h.hora}</span>
                           {k?.enPausa && <small>En pausa</small>}
                         </button>
                       </li>
@@ -167,7 +169,7 @@ export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; a
                         Camas
                         <input name="camas" type="number" inputMode="numeric" min={1} max={30} defaultValue={h.camas.length} required />
                       </label>
-                      <p>Si cambiás el día o la hora, las clases que vienen se mudan dentro de su semana.</p>
+                      <p>Si cambiás el día o la hora, las clases que vienen se mudan dentro de su semana. Si el día nuevo ya pasó, la de esta semana queda como estaba.</p>
                     </Accion>
                     <Accion accion={terminarHorario} ocultos={{ horario: h.id }} boton="Dar de baja este horario" confirmar="Sí, dar de baja">
                       <p>

@@ -54,7 +54,7 @@ export default async function Hoy() {
               <strong>{recuperan.length}</strong> para recuperar
             </a>
             <Link href="/panel/cuotas">
-              <strong>{deben}</strong> {deben === 1 ? "debe la cuota" : "deben la cuota"}
+              <strong>{deben}</strong> {deben === 1 ? "tiene la cuota vencida" : "tienen la cuota vencida"}
             </Link>
           </nav>
         )}

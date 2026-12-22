@@ -9,7 +9,7 @@ import { leerPagina } from "@/lib/pagina";
 
 export async function generateMetadata({ params }: PageProps<"/[estudio]">): Promise<Metadata> {
   const p = await leerPagina((await params).estudio);
-  if (!p) return {};
+  if (!p) return { title: "No encontrada" };
   const description = p.descripcion ?? `Horarios y contacto de ${p.nombre}.`;
   return {
     title: { absolute: p.nombre },

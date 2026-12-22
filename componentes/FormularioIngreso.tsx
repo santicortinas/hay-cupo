@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 export async function ingresar(_: string, datos: FormData) {
   // Va por la ruta de Better Auth y no por una acción, porque ahí se aplica el límite de intentos.
@@ -19,11 +19,13 @@ export async function ingresar(_: string, datos: FormData) {
 
 export function FormularioIngreso() {
   const [error, accion, enviando] = useActionState(ingresar, "");
+  // React vacía el formulario al terminar: el mail se guarda acá.
+  const [mail, setMail] = useState("");
   return (
     <form action={accion}>
       <label>
         Mail
-        <input name="email" type="email" autoComplete="username" required />
+        <input name="email" type="email" autoComplete="username" required value={mail} onChange={(e) => setMail(e.target.value)} />
       </label>
       <label>
         Contraseña

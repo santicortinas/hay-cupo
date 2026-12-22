@@ -11,7 +11,9 @@ export async function ejecutarComo(usuarioId: string, sql: string, datos: unknow
   try {
     r = await comoUsuario(usuarioId, async (db) => (await db.query(`select ${sql} as r`, datos)).rows[0].r);
   } catch (error) {
-    const { code, message } = error as { code?: string; message: string };
+    const { code, message: crudo } = error as { code?: string; message: string };
+    // Los montos, escritos igual que en el resto de la pantalla.
+    const message = crudo.replace(/\$(?=\d)/g, "$\u00a0");
     // Algo cambió mientras la pantalla estaba abierta. Va como aviso: al actualizar, el formulario puede desaparecer.
     if (code === "HC001") {
       refresh();

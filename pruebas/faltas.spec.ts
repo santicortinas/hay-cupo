@@ -131,6 +131,8 @@ test("quien falta a una recuperación la conserva si avisó a tiempo y la pierde
   const l = await lugar(c, "Paula G.");
   expect(await faltaCon(c, "Paula G.", 30)).toBe(r);
   expect(await usada(r)).toBeNull();
+  // Con otra hora de aviso: si es la misma, vale lo que ya se había decidido.
+  await db.query("update lugares set falta_avisada = falta_avisada - interval '1 hour' where id = $1", [l]);
   await db.query("update clases set inicio = now() + interval '5 hours' where id = $1", [c]);
   expect(await uno("select cargar_falta($1, null, false)", [l])).toBeNull();
   expect(await usada(r)).toBe(l);
@@ -182,6 +184,75 @@ test("si vence un día sin clases, pasa al siguiente día con clases", async () 
   await db.query("select quitar_recuperacion($1)", [await lugar(lunes, "Paula G.")]);
   await db.query(`select reabrir_dia(${viernes})`);
   await falla("select asignar($1, $2, null)", [r, lunes], /vence antes/);
+});
+
+test("la alumna fija que estaba afuera vuelve a su clase apenas se libera la cama", async () => {
+  const c = await lunes9(2);
+  await db.query("delete from lugares where id = $1", [await lugar(c, "Sol M.")]);
+  const cama = await uno("select f.cama from fijas f join clases c on c.horario_id = f.horario_id where c.id = $1 and f.alumna_id = $2", [c, await alumna("Sol M.")]);
+  await db.query("select asignar($1, $2, $3)", [await recuperacion("Paula G.", "hoy() + 60"), c, cama]);
+  await db.query("select cargar_falta($1, null, false)", [await lugar(c, "Paula G.")]);
+  expect(await uno("select cama from lugares where id = $1", [await lugar(c, "Sol M.")])).toBe(cama);
+});
+
+test("darle lugar fijo donde ya venía a recuperar no le gasta la recuperación", async () => {
+  const c = await lunes9(2);
+  const r = await recuperacion("Paula G.", "hoy() + 60");
+  await db.query("select asignar($1, $2, 5)", [r, c]);
+  await db.query("select poner_fija(horario_id, 6, $2) from clases where id = $1", [c, await alumna("Paula G.")]);
+  expect(await usada(r)).toBeNull();
+  expect((await db.query("select tipo, cama, recuperacion_id from lugares where id = $1", [await lugar(c, "Paula G.")])).rows)
+    .toEqual([{ tipo: "fija", cama: 5, recuperacion_id: null }]);
+});
+
+test("si el vencimiento se corrió por un feriado y cae en la pausa, también se congela", async () => {
+  const viernes = "date_trunc('week', hoy()::timestamp)::date + 18";
+  const r = await recuperacion("Paula G.", viernes);
+  await db.query(`select cancelar_dia(${viernes}, 'Feriado')`);
+  await db.query(`select pausar_alumna($1, ${viernes} + 1, ${viernes} + 11)`, [await alumna("Paula G.")]);
+  expect(await uno(`select vence - (${viernes}) from recuperaciones where id = $1`, [r])).toBe(11);
+});
+
+test("solo la dueña de ese estudio puede preguntar si una recuperación sirve en una clase", async () => {
+  const datos = [await recuperacion("Paula G.", "hoy() + 60"), await lunes9(2)];
+  const puede = () => uno("select puede_recuperar($1, $2)", datos);
+  expect(await puede()).toBe(true);
+  await soy("belen@aljibe.test");
+  expect(await puede()).toBe(false);
+  await db.query("select set_config('app.usuario', '', true)");
+  expect(await puede()).toBe(false);
+});
+
+test("corregir sin cambiar la hora no aplica la regla nueva", async () => {
+  const c = await lunes9(2);
+  const r = await faltaCon(c, "Sol M.", 13);
+  await db.query("select guardar_reglas(24, 30, 2)");
+  const l = await lugar(c, "Sol M.");
+  await db.query("select cargar_falta(id, falta_avisada at time zone 'America/Argentina/Buenos_Aires', false) from lugares where id = $1", [l]);
+  expect(await uno("select a_tiempo from lugares where id = $1", [l])).toBe(true);
+  expect(await uno("select count(*)::int from recuperaciones where id = $1", [r])).toBe(1);
+});
+
+test("si la clase se cancela y se vuelve a abrir, quien avisó tarde a su recuperación la vuelve a perder", async () => {
+  const c = await lunes9(2);
+  const r = await recuperacion("Paula G.", "hoy() + 60");
+  await db.query("select asignar($1, $2, null)", [r, c]);
+  await faltaCon(c, "Paula G.", 3);
+  await db.query("select cancelar_clase($1, 'Corte de luz')", [c]);
+  expect(await usada(r)).toBeNull();
+  await db.query("select reabrir_clase($1)", [c]);
+  expect(await usada(r)).not.toBeNull();
+});
+
+test("una pausa suelta la recuperación reservada y queda en el registro, una sola vez", async () => {
+  const [a, b] = [await lunes9(2), await lunes9(4)];
+  const anotadas = (c: string) => uno("select count(*)::int from cambios where clase_id = $1 and que = 'Recuperación quitada'", [c]);
+  await db.query("select asignar($1, $2, null)", [await recuperacion("Paula G.", "hoy() + 60"), a]);
+  await db.query("select pausar_alumna($1, hoy(), hoy() + 21)", [await alumna("Paula G.")]);
+  expect(await anotadas(a)).toBe(1);
+  await db.query("select asignar($1, $2, null)", [await recuperacion("Elsa D.", "hoy() + 60"), b]);
+  await db.query("select quitar_recuperacion($1)", [await lugar(b, "Elsa D.")]);
+  expect(await anotadas(b)).toBe(1);
 });
 
 test("más allá de las clases cargadas, el vencimiento usa los días del horario", async () => {
@@ -283,9 +354,10 @@ test("dar de baja un horario no esconde un feriado ni borra el registro de cambi
   const [a, b] = [await lunes9(1), await lunes9(2)];
   await db.query("select cancelar_clase($1, 'Feriado')", [a]);
   await db.query("select asignar($1, $2, null)", [await recuperacion("Paula G.", "hoy() + 60"), b]);
-  await db.query("select terminar_horario(horario_id) from clases where id = $1", [a]);
+  // Dice cuántas recuperaban ahí, y en el registro queda que entró y que salió.
+  expect(await uno("select terminar_horario(horario_id) from clases where id = $1", [a])).toBe(1);
   expect(await uno("select cancelada from clases where id = $1", [a])).toBe("Feriado");
-  expect(await uno("select count(*)::int from cambios where clase_id = $1", [b])).toBe(1);
+  expect(await uno("select count(*)::int from cambios where clase_id = $1", [b])).toBe(2);
 });
 
 test("dos personas reservan la última cama a la vez: entra una sola", async () => {

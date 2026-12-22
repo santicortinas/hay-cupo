@@ -22,7 +22,7 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
             Recordarle por WhatsApp
           </a>
         ) : (
-          <p>Cargá su teléfono en Alumnas para mandarle un recordatorio.</p>
+          q.activa && <p>Cargá su teléfono en Alumnas para mandarle un recordatorio.</p>
         ))}
       {debe > 0 && (
         // La clave cambia con cada pago: el monto sugerido vuelve a ser lo que falta.

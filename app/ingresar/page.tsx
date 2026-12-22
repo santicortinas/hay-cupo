@@ -13,7 +13,8 @@ import estudio from "./estudio.jpg";
 
 export const metadata: Metadata = { title: "Ingresar" };
 
-export default async function Ingresar() {
+export default async function Ingresar({ searchParams }: PageProps<"/ingresar">) {
+  const vencida = "vencida" in (await searchParams);
   await connection();
   // El panel manda a cada quien a lo suyo: a la alumna, a /mi.
   // En la demo no: ahí se vuelve a la entrada para probar otro papel.
@@ -33,6 +34,7 @@ export default async function Ingresar() {
               : "Las clases, las camas libres y las recuperaciones de tu estudio."}
           </p>
         </div>
+        {vencida && <p role="status" className="provisoria">Se cerró tu sesión y el último cambio no se guardó. Volvé a entrar.</p>}
         {DEMO ? (
           <form action={entrarDemo}>
             <button className="boton" name="rol" value="duena">

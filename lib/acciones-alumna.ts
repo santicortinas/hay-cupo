@@ -68,8 +68,8 @@ async function comoAlumna(sql: string, datos: unknown[], aviso: string | ((r: an
   if (!r?.error) return r;
   // Algo cambió desde que cargó la página (otra pestaña, otra alumna): se muestra lo de ahora.
   refresh();
-  // Los mensajes de la base están escritos para la dueña.
-  return { error: r.error.replace(/^La alumna ya está anotada/, "Ya estás anotada").replace(/^La alumna ya llegó/, "Ya llegaste") };
+  // Va como aviso porque al actualizar puede desaparecer el formulario. Los mensajes de la base están escritos para la dueña.
+  return { aviso: r.error.replace(/^La alumna ya está anotada/, "Ya estás anotada").replace(/^La alumna ya llegó/, "Ya llegaste") };
 }
 
 export async function avisarFalta(_: Resultado, d: FormData) {

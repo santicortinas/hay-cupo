@@ -50,6 +50,7 @@ export function Accion({
       className="formulario"
       onSubmit={(e) => {
         e.preventDefault();
+        if (enviando) return;
         const datos = new FormData(e.currentTarget);
         startTransition(() => enviar(datos));
       }}
@@ -59,7 +60,8 @@ export function Accion({
       ))}
       {children}
       <p role="alert">{resultado?.error}</p>
-      <button className={confirmar ? "boton peligro" : "boton"} disabled={enviando}>
+      {/* Sin disabled: un botón deshabilitado pierde el foco y el teclado vuelve al principio. */}
+      <button className={confirmar ? "boton peligro" : "boton"} aria-disabled={enviando}>
         {enviando ? "Guardando" : (confirmar ?? boton)}
       </button>
     </form>

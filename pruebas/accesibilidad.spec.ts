@@ -10,9 +10,11 @@ test.beforeAll(async () => {
   await admin.end();
 });
 
-for (const [equipo, viewport] of [["celular", { width: 390, height: 844 }], ["computadora", { width: 1280, height: 800 }]] as const)
+for (const [equipo, viewport, colorScheme] of [
+  ["celular", { width: 390, height: 844 }, "light"], ["computadora", { width: 1280, height: 800 }, "light"], ["celular oscuro", { width: 390, height: 844 }, "dark"],
+] as const)
   test(`accesibilidad en ${equipo}`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
     await page.setViewportSize(viewport);
     const revisar = async (donde: string) => {
       const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();

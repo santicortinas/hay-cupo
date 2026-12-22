@@ -3,6 +3,7 @@ import { Accion } from "@/componentes/Accion";
 import { AvisosCelular, PonerEnInicio } from "@/componentes/AvisosCelular";
 import { LugaresParaRecuperar } from "@/componentes/LugaresParaRecuperar";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
+import { Tema } from "@/componentes/Tema";
 import { avisarFalta, reservarClase } from "@/lib/acciones-alumna";
 import { leerPanel, leerProgreso } from "@/lib/alumna";
 import { CLAVE_AVISOS } from "@/lib/avisos";
@@ -16,6 +17,7 @@ export default async function MisClases() {
   if (!p) return <NoEsAlumna />;
   const cuando = (c: { fecha: string; hora: string }) => `${diaSemana(c.fecha)} ${diaYMes(c.fecha)}, ${c.hora}`;
   const liberadas = p.opciones.filter((o) => o.alerta && o.libre);
+  const horas = p.horas === 1 ? "1 hora" : `${p.horas} horas`;
   const n = p.recuperar.length;
   const proxima = p.clases.find((c) => !c.cancelada && !c.falta);
   const dias = proxima && (Date.parse(proxima.fecha) - Date.parse(progreso.hoy)) / 86_400_000;
@@ -56,7 +58,7 @@ export default async function MisClases() {
         )}
         {p.pausa && (
           <p className="que-pasa">
-            Estás en pausa desde el {diaYMes(p.pausa.desde)}. Volvés el {diaYMes(p.pausa.vuelve)}.
+            {p.pausa.desde > progreso.hoy ? "Vas a estar" : "Estás"} en pausa desde el {diaYMes(p.pausa.desde)}. Volvés el {diaYMes(p.pausa.vuelve)}.
           </p>
         )}
         {liberadas.map((o) => (
@@ -97,7 +99,7 @@ export default async function MisClases() {
                     <p>
                       {c.aTiempo
                         ? "Estás a tiempo: vas a poder recuperar esta clase otro día. Tu lugar queda libre para otra."
-                        : `Falta menos de ${p.horas} horas, así que no la vas a poder recuperar. Igual avisá: otra puede usar tu lugar.`}
+                        : `Falta menos de ${horas}, así que no la vas a poder recuperar. Igual avisá: otra puede usar tu lugar.`}
                     </p>
                   </Accion>
                 )}
@@ -117,7 +119,7 @@ export default async function MisClases() {
         <section className="seccion" aria-labelledby="t-recuperar">
           <h2 id="t-recuperar">Para recuperar</h2>
           {n === 0 ? (
-            <p>No tenés clases para recuperar. Si avisás con {p.horas} horas o más que no podés ir, la clase aparece acá.</p>
+            <p>No tenés clases para recuperar. Si avisás con {horas} o más que no podés ir, la clase aparece acá.</p>
           ) : (
             <>
               <p>
@@ -128,6 +130,7 @@ export default async function MisClases() {
           )}
         </section>
         {CLAVE_AVISOS ? <AvisosCelular clave={CLAVE_AVISOS} /> : <PonerEnInicio />}
+        <Tema />
         {p.whatsapp && (
           <a className="boton suave" href={`https://wa.me/${p.whatsapp.slice(1)}`} target="_blank" rel="noopener noreferrer">
             Escribirle al estudio

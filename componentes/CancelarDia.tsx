@@ -38,6 +38,7 @@ export function CancelarDia({ cancelables, cerrados }: { cancelables: string[]; 
         )}
         {cerrados.length > 0 && (
           <Accion accion={reabrirDia} boton="Volver a abrir el día" limpiar>
+            <p>Se abren todas las clases de ese día, también las que hayas cancelado por separado.</p>
             <label>
               Día
               <Dias dias={cerrados} />

@@ -81,7 +81,7 @@ export default async function MiPlan() {
                 </span>
                 <span className="marcas">
                   <strong>{pesos(q.monto)}</strong>
-                  <small>{q.pagado >= q.monto ? "Paga" : q.vencida ? "Vencida" : "Pendiente"}</small>
+                  <small>{q.monto === 0 ? "No pagás este mes" : q.pagado >= q.monto ? "Paga" : q.vencida ? "Vencida" : "Pendiente"}</small>
                 </span>
               </li>
             ))}
