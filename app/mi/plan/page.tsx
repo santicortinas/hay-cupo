@@ -15,7 +15,8 @@ export default async function MiPlan() {
   const debe = plan.cuotas.filter((q) => q.pagado < q.monto);
   const mes = (iso: string) => fecha(iso, { month: "long", year: "numeric" });
   const whatsapp = (await leerMarca())?.whatsapp;
-  const cambio = whatsapp && `https://wa.me/${whatsapp.slice(1)}?text=${encodeURIComponent(`Hola! Soy ${p.nombre}. Quiero cambiar de plan.`)}`;
+  const conPlan = plan.planes.some((x) => x.suyo);
+  const cambio = whatsapp && `https://wa.me/${whatsapp.slice(1)}?text=${encodeURIComponent(`Hola! Soy ${p.nombre}. ${conPlan ? "Quiero cambiar de plan" : "Quiero elegir un plan"}.`)}`;
   return (
     <PantallaAlumna p={p} titulo="Mi plan">
       <section className="tarjeta" aria-label="Tu cuota">
@@ -29,7 +30,7 @@ export default async function MiPlan() {
         ) : (
           <p>
             <strong className="grande">{plan.cuotas.length ? "Estás al día" : "Sin cuotas todavía"}</strong>
-            {plan.cuotas.length ? "No tenés cuotas para pagar." : "Cuando tu estudio cree la del mes, la ves acá."}
+            {plan.cuotas.length ? "No tenés cuotas para pagar." : conPlan ? "Cuando tu estudio cree la del mes, la ves acá." : "Todavía no tenés un plan."}
           </p>
         )}
         {plan.alias && (
@@ -59,7 +60,7 @@ export default async function MiPlan() {
           </ul>
           {cambio && (
             <a className="boton suave" href={cambio} target="_blank" rel="noopener noreferrer">
-              Pedir un cambio de plan
+              {conPlan ? "Pedir un cambio de plan" : "Pedir un plan"}
             </a>
           )}
         </section>

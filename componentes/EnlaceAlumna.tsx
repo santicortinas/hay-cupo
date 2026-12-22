@@ -1,13 +1,21 @@
 "use client";
+import { unstable_rethrow } from "next/navigation";
 import { startTransition, useActionState } from "react";
 import { crearInvitacion, quitarAcceso } from "@/lib/acciones";
-import type { Alumna } from "@/lib/formato";
+import type { Alumna, Resultado } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { Copiar } from "./Copiar";
 
 /** La invitación con la que la alumna crea su cuenta. */
 export function EnlaceAlumna({ a }: { a: Alumna }) {
-  const [resultado, crear, creando] = useActionState(crearInvitacion, null);
+  const [resultado, crear, creando] = useActionState(async (antes: Resultado, datos: FormData): Promise<Resultado> => {
+    try {
+      return await crearInvitacion(antes, datos);
+    } catch (error) {
+      unstable_rethrow(error);
+      return { error: "No pudimos crear la invitación. Revisá tu conexión y probá de nuevo." };
+    }
+  }, null);
   const enlace = resultado?.aviso;
   if (enlace && a.invitada) {
     const para = a.cuenta ? "Con este enlace elegís una contraseña nueva." : "Creá tu cuenta para ver tus clases, avisar si no venís y elegir cuándo recuperar.";

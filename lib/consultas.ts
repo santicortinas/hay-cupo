@@ -78,7 +78,7 @@ export function leerRecuperaciones(usuarioId: string) {
        left join clases c on c.id = l.clase_id
        -- Los 31 días son lo máximo que vence_real puede correr la fecha.
        where r.usada_en is null and r.vence >= h - 31 and v.vence >= h
-       order by v.vence, a.nombre`,
+       order by v.vence, a.nombre collate castellano`,
       [ZONA],
     );
     return rows;
@@ -89,7 +89,7 @@ export function leerRecuperaciones(usuarioId: string) {
 export function leerPrimerosPasos(usuarioId: string) {
   return comoUsuario(usuarioId, async (db) => (await db.query<{ horarios: boolean; alumnas: boolean; lugares: boolean }>(
     `select exists (select from horarios where activo) as horarios, exists (select from alumnas where activa) as alumnas,
-            exists (select from fijas) as lugares`)).rows[0]);
+            exists (select from fijas) or exists (select from planes_alumna x join planes p on p.id = x.plan_id where p.clases is not null) as lugares`)).rows[0]);
 }
 
 /** Alumnas con alguna cuota vencida sin pagar del todo. */
@@ -100,7 +100,7 @@ export function contarDeudas(usuarioId: string) {
 
 export function leerProfes(usuarioId: string) {
   return comoUsuario(usuarioId, async (db) => (await db.query<Profe>(
-    `select id, nombre, rol = 'duena' as duena, clave_provisoria as provisoria from miembros where activo order by nombre`)).rows);
+    `select id, nombre, rol = 'duena' as duena, clave_provisoria as provisoria from miembros where activo order by nombre collate castellano`)).rows);
 }
 
 export function leerReglas(usuarioId: string) {
@@ -142,10 +142,10 @@ export function leerCandidatas(usuarioId: string, clase: string) {
        from clases c join recuperaciones r on r.estudio_id = c.estudio_id and r.usada_en is null and r.vence >= hoy() - 31
        join alumnas a on a.id = r.alumna_id
        where c.id = $1 and puede_recuperar(r.id, c.id) order by a.id, r.vence) x
-     order by vence, nombre`,
+     order by vence, nombre collate castellano`,
       [clase],
     );
-    const { rows: conPlan } = await db.query<Candidata>("select alumna, nombre, quedan, null as recuperacion from candidatas_plan($1) order by nombre", [clase]);
+    const { rows: conPlan } = await db.query<Candidata>("select alumna, nombre, quedan, null as recuperacion from candidatas_plan($1) order by nombre collate castellano", [clase]);
     return [...recuperan, ...conPlan.filter((c) => !recuperan.some((r) => r.alumna === c.alumna))];
   });
 }
@@ -187,7 +187,7 @@ export function leerAlumnas(usuarioId: string) {
               exists (select from cuentas_alumna x where x.alumna_id = a.id) as cuenta
        from alumnas a left join contactos t on t.alumna_id = a.id
        where a.activa
-       order by a.nombre`,
+       order by a.nombre collate castellano`,
     );
     return rows;
   });
@@ -199,13 +199,13 @@ export function leerParaExportar(usuarioId: string, que: "alumnas" | "cuotas") {
     rowMode: "array",
     text: que === "cuotas"
       ? `select to_char(q.mes, 'YYYY-MM'), a.nombre, q.plan, q.monto, pagado(q.id)::int, to_char(q.vence, 'DD/MM/YYYY')
-         from cuotas q join alumnas a on a.id = q.alumna_id order by q.mes, a.nombre`
-      : `select a.nombre, ltrim(t.telefono, '+'),
+         from cuotas q join alumnas a on a.id = q.alumna_id order by q.mes, a.nombre collate castellano`
+      : `select a.nombre, regexp_replace(t.telefono, '^\\+(..)', '\\1 '),
                 (select string_agg((array['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'])[h.dia] || to_char(h.hora, ' HH24:MI'), ', ' order by h.dia, h.hora)
                  from fijas f join horarios h on h.id = f.horario_id where f.alumna_id = a.id),
                 (select p.nombre from planes_alumna x join planes p on p.id = x.plan_id where x.alumna_id = a.id),
                 case when exists (select from pausas p where p.alumna_id = a.id and p.desde <= hoy() and p.vuelve > hoy()) then 'En pausa' else 'Activa' end
-         from alumnas a left join contactos t on t.alumna_id = a.id where a.activa order by a.nombre`,
+         from alumnas a left join contactos t on t.alumna_id = a.id where a.activa order by a.nombre collate castellano`,
   })).rows);
 }
 
@@ -259,7 +259,7 @@ export function leerCuotas(usuarioId: string, mes: number) {
        join alumnas a on a.id = q.alumna_id
        left join contactos t on t.alumna_id = a.id
        where q.mes = $1::date or ($3 and q.mes < $1::date and p.pagado < q.monto)
-       order by a.nombre, q.mes`,
+       order by a.nombre collate castellano, q.mes`,
       [este.mes, ZONA, mes === 0],
     );
     return { ...este, cuotas: rows.filter((q) => q.mes === este.mes), anteriores: rows.filter((q) => q.mes !== este.mes) };

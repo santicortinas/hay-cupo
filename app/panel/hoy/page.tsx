@@ -143,7 +143,7 @@ function PrimerosPasos({ nombre, pasos }: { nombre: string; pasos: { horarios: b
   const lista = [
     { hecho: pasos.horarios, titulo: "Cargá tus horarios", que: "Qué días y a qué hora hay clase, y cuántas camas tenés.", ir: "/panel/horarios", boton: "Ir a Horarios" },
     { hecho: pasos.alumnas, titulo: "Agregá a tus alumnas", que: "Alcanza con el nombre. El teléfono sirve para escribirles.", ir: "/panel/alumnas", boton: "Ir a Alumnas" },
-    { hecho: pasos.lugares, titulo: "Dale a cada una su lugar", que: "En Horarios, tocá una cama libre y elegí quién la tiene fija.", ir: "/panel/horarios", boton: "Dar lugares" },
+    { hecho: pasos.lugares, titulo: "Dale a cada una su lugar", que: "En Horarios, tocá una cama libre y elegí quién la tiene fija. Si trabajás por clases al mes, dale su plan en Alumnas.", ir: "/panel/horarios", boton: "Dar lugares" },
   ];
   const sigue = lista.findIndex((p) => !p.hecho);
   return (

@@ -1,8 +1,12 @@
+import { Fragment } from "react";
 import { activarPlan, guardarPlan } from "@/lib/acciones";
 import { enPesos, pesos, type PlanEstudio } from "@/lib/formato";
 import { Accion } from "./Accion";
 
 const cuantas = (n: number) => (n === 1 ? "1 alumna" : `${n} alumnas`);
+
+/** Lo que muestra la pantalla: si al guardar ya es otra cosa, la base no lo pisa (sin_cambios). */
+const antes = (p: PlanEstudio) => [p.nombre, p.descripcion ?? "", p.veces ?? "", p.clases ?? "", p.precio].join("|");
 
 function Campos({ p }: { p?: PlanEstudio }) {
   return (
@@ -49,11 +53,14 @@ export function Planes({ planes }: { planes: PlanEstudio[] }) {
             </span>
             <span className="editar">Editar</span>
           </summary>
-          <Accion accion={guardarPlan} ocultos={{ plan: p.id }} boton="Guardar plan">
-            <Campos p={p} />
+          <Accion accion={guardarPlan} ocultos={{ plan: p.id, antes: antes(p) }} boton="Guardar plan">
+            <Fragment key={antes(p)}>
+              <Campos p={p} />
+            </Fragment>
             {p.alumnas > 0 && (
               <p>
-                Si cambiás el precio, le cambia a {cuantas(p.alumnas)} en las cuotas que crees desde ahora. Las que ya están creadas quedan igual.
+                Si cambiás el precio, le cambia a {cuantas(p.alumnas)} en las cuotas que crees desde ahora. Las que ya están creadas quedan igual. Si
+                cambiás cada cuánto, conservan sus lugares fijos y lo que ya reservaron.
               </p>
             )}
           </Accion>

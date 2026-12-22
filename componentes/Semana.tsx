@@ -16,7 +16,7 @@ export function Semana({ dias, hoy, clases, duena, profes }: { dias: string[]; h
             <button key={d} type="button" aria-pressed={d === elegido} onClick={() => startTransition(() => setElegido(d))}>
               <span>{diaSemana(d).slice(0, 3)}</span>
               <strong>{fecha(d, { day: "numeric" })}</strong>
-              <small>{suyas.every((c) => c.cancelada) ? "Cerrado" : n ? textoLibres(n) : "Sin lugar"}</small>
+              <small>{!suyas.length ? "Sin clases" : suyas.every((c) => c.cancelada) ? "Cerrado" : suyas.every((c) => c.cancelada || c.termino) ? "Terminó" : n ? textoLibres(n) : "Sin lugar"}</small>
             </button>
           );
         })}

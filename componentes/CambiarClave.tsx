@@ -10,6 +10,7 @@ export function CambiarClave() {
     avisar("");
     const nueva = String(datos.get("nueva"));
     if (nueva.length < 8) return "La contraseña nueva tiene que tener al menos 8 caracteres.";
+    if (nueva === datos.get("actual")) return "La contraseña nueva tiene que ser distinta de la actual.";
     // Va por la ruta de Better Auth y no por una acción, porque ahí se aplica el límite de intentos.
     const r = await fetch("/api/auth/change-password", {
       method: "POST",
@@ -23,6 +24,11 @@ export function CambiarClave() {
       return "";
     }
     if (r?.status === 429) return "Hubo demasiados intentos. Esperá un minuto y probá de nuevo.";
+    // La sesión venció: no es que la contraseña esté mal.
+    if (r?.status === 401) {
+      location.assign("/ingresar?vencida");
+      return "";
+    }
     if (r && r.status < 500) return "La contraseña actual no es esa.";
     return "No pudimos conectarnos. Revisá tu internet y probá de nuevo.";
   }, "");

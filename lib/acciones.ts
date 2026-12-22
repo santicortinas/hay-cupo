@@ -5,7 +5,7 @@ import { comoUsuario } from "./base";
 import { leerCandidatas, leerOpciones } from "./consultas";
 import { DEMO, EN_DEMO } from "./demo";
 import { ejecutarComo } from "./ejecutar";
-import { leerMonto, normalizarTelefono, pesos, type Resultado } from "./formato";
+import { fecha, leerMonto, normalizarTelefono, pesos, type Resultado } from "./formato";
 import { auth, exigirMiembro } from "./ingreso";
 
 async function ejecutar(sql: string, datos: unknown[], aviso: string | ((r: any) => string)): Promise<Resultado> {
@@ -17,8 +17,18 @@ const texto = (d: FormData, campo: string) => {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 };
 
+type Pasada = { nombre: string; mes: string | null; tiene: number; plan: number | null };
+
+/** Para usar con con_pasadas: suma al aviso quiénes quedaron con más clases que las de su plan. */
+const conPasadas = (aviso: string | ((r: any) => string)) => ({ r, pasadas }: { r: any; pasadas: Pasada[] }) =>
+  [typeof aviso === "string" ? aviso : aviso(r), ...pasadas.slice(0, 3).map((p) =>
+    p.mes === null
+      ? `${p.nombre} conserva ${p.tiene === 1 ? "1 clase reservada" : `${p.tiene} clases reservadas`} de su plan anterior.`
+      : `${p.nombre} tiene ${p.tiene === 1 ? "1 clase" : `${p.tiene} clases`} en ${fecha(p.mes, { month: "long" })} y su plan es de ${p.plan}.`),
+    ...(pasadas.length > 3 ? [`Y ${pasadas.length - 3} más.`] : [])].join(" ");
+
 const conChoques = (hecho: string) => (n: number) =>
-  n === 0 ? hecho : `${hecho} En ${n === 1 ? "1 clase" : `${n} clases`} su cama ya la usa otra alumna que recupera.`;
+  n === 0 ? hecho : `${hecho} En ${n === 1 ? "1 clase" : `${n} clases`} su cama ya la usa otra alumna que la reservó.`;
 
 export async function guardarAlumna(_: Resultado, d: FormData) {
   const escrito = texto(d, "telefono");
@@ -46,8 +56,8 @@ export async function cambiarHorario(_: Resultado, d: FormData) {
   return ejecutar("cambiar_horario($1, $2, $3, $4, $5)",
     [texto(d, "horario"), texto(d, "dia"), texto(d, "hora"), texto(d, "profe"), texto(d, "camas")], (n: number) =>
       n === 0 ? "Guardamos los cambios."
-        : n === 1 ? "Guardamos los cambios. Una alumna recuperaba en este horario y tiene que elegir otra clase."
-          : `Guardamos los cambios. ${n} alumnas recuperaban en este horario y tienen que elegir otra clase.`);
+        : n === 1 ? "Guardamos los cambios. Una alumna tenía reservada una clase en este horario y tiene que elegir otra."
+          : `Guardamos los cambios. ${n} alumnas tenían reservada una clase en este horario y tienen que elegir otra.`);
 }
 
 /** `cuando`: "ahora", "antes" (con la fecha y hora en `avisada`) o "no". */
@@ -56,14 +66,15 @@ export async function cargarFalta(_: Resultado, d: FormData) {
   const cuando = texto(d, "cuando");
   const avisada = cuando === "antes" ? texto(d, "avisada") : null;
   if (cuando === "antes" && !avisada) return { error: "Elegí el día y la hora en que avisó." };
-  return ejecutar("cargar_falta($1, $2, $3, $4)", [texto(d, "lugar"), avisada, cuando === "no", texto(d, "corrige") === "si"], (recuperacion) =>
+  return ejecutar("falta_cargada(cargar_falta($1, $2, $3, $4), $1)", [texto(d, "lugar"), avisada, cuando === "no", texto(d, "corrige") === "si"], ({ tipo, aTiempo }) =>
     rol !== "duena" ? "Falta cargada."
-      : recuperacion ? "Falta cargada. Avisó a tiempo: tiene una clase para recuperar."
+      : tipo === "plan" ? (aTiempo ? "Falta cargada. Avisó a tiempo: la clase vuelve a su plan." : `Falta cargada. ${cuando === "no" ? "No avisó" : "Avisó tarde"}, así que cuenta como usada.`)
+      : aTiempo ? "Falta cargada. Avisó a tiempo: tiene una clase para recuperar."
         : cuando === "no" ? "Falta cargada. No avisó, así que no la recupera." : "Falta cargada. Avisó tarde, así que no la recupera.");
 }
 
 export async function quitarFalta(_: Resultado, d: FormData) {
-  return ejecutar("quitar_falta($1)", [texto(d, "lugar")], (cama) => `Quitamos la falta. Va a la cama ${cama}.`);
+  return ejecutar("con_pasadas(to_json(quitar_falta($1)), $1)", [texto(d, "lugar")], conPasadas((cama) => `Quitamos la falta. Va a la cama ${cama}.`));
 }
 
 export async function asignar(_: Resultado, d: FormData) {
@@ -79,31 +90,32 @@ export async function quitarRecuperacion(_: Resultado, d: FormData) {
 
 export async function cancelarDia(_: Resultado, d: FormData) {
   return ejecutar("cancelar_dia($1, $2)", [texto(d, "dia"), texto(d, "motivo")], (n) =>
-    `Día cancelado. ${n === 1 ? "Dimos 1 clase" : `Dimos ${n} clases`} para recuperar.`);
+    n === 0 ? "Día cancelado." : `Día cancelado. ${n === 1 ? "Dimos 1 clase" : `Dimos ${n} clases`} para recuperar.`);
 }
 
 export async function reabrirDia(_: Resultado, d: FormData) {
-  return ejecutar("reabrir_dia($1)", [texto(d, "dia")], "Las clases de ese día están abiertas de nuevo. Si alguien venía a recuperar, tiene que volver a elegir la clase.");
+  return ejecutar("con_pasadas(to_json(reabrir_dia($1)::text), null, $1)", [texto(d, "dia")], conPasadas("Las clases de ese día están abiertas de nuevo. Si alguien venía a recuperar, tiene que volver a elegir la clase."));
 }
 
 export async function guardarReglas(_: Resultado, d: FormData) {
-  return ejecutar("guardar_reglas($1, $2, $3)", [texto(d, "horas"), texto(d, "dias"), texto(d, "max")],
+  return ejecutar("case when sin_cambios('reglas', null, $4) then guardar_reglas($1, $2, $3) end", [texto(d, "horas"), texto(d, "dias"), texto(d, "max"), d.get("antes")],
     "Guardamos las reglas. Valen para las faltas nuevas.");
 }
 
 const MONTO = { error: "Escribí el monto en pesos, sin centavos. Por ejemplo: 48.000." };
 
 export async function cobrarPausa(_: Resultado, d: FormData) {
-  return ejecutar("cobrar_pausa($1)", [texto(d, "pausa") === "si"], "Guardado. Vale para las cuotas que crees desde ahora y para las pausas nuevas.");
+  return ejecutar("case when sin_cambios('pausa', null, $2) then cobrar_pausa($1) end", [texto(d, "pausa") === "si", d.get("antes")], "Guardado. Vale para las pausas que cargues desde ahora.");
 }
 
 export async function guardarPlan(_: Resultado, d: FormData) {
   const precio = leerMonto(texto(d, "precio") ?? "");
   if (precio === null) return MONTO;
   const porMes = d.get("cada") === "mes";
-  return ejecutar("guardar_plan($1, $2, $3, $4, $5, $6)",
-    [texto(d, "plan"), texto(d, "nombre"), texto(d, "descripcion"), porMes ? null : texto(d, "cuantas"), precio, porMes ? texto(d, "cuantas") : null],
-    d.has("plan") ? "Guardamos el plan. El precio vale para las cuotas que crees desde ahora." : "Agregamos el plan. Ya se lo podés dar a tus alumnas.");
+  const guardar = "guardar_plan($1, $2, $3, $4, $5, $6)";
+  return ejecutar(d.has("plan") ? `con_pasadas(case when sin_cambios('plan', $1, $7) then to_json(${guardar}) end, $1)` : guardar,
+    [texto(d, "plan"), texto(d, "nombre"), texto(d, "descripcion"), porMes ? null : texto(d, "cuantas"), precio, porMes ? texto(d, "cuantas") : null, ...(d.has("plan") ? [d.get("antes")] : [])],
+    d.has("plan") ? conPasadas("Guardamos el plan. El precio vale para las cuotas que crees desde ahora.") : "Agregamos el plan. Ya se lo podés dar a tus alumnas.");
 }
 
 export async function activarPlan(_: Resultado, d: FormData) {
@@ -116,8 +128,8 @@ export async function ponerPlan(_: Resultado, d: FormData) {
   const monto = escrito ? leerMonto(escrito) : null;
   if (escrito && monto === null) return MONTO;
   const plan = texto(d, "plan");
-  return ejecutar("poner_plan($1, $2, $3)", [texto(d, "alumna"), plan, plan ? monto : null],
-    !plan ? "Quedó sin plan. No se le crean más cuotas." : monto === null ? "Guardamos su plan. Vale para las cuotas que crees desde ahora." : "Guardamos su plan y creamos la cuota de este mes.");
+  return ejecutar("con_pasadas(to_json(poner_plan($1, $2, $3)::text), $1)", [texto(d, "alumna"), plan, plan ? monto : null],
+    conPasadas(!plan ? "Quedó sin plan. No se le crean más cuotas." : monto === null ? "Guardamos su plan. Vale para las cuotas que crees desde ahora." : "Guardamos su plan y creamos la cuota de este mes."));
 }
 
 export async function congelarAlumna(_: Resultado, d: FormData) {
@@ -126,7 +138,7 @@ export async function congelarAlumna(_: Resultado, d: FormData) {
 }
 
 export async function guardarPlanAlumna(_: Resultado, d: FormData) {
-  return ejecutar("guardar_plan_alumna($1, $2)", [d.get("ve") === "si", texto(d, "alias")], "Guardamos lo que ven las alumnas.");
+  return ejecutar("case when sin_cambios('ven', null, $3) then guardar_plan_alumna($1, $2) end", [d.get("ve") === "si", texto(d, "alias"), d.get("antes")], "Guardamos lo que ven las alumnas.");
 }
 
 export async function crearCuotas(_: Resultado, d: FormData) {
@@ -193,12 +205,12 @@ export async function buscarCandidatas(clase: string) {
 export async function terminarHorario(_: Resultado, d: FormData) {
   return ejecutar("terminar_horario($1)", [texto(d, "horario")], (n) =>
     n === 0 ? "Horario dado de baja."
-      : n === 1 ? "Horario dado de baja. Una alumna recuperaba ahí y tiene que elegir otra clase."
-        : `Horario dado de baja. ${n} alumnas recuperaban ahí y tienen que elegir otra clase.`);
+      : n === 1 ? "Horario dado de baja. Una alumna tenía reservada una clase ahí y tiene que elegir otra."
+        : `Horario dado de baja. ${n} alumnas tenían reservada una clase ahí y tienen que elegir otra.`);
 }
 
 export async function ponerFija(_: Resultado, d: FormData) {
-  return ejecutar("poner_fija($1, $2, $3)", [texto(d, "horario"), texto(d, "cama"), texto(d, "alumna")], conChoques("Ya tiene su cama fija. La cuota no cambia: sale de su plan, que se elige en Alumnas."));
+  return ejecutar("con_pasadas(to_json(poner_fija($1, $2, $3)), $3)", [texto(d, "horario"), texto(d, "cama"), texto(d, "alumna")], conPasadas(conChoques("Ya tiene su cama fija. La cuota no cambia: sale de su plan, que se elige en Alumnas.")));
 }
 
 export async function sacarFija(_: Resultado, d: FormData) {
@@ -211,7 +223,7 @@ export async function cancelarClase(_: Resultado, d: FormData) {
 }
 
 export async function reabrirClase(_: Resultado, d: FormData) {
-  return ejecutar("reabrir_clase($1)", [texto(d, "clase")], "La clase está abierta de nuevo. Si alguien venía a recuperar, tiene que volver a elegirla.");
+  return ejecutar("con_pasadas(to_json(reabrir_clase($1)::text), $1)", [texto(d, "clase")], conPasadas("La clase está abierta de nuevo. Si alguien venía a recuperar, tiene que volver a elegirla."));
 }
 
 export async function cambiarProfe(_: Resultado, d: FormData) {

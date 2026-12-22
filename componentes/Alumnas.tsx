@@ -44,7 +44,7 @@ function Pausar({ a, cobraPausa, alHacer }: { a: Alumna; cobraPausa: boolean; al
                 {a.horarios.length === 1 ? "lo" : "los"} tiene de nuevo.
               </li>
             )}
-            <li>Si tenía una clase reservada para recuperar en esos días, se suelta y la puede volver a elegir.</li>
+            <li>Si tenía una clase reservada en esos días, para recuperar o con su plan del mes, se suelta y puede elegir otra.</li>
             {a.recuperar.length > 0 && <li>Los días de pausa no le hacen perder lo que tiene para recuperar.</li>}
             <li>{cobraPausa ? "La cuota se cobra completa." : "La cuota baja por los días que no viene, salvo que ya la haya pagado o le hayas cambiado el monto."}</li>
           </ul>
@@ -116,7 +116,7 @@ function ElegirPlan({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[]; 
 
 /** Avisa, pero no frena: a veces es a propósito. */
 function noCoincide({ plan, horarios: { length: n } }: Alumna) {
-  // En un plan por mes reserva ella: no necesita lugar fijo.
+  if (plan?.clases && n > 0) return `${n === 1 ? "Tiene 1 lugar fijo: esas clases cuentan" : `Tiene ${n} lugares fijos: esas clases cuentan`} dentro de su plan por mes.`;
   if (!plan?.veces) return null;
   // «3 veces por semana o más» también vale para quien viene 4.
   if (n === plan.veces || (n > plan.veces && /o más$/i.test(plan.nombre))) return null;
@@ -219,7 +219,7 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
           <dd>
             {a.plan ? `${a.plan.nombre}, ${pesos(a.plan.precio)}` : "Sin plan: no se le crea la cuota"}
             {noCoincide(a) && <small>{noCoincide(a)}</small>}
-            {a.plan?.clases && <small>Usó o reservó {a.plan.usadas} de {a.plan.clases} clases este mes.</small>}
+            {a.plan?.clases && <small>Usó o reservó {a.plan.usadas} de {a.plan.clases} {a.plan.clases === 1 ? "clase" : "clases"} este mes.</small>}
             <button type="button" className="enlace" onClick={() => ir("plan")}>
               {a.plan ? "Cambiar plan" : "Elegir plan"}
             </button>

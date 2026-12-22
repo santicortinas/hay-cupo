@@ -162,7 +162,7 @@ button { cursor: pointer; }
 .plan .editar { margin-left: auto; text-decoration: underline; text-underline-offset: 3px; }
 .plan + :not(.plan) { margin-top: 1rem; }
 .alias { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--linea); overflow-wrap: anywhere; }
-.numeros { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin: 0 0 1.5rem; }
+.numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 0.75rem; margin: 0 0 1.5rem; }
 .numeros div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 1rem; border: 1px solid var(--linea); border-radius: 16px; background: var(--blanco); }
 .numeros dd { margin: 0; font-size: 2.5rem; line-height: 1.1; font-weight: 650; letter-spacing: -0.03em; }
 .hitos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.5rem; }
@@ -189,6 +189,7 @@ button { cursor: pointer; }
 
 /* Estructura: el desenfoque deja ver que hay contenido por detrás de las barras */
 .riel {
+  flex-wrap: wrap;
   position: sticky;
   z-index: 3;
   top: 0;
@@ -212,11 +213,13 @@ button { cursor: pointer; }
 .estudio { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
 /* Sobre blanco también en oscuro: los logos se dibujan para fondo claro. */
 .logo-app { flex: none; max-width: 88px; height: 32px; padding: 2px; border-radius: 6px; background: #fff; object-fit: contain; }
-.estudio strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cuenta { flex: none; display: flex; align-items: center; gap: 0.25rem; color: var(--suave); font-size: 0.9375rem; }
+.estudio strong { min-width: 0; overflow-wrap: anywhere; }
+.cuenta { flex: none; max-width: 100%; display: flex; align-items: center; gap: 0.25rem; color: var(--suave); font-size: 0.9375rem; }
 .cuenta > span { display: none; }
 .salir { min-height: 44px; padding: 0 0.5rem; border: 0; border-radius: 8px; background: none; color: var(--suave); }
 a.salir { display: inline-flex; align-items: center; text-decoration: none; }
+.salir-error { min-width: 0; color: var(--alerta); font-size: 0.875rem; }
+.salir-error:empty { display: none; }
 .salir:hover { color: var(--tinta); background: var(--panel); }
 .nav {
   position: fixed;
@@ -500,7 +503,7 @@ button.cama[aria-pressed="true"] { outline: 2px solid var(--tinta); outline-offs
   .ingreso-foto img { object-position: 50% 60%; }
   .ingreso-datos { align-content: center; margin: 0; padding: 2rem max(2rem, 50% - 170px); }
   .panel { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: 100dvh; }
-  .riel { flex-direction: column; align-items: stretch; justify-content: start; gap: 1.5rem; height: 100dvh; padding: 1.25rem 0.75rem; border-right: 1px solid var(--linea); background: var(--panel); view-transition-name: riel; }
+  .riel { flex-flow: column nowrap; align-items: stretch; justify-content: start; gap: 1.5rem; height: 100dvh; padding: 1.25rem 0.75rem; border-right: 1px solid var(--linea); background: var(--panel); view-transition-name: riel; }
   .riel::before { content: none; }
   .estudio { padding: 0 0.5rem; }
   .nav { position: static; flex-direction: column; gap: 2px; padding: 0; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; view-transition-name: none; }
@@ -522,7 +525,7 @@ button.cama[aria-pressed="true"] { outline: 2px solid var(--tinta); outline-offs
   .mi .nav-alumna { flex-direction: row; margin-bottom: 1.5rem; }
   .dia > h2 { grid-row: 1; grid-column: var(--col); padding: 0.25rem 0.625rem; color: var(--suave); font-size: 0.9375rem; font-weight: 500; }
   .dia > h2.es-hoy { color: var(--tinta); font-weight: 650; box-shadow: inset 0 -2px var(--tinta); }
-  .celda { display: grid; min-width: 0; grid-column: var(--col); grid-row: var(--fila); }
+  .celda { container-type: inline-size; display: grid; min-width: 0; grid-column: var(--col); grid-row: var(--fila); }
   .turno { align-content: start; gap: 0.5rem; padding: 0.625rem; font-size: 0.875rem; }
   .turno-datos strong { position: absolute; clip-path: inset(50%); }
   .turno .hay, .turno .estado { font-size: 0.8125rem; }
@@ -536,7 +539,11 @@ button.cama[aria-pressed="true"] { outline: 2px solid var(--tinta); outline-offs
   .hoy { grid-template-columns: minmax(0, 1fr) 280px; gap: 2rem; }
   .hoy .camas { grid-template-columns: repeat(3, 1fr); }
   .semana { --entre: 14px; }
+}
+/* Si no entran la profe y los lugares en un renglón (notebook chica o letra grande), van uno abajo del otro */
+@container (max-width: 9rem) {
   .turno { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .turno > * { max-width: 100%; overflow-wrap: anywhere; }
   .turno .mini { width: 100%; }
 }
 

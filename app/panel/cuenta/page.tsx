@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { type ReactNode, ViewTransition } from "react";
+import { Fragment, type ReactNode, ViewTransition } from "react";
 import { Accion } from "@/componentes/Accion";
 import { Avisos } from "@/componentes/Avisos";
 import { CambiarClave } from "@/componentes/CambiarClave";
@@ -50,6 +50,9 @@ export default async function Cuenta() {
     ? await Promise.all([leerReglas(usuarioId), leerProfes(usuarioId), leerCobros(usuarioId), leerPlanes(usuarioId)])
     : [undefined, [], undefined, undefined];
   const otras = profes.filter((p) => !p.duena);
+  // Lo que muestra cada formulario: si al guardar ya es otra cosa, la base no lo pisa (sin_cambios).
+  const deReglas = reglas && [reglas.horas, reglas.dias, reglas.max].join("|");
+  const deVer = cobros && `${cobros.alumnaVe}|${cobros.alias ?? ""}`;
   const activos = planes?.filter((p) => p.activo).length ?? 0;
   return (
     <ViewTransition>
@@ -61,8 +64,9 @@ export default async function Cuenta() {
           {reglas && cobros && planes && (
             <>
             <Grupo titulo="Clases y cobros">
-              <Ajuste titulo="Reglas para recuperar" detalle={`Avisar ${reglas.horas === 1 ? "1 hora" : `${reglas.horas} horas`} antes. Vence a los ${reglas.dias} días. Hasta ${reglas.max} por mes.`}>
-              <Accion accion={guardarReglas} boton="Guardar reglas">
+              <Ajuste titulo="Reglas para recuperar" detalle={`Avisar ${reglas.horas === 1 ? "1 hora" : `${reglas.horas} horas`} antes. Vence ${reglas.dias === 1 ? "al día siguiente" : `a los ${reglas.dias} días`}. Hasta ${reglas.max} por mes.`}>
+              <Accion accion={guardarReglas} ocultos={{ antes: deReglas! }} boton="Guardar reglas">
+                <Fragment key={deReglas}>
                 <label>
                   Horas de aviso para recuperar
                   <input name="horas" type="number" inputMode="numeric" min={0} max={168} defaultValue={reglas.horas} required />
@@ -75,15 +79,16 @@ export default async function Cuenta() {
                   Máximo de recuperaciones por mes
                   <input name="max" type="number" inputMode="numeric" min={1} max={31} defaultValue={reglas.max} required />
                 </label>
+                </Fragment>
               </Accion>
               </Ajuste>
               <Ajuste titulo="Planes" detalle={activos === 0 ? "Todavía no hay" : activos === 1 ? "1 plan" : `${activos} planes`}>
               <Planes planes={planes} />
               </Ajuste>
               <Ajuste titulo="Cuotas" detalle={cobros.cobraPausa ? "En pausa se paga completa" : "En pausa no se paga"}>
-              <Accion accion={cobrarPausa} boton="Guardar">
+              <Accion accion={cobrarPausa} ocultos={{ antes: String(cobros.cobraPausa) }} boton="Guardar">
                 <p>Vencen el día 10 de cada mes.</p>
-                <fieldset className="grupo">
+                <fieldset key={String(cobros.cobraPausa)} className="grupo">
                   <legend>Cuando una alumna está en pausa</legend>
                   <label className="opcion">
                     <input type="radio" name="pausa" value="si" defaultChecked={cobros.cobraPausa} />
@@ -94,13 +99,14 @@ export default async function Cuenta() {
                     No paga los días en pausa
                   </label>
                 </fieldset>
-                <p>Si no paga la pausa, la cuota baja sola cuando la cargás. Si ya la había pagado o le cambiaste el monto, no cambia.</p>
+                <p>Si no paga la pausa, la cuota baja sola cuando la cargás. Si ya la había pagado o le cambiaste el monto, no cambia. Las pausas que ya cargaste siguen con la regla que tenían.</p>
               </Accion>
               </Ajuste>
             </Grupo>
             <Grupo titulo="Lo que se ve">
               <Ajuste titulo="Lo que ven las alumnas" detalle={cobros.alumnaVe ? "Ven su cuota y los precios" : "No ven cuotas ni precios"}>
-              <Accion accion={guardarPlanAlumna} boton="Guardar">
+              <Accion accion={guardarPlanAlumna} ocultos={{ antes: deVer! }} boton="Guardar">
+                <Fragment key={deVer}>
                 <label className="opcion">
                   <input type="checkbox" name="ve" value="si" defaultChecked={cobros.alumnaVe} />
                   Mostrarle a cada una su cuota, sus pagos y los precios
@@ -109,6 +115,7 @@ export default async function Cuenta() {
                   Alias o CBU para transferir (opcional)
                   <input name="alias" autoComplete="off" autoCapitalize="none" maxLength={22} defaultValue={cobros.alias ?? ""} />
                 </label>
+                </Fragment>
               </Accion>
               </Ajuste>
               <Link className="ajuste" href="/panel/pagina">

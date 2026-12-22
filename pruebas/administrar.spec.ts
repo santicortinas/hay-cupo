@@ -108,7 +108,7 @@ test("la dueña descarga sus datos; la profe y un visitante no", async ({ page, 
     expect(bajada.suggestedFilename()).toBe("alumnas.csv");
     const alumnas = await (await page.request.get("/panel/exportar?que=alumnas")).text();
     expect(alumnas).toContain(`"'=1+1;""x"""`);
-    expect(alumnas).toMatch(/"549110000\d{4}"/);
+    expect(alumnas).toMatch(/"54 9110000\d{4}"/);
     const ajenas = await db.query("select a.nombre from alumnas a join estudios e on e.id = a.estudio_id where e.slug <> 'estudio-aljibe' and a.nombre not in (select b.nombre from alumnas b join estudios f on f.id = b.estudio_id where f.slug = 'estudio-aljibe')");
     expect(ajenas.rowCount).toBeGreaterThan(0);
     for (const { nombre } of ajenas.rows) expect(alumnas).not.toContain(nombre);

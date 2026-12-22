@@ -43,6 +43,49 @@ test.describe("planes por mes y reservas congeladas", () => {
   });
   test.afterEach(() => db.query("rollback"));
 
+  test("una clase reservada para dentro de más de 28 días se ve en su panel", async () => {
+    const c = await clase(28);
+    await db.query("update clases set inicio = now() + interval '40 days' where id = $1", [c]);
+    await db.query("insert into lugares (estudio_id, clase_id, alumna_id, cama, tipo) select estudio_id, id, $2, 30, 'plan' from clases where id = $1", [c, id]);
+    const l = await lugar(c);
+    expect((await uno("select alumna_panel()")).clases.map((x: { lugar: string }) => x.lugar)).toContain(l);
+  });
+
+  test("las clases de su lugar fijo cuentan en el plan, y una cancelada con recuperación también", async () => {
+    const c = await clase(5);
+    await db.query("insert into lugares (estudio_id, clase_id, alumna_id, cama, tipo) select estudio_id, id, $2, 30, 'fija' from clases where id = $1", [c, id]);
+    expect(await usadas()).toBe(1);
+    await soy(duena);
+    await db.query("select cancelar_clase($1, 'Feriado')", [c]);
+    expect(await usadas()).toBe(1);
+    await soy(ella);
+    await db.query("select alumna_reservar($1)", [await clase(6)]);
+    // Usó primero la recuperación: el plan sigue en 1.
+    expect(await usadas()).toBe(1);
+  });
+
+  test("al achicar o sacar el plan conserva lo reservado y le avisa a la dueña", async () => {
+    await db.query("select alumna_reservar($1)", [await clase(5)]);
+    await db.query("select alumna_reservar($1)", [await clase(6)]);
+    await soy(duena);
+    const chico = await uno("select con_pasadas(to_json(poner_plan($1, guardar_plan(null, 'Una al mes', null, null, 12000, 1), null)::text), $1)", [id]);
+    expect(chico.pasadas).toMatchObject([{ nombre: "Ana Mes", tiene: 2, plan: 1 }]);
+    const sin = await uno("select con_pasadas(to_json(poner_plan($1, null, null)::text), $1)", [id]);
+    expect(sin.pasadas).toMatchObject([{ nombre: "Ana Mes", mes: null, tiene: 2, plan: null }]);
+    expect(await uno("select count(*)::int from lugares where alumna_id = $1", [id])).toBe(2);
+    // A quien no es la dueña no le dice nada de los planes.
+    await soy(ella);
+    expect((await uno("select con_pasadas(null, $1)", [id])).pasadas).toEqual([]);
+  });
+
+  test("la falta de una clase del plan dice si fue a tiempo", async () => {
+    const c = await clase(5);
+    await db.query("select alumna_reservar($1)", [c]);
+    await soy(duena);
+    const l = await lugar(c);
+    expect(await uno("select falta_cargada(cargar_falta($1, null, false, false), $1)", [l])).toEqual({ tipo: "plan", aTiempo: true });
+  });
+
   test("un plan es por semana o por mes, nunca las dos", async () => {
     await soy(duena);
     await falla("select guardar_plan(null, 'x', null, 2, 1000, 8)", [], /por semana o cuántas clases por mes/);

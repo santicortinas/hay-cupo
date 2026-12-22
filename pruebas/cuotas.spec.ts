@@ -128,6 +128,57 @@ test.describe("reglas de cuotas", () => {
       await falla(sql, sql.includes("$1") ? [plan] : [], /Solo la dueña/);
   });
 
+  test("una pausa sigue con la regla del día en que se cargó", async () => {
+    const id = await uno("select id from alumnas where nombre = 'Nora V.' and estudio_id = mi_estudio()");
+    await db.query("select cobrar_pausa(true)");
+    const q = await cuota("Nora V.");
+    const antes = await monto(q);
+    await db.query("select pausar_alumna($1, hoy(), hoy() + 40)", [id]);
+    await db.query("select cobrar_pausa(false)");
+    await db.query("select cambiar_vuelta($1, hoy() + 41)", [id]);
+    expect(await monto(q)).toBe(antes);
+    // Y la cuota que se crea después también respeta esa pausa.
+    await db.query(`delete from cuotas where alumna_id = $1 and mes = ${QUE_VIENE}`, [id]);
+    await db.query(`select crear_cuotas(${QUE_VIENE})`);
+    expect(await monto(await cuota("Nora V.", QUE_VIENE))).toBe(await uno("select p.precio from planes p join planes_alumna x on x.plan_id = p.id where x.alumna_id = $1", [id]));
+  });
+
+  test("la pausa descuenta también la cuota creada al dar el plan, sobre los días que cubre", async () => {
+    await db.query("select cobrar_pausa(false)");
+    const plan = await uno("select guardar_plan(null, 'Con pausa', null, 1, 60000)");
+    const dar = async (nombre: string, plata: number) => {
+      const id = await uno("select guardar_alumna(null, $1, null)", [nombre]);
+      await db.query("select poner_plan($1, $2, $3)", [id, plan, plata]);
+      return id;
+    };
+    const [entera, parte] = [await dar("Ana Entera", 60000), await dar("Bea Parte", 25000)];
+    // En pausa desde hoy hasta pasado el fin de mes.
+    for (const id of [entera, parte]) await db.query("select pausar_alumna($1, hoy(), hoy() + 45)", [id]);
+    const de = (id: string) => uno(`select monto from cuotas where alumna_id = $1 and mes = ${MES}`, [id]);
+    // La que cubría solo lo que quedaba del mes, no paga nada. La del mes completo paga los días que ya pasaron.
+    expect(await de(parte)).toBe(0);
+    expect(await de(entera)).toBe(await uno(`select round(60000 * (hoy() - ${MES})::numeric / ((${MES} + interval '1 month')::date - ${MES}))::int`));
+  });
+
+  test("una alumna borrada no queda debiendo el mes que viene aunque haya adelantado una parte", async () => {
+    await db.query(`select crear_cuotas(${QUE_VIENE})`);
+    const q = await cuota("Nora V.", QUE_VIENE);
+    const pago = await uno("insert into pagos (estudio_id, cuota_id, monto, fecha, medio, cargado_por) values (mi_estudio(), $1, 10000, hoy(), 'efectivo', mi_id()) returning id", [q]);
+    await db.query("select borrar_alumna((select alumna_id from cuotas where id = $1))", [q]);
+    expect(await monto(q)).toBe(10000);
+    await db.query("select anular_pago($1, 'Se lo devolví')", [pago]);
+    expect(await monto(q)).toBe(0);
+  });
+
+  test("un formulario viejo de Ajustes no pisa lo que cambió", async () => {
+    const plan = await uno("select guardar_plan(null, 'Viejo', null, 2, 70000)");
+    const antes = "Viejo||2||70000";
+    expect(await uno("select sin_cambios('plan', $1, $2)", [plan, antes])).toBe(true);
+    await db.query("select guardar_plan($1, 'Viejo', null, 2, 80000)", [plan]);
+    await falla("select sin_cambios('plan', $1, $2)", [plan, antes], /cambió en otra pantalla/);
+    await falla("select sin_cambios('reglas', null, '1|1|1')", [], /cambió en otra pantalla/);
+  });
+
   test("si el estudio cobra la pausa, la cuota no cambia", async () => {
     const q = await cuota("Nora V.");
     const antes = await monto(q);

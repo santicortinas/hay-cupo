@@ -24,6 +24,11 @@ export default async function MisClases() {
   const dias = proxima && (Date.parse(proxima.fecha) - Date.parse(progreso.hoy)) / 86_400_000;
   const { hechas, anotadas, total } = progreso.mes;
   const quedan = anotadas - hechas;
+  const esteMes = (f: string) => f.slice(0, 7) === progreso.hoy.slice(0, 7);
+  // Congelada o en pausa no hay opciones: no se le promete lo que no puede hacer.
+  const puedeEsteMes = p.opciones.some((o) => o.libre && esteMes(o.fecha));
+  /** Si al devolver la clase de ese día le queda lugar en su plan. */
+  const puedeOtra = (f: string) => !p.frenada && !!p.plan && (esteMes(f) ? p.plan.usadas : p.plan.proximo) <= p.plan.clases;
   return (
     <PantallaAlumna p={progreso} titulo={`Hola, ${p.nombre.split(" ")[0]}`}>
         {(proxima || total > 0) && (
@@ -52,7 +57,7 @@ export default async function MisClases() {
                 <small>
                   {hechas === 0 ? "Todavía no fuiste a ninguna" : `Ya fuiste a ${hechas}`}
                   {!p.plan && quedan > 0 && (quedan === 1 ? ". Te queda 1" : `. Te quedan ${quedan}`)}.
-                  {p.plan && (total > anotadas ? ` Podés reservar ${total - anotadas} más.` : " Ya reservaste todas.")}
+                  {p.plan && (total <= anotadas ? " Ya reservaste todas." : puedeEsteMes && ` Podés reservar ${total - anotadas} más.`)}
                 </small>
               </div>
             )}
@@ -98,14 +103,16 @@ export default async function MisClases() {
                 ) : (
                   <Accion
                     accion={avisarFalta}
-                    ocultos={c.delPlan ? { lugar: c.lugar, plan: "si" } : { lugar: c.lugar }}
+                    ocultos={c.delPlan ? { lugar: c.lugar, plan: p.plan ? "si" : "antes" } : { lugar: c.lugar }}
                     boton={<>No puedo ir<span className="oculto"> el {cuando(c)}</span></>}
                     confirmar="Sí, avisar que no voy"
                   >
                     <p>
                       {c.delPlan
                         ? c.aTiempo
-                          ? "Estás a tiempo: la clase vuelve a tu plan y podés reservar otra del mismo mes."
+                          ? !p.plan
+                            ? "La reservaste con tu plan anterior. Avisanos igual y hablá con tu estudio por esta clase."
+                            : `Estás a tiempo: la clase vuelve a tu plan${puedeOtra(c.fecha) ? " y podés reservar otra del mismo mes" : ""}.`
                           : `Falta menos de ${horas}, así que cuenta como usada. Igual avisá: otra puede usar tu lugar.`
                         : c.aTiempo
                         ? "Estás a tiempo: vas a poder recuperar esta clase otro día. Tu lugar queda libre para otra."
@@ -130,7 +137,7 @@ export default async function MisClases() {
           <h2 id="t-recuperar">{p.plan ? "Reservar una clase" : "Para recuperar"}</h2>
           {p.plan && (
             <p>
-              Tu plan es de {p.plan.clases} clases por mes. Este mes {p.plan.usadas === 0 ? "no usaste ninguna" : `usaste o reservaste ${p.plan.usadas}`}
+              Tu plan es de {p.plan.clases === 1 ? "1 clase" : `${p.plan.clases} clases`} por mes. Este mes {p.plan.usadas === 0 ? "no usaste ninguna" : `usaste o reservaste ${p.plan.usadas}`}
               {p.plan.proximo > 0 && `, y del próximo reservaste ${p.plan.proximo}`}. Las que no uses no pasan al mes siguiente.
             </p>
           )}
