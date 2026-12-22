@@ -3,7 +3,7 @@ import { Client } from "pg";
 
 const TABLAS = [
   "estudios", "miembros", "alumnas", "contactos", "horarios", "fijas",
-  "clases", "lugares", "recuperaciones", "pausas", "cambios", "cuotas", "pagos", "cobros", "cambios_cuota", "paginas",
+  "clases", "lugares", "recuperaciones", "pausas", "cambios", "cuotas", "pagos", "cobros", "cambios_cuota", "paginas", "planes", "planes_alumna",
 ];
 
 let admin: Client;
@@ -82,7 +82,7 @@ test.describe("en la base", () => {
   });
 
   test("la profe no ve cuotas, pagos, teléfonos, recuperaciones ni pausas", async () => {
-    for (const tabla of ["cuotas", "pagos", "cobros", "contactos", "recuperaciones", "pausas"]) {
+    for (const tabla of ["cuotas", "pagos", "cobros", "contactos", "recuperaciones", "pausas", "planes", "planes_alumna"]) {
       expect((await como("duena@aljibe.test", `select 1 from ${tabla}`)).length, tabla).toBeGreaterThan(0);
       expect(await como("belen@aljibe.test", `select 1 from ${tabla}`), tabla).toEqual([]);
     }

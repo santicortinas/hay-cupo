@@ -234,7 +234,7 @@ test("la dueña agrega una profe; ella entra, cambia su contraseña, y al sacarl
   await ingresar(page, "duena@aljibe.test");
   await page.getByRole("link", { name: "Ajustes" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Ajustes" })).toBeVisible();
-  await page.getByLabel("Nombre").fill("Carmen");
+  await page.getByRole("region", { name: "Profes" }).getByLabel("Nombre").fill("Carmen");
   await page.getByLabel("Mail").fill("carmen@aljibe.test");
   await page.getByRole("button", { name: "Agregar profe" }).click();
   const provisoria = await page.locator(".clave-nueva code").innerText();

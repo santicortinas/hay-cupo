@@ -11,7 +11,7 @@ export async function GET(pedido: Request) {
   const { usuarioId } = await exigirDuena();
   const que = new URL(pedido.url).searchParams.get("que") === "cuotas" ? "cuotas" : "alumnas";
   const filas = await leerParaExportar(usuarioId, que);
-  const titulos = que === "cuotas" ? ["Mes", "Alumna", "Monto", "Pagado", "Vence"] : ["Alumna", "Teléfono", "Horarios", "Estado"];
+  const titulos = que === "cuotas" ? ["Mes", "Alumna", "Plan", "Monto", "Pagado", "Vence"] : ["Alumna", "Teléfono", "Horarios", "Plan", "Estado"];
   // La marca del principio y el punto y coma son para que Excel en español lo abra bien.
   return new Response(`\ufeff${[titulos, ...filas].map((f) => f.map(celda).join(";")).join("\r\n")}`, {
     headers: {

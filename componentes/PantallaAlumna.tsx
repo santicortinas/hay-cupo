@@ -1,16 +1,21 @@
 import type { ReactNode } from "react";
 import { DEMO } from "@/lib/demo";
-import type { Progreso } from "@/lib/formato";
+import { leerMarca } from "@/lib/alumna";
+import { coloresDe, type Progreso } from "@/lib/formato";
 import { Avisos } from "./Avisos";
 import { PestanasAlumna } from "./PestanasAlumna";
 import { Salir } from "./Salir";
 
 /** El marco de las tres pestañas de la alumna. */
-export function PantallaAlumna({ p, titulo, children }: { p: Progreso; titulo: string; children: ReactNode }) {
+export async function PantallaAlumna({ p, titulo, children }: { p: Progreso; titulo: string; children: ReactNode }) {
+  const marca = await leerMarca();
   return (
-    <main className="mi">
+    <main className="mi" style={coloresDe(marca)}>
       <header className="mi-arriba">
-        <p>{p.estudio}</p>
+        <p className="estudio">
+          {marca?.logo && <img className="logo-app" src={marca.logo} alt="" />}
+          <strong>{p.estudio}</strong>
+        </p>
         <Salir />
       </header>
       <PestanasAlumna plan={p.vePlan} />

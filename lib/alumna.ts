@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { comoUsuario } from "./base";
 import { reiniciarDemo } from "./demo";
-import type { PanelAlumna, Plan, Progreso } from "./formato";
+import type { MarcaEstudio, PanelAlumna, Plan, Progreso } from "./formato";
 import { auth, pedirIngreso } from "./ingreso";
 
 /** En la base va la huella de la invitación: con una copia de la base no se puede usar. */
@@ -32,3 +32,6 @@ export const leerPanel = () => leer<PanelAlumna>("alumna_panel");
 export const leerProgreso = () => leer<Progreso>("alumna_progreso");
 /** null también si el estudio eligió no mostrar cuotas ni precios. */
 export const leerPlan = () => leer<Plan>("alumna_plan");
+
+export const leerMarca = cache(async () =>
+  comoUsuario(await exigirSesion(), async (db) => (await db.query<{ m: MarcaEstudio }>("select mi_marca() as m")).rows[0].m));

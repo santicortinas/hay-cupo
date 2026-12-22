@@ -86,10 +86,13 @@ test.describe("progreso y plan", () => {
     await db.query("select cargar_pago((select id from cuotas where alumna_id = $1), 20000, hoy(), 'efectivo')", [id]);
     await db.query("select guardar_plan_alumna(true, 'mi.alias')");
     // Cambiar los precios no toca lo que ven las alumnas.
-    await db.query("select guardar_cobros(1000, 2000, 3000, true)");
+    await db.query("select poner_plan($1, guardar_plan(null, 'Especial', null, 1, 1000), null)", [id]);
+    await db.query("select cobrar_pausa(true)");
     await soy("u-nueva");
     const p = await plan();
-    expect(p).toMatchObject({ alias: "mi.alias", precios: [1000, 2000, 3000] });
+    expect(p).toMatchObject({ alias: "mi.alias" });
+    expect(p.planes.filter((x: any) => x.suyo)).toEqual([{ nombre: "Especial", descripcion: null, precio: 1000, suyo: true }]);
+    expect(p.planes.length).toBe(4);
     expect(p.cuotas).toHaveLength(1);
     expect(p.cuotas[0]).toMatchObject({ monto: 48000, pagado: 20000, vencida: true });
     await soy(duena);

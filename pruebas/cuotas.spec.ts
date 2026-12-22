@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { Client } from "pg";
-import { leerMonto } from "../lib/formato";
+import { leerMonto, proporcional } from "../lib/formato";
 
 // Como administrador para mover fechas, pero las funciones miran quién es por app.usuario. Cada prueba se deshace.
 let db: Client;
@@ -24,6 +24,11 @@ const MES = "date_trunc('month', hoy()::timestamp)::date";
 const QUE_VIENE = "(date_trunc('month', hoy()::timestamp) + interval '1 month')::date";
 const cuota = (nombre: string, mes = MES) =>
   uno(`select q.id from cuotas q join alumnas a on a.id = q.alumna_id where a.nombre = $1 and q.mes = ${mes}`, [nombre]);
+/** Los tres planes que trae el estudio inventado. */
+const precios = async (una: number, dos: number, tres: number, pausa: boolean) => {
+  await db.query("select guardar_plan(id, nombre, null, veces, ($1::int[])[veces]) from planes where estudio_id = mi_estudio()", [[una, dos, tres]]);
+  await db.query("select cobrar_pausa($1)", [pausa]);
+};
 const monto = (id: string) => uno("select monto from cuotas where id = $1", [id]);
 
 test.describe("reglas de cuotas", () => {
@@ -33,8 +38,8 @@ test.describe("reglas de cuotas", () => {
   });
   test.afterEach(() => db.query("rollback"));
 
-  test("cada cuota sale del precio según las veces por semana, vence el 10 y no se duplica", async () => {
-    await db.query("select guardar_cobros(50000, 70000, 95000, true)");
+  test("cada cuota sale del plan de la alumna, vence el 10 y no se duplica", async () => {
+    await precios(50000, 70000, 95000, true);
     expect(await uno(`select crear_cuotas(${QUE_VIENE})`)).toBeGreaterThan(50);
     // Ema viene 3 veces, Paula 2 y Fede 1.
     for (const [nombre, precio] of [["Ema L.", 95000], ["Paula G.", 70000], ["Fede R.", 50000]] as const)
@@ -42,19 +47,20 @@ test.describe("reglas de cuotas", () => {
     expect(await uno(`select bool_and(extract(day from vence) = 10) from cuotas where estudio_id = mi_estudio() and mes = ${QUE_VIENE}`)).toBe(true);
     expect(await uno(`select crear_cuotas(${QUE_VIENE})`)).toBe(0);
     // Un aumento no cambia las que ya están.
-    await db.query("select guardar_cobros(60000, 80000, 99000, true)");
+    await precios(60000, 80000, 99000, true);
     expect(await monto(await cuota("Paula G.", QUE_VIENE))).toBe(70000);
     await falla(`select crear_cuotas((${MES} + interval '2 months')::date)`, [], /este mes o del que viene/);
   });
 
-  test("sin el precio que hace falta no se crea ninguna, y quien empieza tarde no nace vencida", async () => {
-    await db.query("select guardar_cobros(50000, null, 95000, true)");
-    await falla(`select crear_cuotas(${QUE_VIENE})`, [], /precio de 2 veces por semana/);
-    await falla("select guardar_cobros(0, 1, 1, true)", [], /Cada precio/);
+  test("sin plan no se crea la cuota, y quien empieza tarde no nace vencida", async () => {
     const nueva = await uno("select guardar_alumna(null, 'Alma Nueva', null)");
     const h = await uno("select id from horarios where dia = 1 and hora = '09:00' and estudio_id = mi_estudio()");
     await db.query("select poner_fija($1, 5, $2)", [h, nueva]);
+    expect(await uno(`select crear_cuotas(${MES})`)).toBe(0);
+    await db.query("select poner_plan($1, (select id from planes where veces = 2 and estudio_id = mi_estudio()), null)", [nueva]);
     expect(await uno(`select crear_cuotas(${MES})`)).toBe(1);
+    // Paga su plan, aunque tenga un solo lugar fijo.
+    expect(await uno("select plan || ' ' || monto from cuotas where alumna_id = $1", [nueva])).toBe("2 veces por semana 72000");
     expect(await uno("select vence >= hoy() from cuotas where alumna_id = $1", [nueva])).toBe(true);
   });
 
@@ -97,6 +103,31 @@ test.describe("reglas de cuotas", () => {
       .toEqual([{ antes, despues: 20000, motivo: "Descuento" }]);
   });
 
+  test("un plan nuevo se da con la cuota de este mes proporcional, y dejar de ofrecerlo no toca a quien lo tiene", async () => {
+    const plan = await uno("select guardar_plan(null, ' Dúo ', '', 2, 60000)");
+    await falla("select guardar_plan(null, 'dúo', null, 1, 1000)", [], /Ya tenés un plan con ese nombre/);
+    await falla("select guardar_plan(null, 'Otro', null, 8, 1000)", [], /de 1 a 7/);
+    await falla("select guardar_plan(null, 'Otro', null, 1, 0)", [], /El precio puede ser/);
+    const [ana, bea] = [await uno("select guardar_alumna(null, 'Ana Nueva', null)"), await uno("select guardar_alumna(null, 'Bea Nueva', null)")];
+    await db.query("select poner_plan($1, $2, 25000)", [ana, plan]);
+    expect(await uno("select monto || ' ' || (vence >= hoy()) from cuotas where alumna_id = $1", [ana])).toBe("25000 true");
+    await falla("select poner_plan($1, $2, 25000)", [ana, plan], /Ya tiene la cuota de este mes/);
+    await db.query("select activar_plan($1, false)", [plan]);
+    await falla("select poner_plan($1, $2, null)", [bea, plan], /ya no se ofrece/);
+    await db.query(`select crear_cuotas(${QUE_VIENE})`);
+    expect(await uno(`select monto from cuotas where alumna_id = $1 and mes = ${QUE_VIENE}`, [ana])).toBe(60000);
+    // Otro estudio no lo ve ni lo toca, y la profe tampoco.
+    await soy("duena@zaguan.test");
+    await falla("select guardar_plan($1, 'Mío', null, 1, 1000)", [plan], /No encontramos ese plan/);
+    await falla("select activar_plan($1, true)", [plan], /No encontramos ese plan/);
+    await falla("select poner_plan($1, $2, null)", [ana, plan], /No encontramos a esa alumna/);
+    const suya = await uno("select id from alumnas where estudio_id = mi_estudio() limit 1");
+    await falla("select poner_plan($1, $2, null)", [suya, plan], /No encontramos ese plan/);
+    await soy("belen@aljibe.test");
+    for (const sql of ["select guardar_plan(null, 'x', null, 1, 1000)", "select activar_plan($1, true)", "select poner_plan($1, null, null)", "select cobrar_pausa(true)"])
+      await falla(sql, sql.includes("$1") ? [plan] : [], /Solo la dueña/);
+  });
+
   test("si el estudio cobra la pausa, la cuota no cambia", async () => {
     const q = await cuota("Nora V.");
     const antes = await monto(q);
@@ -105,7 +136,7 @@ test.describe("reglas de cuotas", () => {
   });
 
   test("si no la cobra, descuenta los días, sigue los cambios de vuelta y respeta lo pagado y lo puesto a mano", async () => {
-    await db.query("select guardar_cobros(30000, 60000, 90000, false)");
+    await precios(30000, 60000, 90000, false);
     await db.query(`select crear_cuotas(${QUE_VIENE})`);
     const dias = await uno(`select (${QUE_VIENE} + interval '1 month')::date - ${QUE_VIENE}`);
     const id = (n: string) => uno("select id from alumnas where nombre = $1", [n]);
@@ -129,7 +160,7 @@ test.describe("reglas de cuotas", () => {
   });
 
   test("si ya pagó más de lo que queda con la pausa, no debe nada, y al sacar la pausa vuelve a deber", async () => {
-    await db.query("select guardar_cobros(30000, 60000, 90000, false)");
+    await precios(30000, 60000, 90000, false);
     await db.query(`select crear_cuotas(${QUE_VIENE})`);
     const q = await cuota("Paula G.", QUE_VIENE);
     const id = await uno("select id from alumnas where nombre = 'Paula G.'");
@@ -151,7 +182,7 @@ test.describe("reglas de cuotas", () => {
   });
 
   test("con la pausa ya cargada, la cuota nace con el descuento", async () => {
-    await db.query("select guardar_cobros(30000, 60000, 90000, false)");
+    await precios(30000, 60000, 90000, false);
     const nora = await uno("select id from alumnas where nombre = 'Nora V.'");
     await db.query(`select pausar_alumna($1, ${QUE_VIENE}, ${QUE_VIENE} + 40)`, [nora]);
     await db.query(`select crear_cuotas(${QUE_VIENE})`);
@@ -161,7 +192,7 @@ test.describe("reglas de cuotas", () => {
   });
 
   test("una alumna borrada no debe el mes que viene, pero sí lo que ya debía", async () => {
-    await db.query("select guardar_cobros(30000, 60000, 90000, true)");
+    await precios(30000, 60000, 90000, true);
     await db.query(`select crear_cuotas(${QUE_VIENE})`);
     const [este, viene] = [await cuota("Nora V."), await cuota("Nora V.", QUE_VIENE)];
     const antes = await monto(este);
@@ -171,7 +202,7 @@ test.describe("reglas de cuotas", () => {
   });
 
   test("borrar a una alumna en pausa no le sube la cuota", async () => {
-    await db.query("select guardar_cobros(30000, 60000, 90000, false)");
+    await precios(30000, 60000, 90000, false);
     const nora = await uno("select id from alumnas where nombre = 'Nora V.'");
     await db.query(`select pausar_alumna($1, ${QUE_VIENE}, ${QUE_VIENE} + 40)`, [nora]);
     await db.query(`select crear_cuotas(${QUE_VIENE})`);
@@ -279,18 +310,63 @@ test("en el celular carga una parte, el resto, y anula un pago", async ({ page }
 test("cambia los precios en Ajustes y crea las cuotas del mes que viene", async ({ page }) => {
   await entrar(page);
   await page.goto("/panel/cuenta");
-  await page.getByLabel("1 vez por semana").fill("55.5");
-  await page.getByRole("button", { name: "Guardar precios" }).click();
+  const planes = page.getByRole("region", { name: "Planes" });
+  await planes.locator(".plan > summary", { hasText: "1 vez por semana" }).click();
+  const precio = planes.getByLabel("Precio por mes").filter({ visible: true });
+  const guardar = planes.getByRole("button", { name: "Guardar plan" }).filter({ visible: true });
+  await precio.fill("55.5");
+  await guardar.click();
   await expect(page.getByText(/Escribí el monto en pesos/)).toBeVisible();
-  await page.getByLabel("1 vez por semana").fill("55.000");
-  await page.getByLabel("No paga los días en pausa").check();
-  await page.getByRole("button", { name: "Guardar precios" }).click();
-  await expect(page.getByText(/Guardamos los precios/)).toBeVisible();
+  await expect(planes.getByText(/Si cambiás el precio, le cambia a \d+ alumnas/).filter({ visible: true })).toBeVisible();
+  await precio.fill("55.000");
+  await guardar.click();
+  await expect(page.getByText(/Guardamos el plan/)).toBeVisible();
+  const cuotas = page.getByRole("region", { name: "Cuotas" });
+  await cuotas.getByLabel("No paga los días en pausa").check();
+  await cuotas.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText(/^Guardado\./)).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("1 vez por semana")).toHaveValue("55.000");
+  await expect(planes.locator(".plan > summary", { hasText: "1 vez por semana" })).toContainText("$ 55.000");
   await expect(page.getByLabel("No paga los días en pausa")).toBeChecked();
   await page.goto("/panel/cuotas?mes=1");
   await page.getByRole("button", { name: /^Crear cuotas de / }).click();
   await expect(page.getByText(/Creamos \d+ cuotas\./)).toBeVisible();
   await expect(page.getByRole("region", { name: "Deben", exact: true })).toContainText("55.000");
+});
+
+test("arma un plan, se lo da a una alumna nueva con la parte del mes y avisa que no coincide", async ({ page }) => {
+  await entrar(page);
+  await page.goto("/panel/cuenta");
+  const planes = page.getByRole("region", { name: "Planes" });
+  await planes.locator("summary", { hasText: "Agregar plan" }).click();
+  const campo = (n: string) => planes.getByLabel(n).filter({ visible: true });
+  await campo("Nombre").fill("Mañanas");
+  await campo("Veces por semana").fill("2");
+  await campo("Precio por mes").fill("31.000");
+  await planes.getByRole("button", { name: "Agregar", exact: true }).click();
+  await expect(planes.locator(".plan > summary", { hasText: "Mañanas" })).toContainText("0 alumnas");
+  await page.goto("/panel/alumnas");
+  await page.getByRole("button", { name: "Agregar alumna" }).click();
+  await page.getByLabel("Nombre", { exact: true }).fill("Zoe Prueba");
+  await page.getByRole("button", { name: "Guardar alumna" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /^Sin plan/ }).click();
+  await page.getByRole("button", { name: /^Zoe Prueba/ }).click();
+  const ficha = page.getByRole("dialog", { name: "Zoe Prueba" });
+  await expect(ficha).toContainText("Sin plan: no se le crea la cuota");
+  await ficha.getByRole("button", { name: "Elegir plan" }).click();
+  await ficha.getByRole("combobox", { name: "Plan" }).selectOption({ label: "Mañanas, $ 31.000" });
+  const hoy = await uno("select hoy()::text");
+  await expect(ficha.getByLabel(/^Cuota de/)).toHaveValue(proporcional(31000, hoy).toLocaleString("es-AR"));
+  await ficha.getByLabel(/^Cuota de/).fill("9.000");
+  await ficha.getByRole("button", { name: "Guardar plan" }).click();
+  await expect(page.getByText("Guardamos su plan y creamos la cuota de este mes.").filter({ visible: true }).first()).toBeVisible();
+  expect(await uno("select q.monto from cuotas q join alumnas a on a.id = q.alumna_id where a.nombre = 'Zoe Prueba'")).toBe(9000);
+});
+
+test("la parte del mes cuenta desde hoy", () => {
+  expect(proporcional(31000, "2026-12-01")).toBe(31000);
+  expect(proporcional(31000, "2026-12-22")).toBe(10000);
+  expect(proporcional(28000, "2027-02-28")).toBe(1000);
+  expect(proporcional(1000, "2026-12-31")).toBe(100);
 });

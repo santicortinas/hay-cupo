@@ -4,10 +4,11 @@ import { ViewTransition } from "react";
 import { Accion } from "@/componentes/Accion";
 import { Avisos } from "@/componentes/Avisos";
 import { CambiarClave } from "@/componentes/CambiarClave";
+import { Planes } from "@/componentes/Planes";
 import { Profes } from "@/componentes/Profes";
 import { Tema } from "@/componentes/Tema";
-import { guardarCobros, guardarPlanAlumna, guardarReglas } from "@/lib/acciones";
-import { leerCobros, leerProfes, leerReglas } from "@/lib/consultas";
+import { cobrarPausa, guardarPlanAlumna, guardarReglas } from "@/lib/acciones";
+import { leerCobros, leerPlanes, leerProfes, leerReglas } from "@/lib/consultas";
 import { DEMO } from "@/lib/demo";
 import { enPesos } from "@/lib/formato";
 import { exigirMiembro } from "@/lib/ingreso";
@@ -19,9 +20,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Cuenta() {
   const { usuarioId, rol } = await exigirMiembro();
   const duena = rol === "duena";
-  const [reglas, profes, cobros] = duena
-    ? await Promise.all([leerReglas(usuarioId), leerProfes(usuarioId), leerCobros(usuarioId)])
-    : [undefined, [], undefined];
+  const [reglas, profes, cobros, planes] = duena
+    ? await Promise.all([leerReglas(usuarioId), leerProfes(usuarioId), leerCobros(usuarioId), leerPlanes(usuarioId)])
+    : [undefined, [], undefined, undefined];
   return (
     <ViewTransition>
       <div className="pagina-estrecha">
@@ -48,17 +49,12 @@ export default async function Cuenta() {
               </Accion>
             </section>
           )}
+          {planes && <Planes planes={planes} />}
           {cobros && (
             <section className="seccion" aria-labelledby="t-cuotas">
               <h2 id="t-cuotas">Cuotas</h2>
-              <Accion accion={guardarCobros} boton="Guardar precios">
-                <p>Precio por mes, según cuántas veces por semana viene. Vence el día 10.</p>
-                {([["una", "1 vez por semana"], ["dos", "2 veces por semana"], ["tres", "3 veces por semana o más"]] as const).map(([campo, nombre]) => (
-                  <label key={campo}>
-                    {nombre}
-                    <input name={campo} inputMode="numeric" autoComplete="off" defaultValue={cobros[campo] ? enPesos(cobros[campo]) : ""} />
-                  </label>
-                ))}
+              <Accion accion={cobrarPausa} boton="Guardar">
+                <p>Vencen el día 10 de cada mes.</p>
                 <fieldset className="grupo">
                   <legend>Cuando una alumna está en pausa</legend>
                   <label className="opcion">

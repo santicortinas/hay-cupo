@@ -45,23 +45,24 @@ button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+/* --acento es el color de cada estudio (lib/formato.ts, coloresDe). Sin elegir, va la tinta. */
 .boton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 44px;
   padding: 0 1rem;
-  border: 1px solid var(--tinta);
+  border: 1px solid var(--acento, var(--tinta));
   border-radius: 10px;
-  background: var(--tinta);
-  color: var(--blanco);
+  background: var(--acento, var(--tinta));
+  color: var(--acento-letra, var(--blanco));
   font-size: 0.9375rem;
   font-weight: 500;
   text-decoration: none;
   max-width: 100%;
   transition: background-color 150ms ease-out, border-color 150ms ease-out;
 }
-.boton:hover { background: light-dark(#3a3a36, #d6cfc3); }
+.boton:hover { background: var(--acento-encima, light-dark(#3a3a36, #d6cfc3)); }
 .boton.suave { background: var(--blanco); color: var(--tinta); border-color: var(--borde); }
 .boton.suave:hover { background: var(--panel); border-color: var(--gris); }
 .boton.peligro { background: var(--blanco); color: var(--alerta); border-color: light-dark(#e3bcb9, #6b3a35); }
@@ -146,6 +147,20 @@ button { cursor: pointer; }
 .barra .anotada { background: #9c8f7b; }
 .barra .hecha { background: var(--tinta); }
 .barra + small { margin-top: 0.5rem; }
+.meses { display: grid; grid-template-columns: repeat(12, 1fr); align-items: end; gap: 4px; margin: 0; padding: 0; list-style: none; text-align: center; }
+.meses li { display: grid; justify-items: stretch; gap: 4px; min-width: 0; }
+.meses b { font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.meses i { min-height: 2px; border-radius: 4px 4px 0 0; background: #9c8f7b; }
+.meses .mayor i { background: var(--tinta); }
+.meses small { overflow: hidden; font-size: 0.6875rem; }
+.meses + p { margin-top: 0.75rem; }
+.contacto a:not(.boton) { color: inherit; }
+.contacto .boton { margin-top: 0.75rem; }
+.plan { margin: 0; border-bottom: 1px solid var(--linea); }
+.plan > summary { padding: 0.5rem 0; }
+.plan > summary .quien { display: grid; color: var(--tinta); }
+.plan .editar { margin-left: auto; text-decoration: underline; text-underline-offset: 3px; }
+.plan + :not(.plan) { margin-top: 1rem; }
 .alias { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--linea); overflow-wrap: anywhere; }
 .numeros { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin: 0 0 1.5rem; }
 .numeros div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 1rem; border: 1px solid var(--linea); border-radius: 16px; background: var(--blanco); }
@@ -195,6 +210,8 @@ button { cursor: pointer; }
   backdrop-filter: blur(14px);
 }
 .estudio { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
+/* Sobre blanco también en oscuro: los logos se dibujan para fondo claro. */
+.logo-app { flex: none; max-width: 88px; height: 32px; padding: 2px; border-radius: 6px; background: #fff; object-fit: contain; }
 .estudio strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cuenta { flex: none; display: flex; align-items: center; gap: 0.25rem; color: var(--suave); font-size: 0.9375rem; }
 .cuenta > span { display: none; }

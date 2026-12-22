@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
-import { borrarAlumna, cambiarVuelta, guardarAlumna, pausarAlumna, ponerFija } from "@/lib/acciones";
-import { DIAS, diaYMes, pesos, type Alumna, type Horario } from "@/lib/formato";
+import { borrarAlumna, cambiarVuelta, guardarAlumna, pausarAlumna, ponerFija, ponerPlan } from "@/lib/acciones";
+import { DIAS, diaYMes, enPesos, fecha, pesos, proporcional, type Alumna, type Horario, type PlanEstudio } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { Avisos } from "./Avisos";
 import { Detalle } from "./Detalle";
@@ -82,9 +82,48 @@ function LugarFijo({ a, horarios, alHacer }: { a: Alumna; horarios: Horario[]; a
   );
 }
 
-const PASOS = { pausar: "Pausar", editar: "Editar datos", fijo: "Dar lugar fijo", enlace: "Su panel" };
+function ElegirPlan({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[]; alHacer: () => void }) {
+  const [id, setId] = useState(a.plan?.id ?? "");
+  const elegido = planes.find((p) => p.id === id);
+  const opciones = planes.filter((p) => p.activo || p.id === a.plan?.id);
+  if (!opciones.length) return <p>Todavía no armaste tus planes. Se cargan en Ajustes.</p>;
+  return (
+    <Accion accion={ponerPlan} ocultos={{ alumna: a.id }} boton="Guardar plan" onHecho={(r) => r.aviso && alHacer()}>
+      <label>
+        Plan
+        <select name="plan" value={id} onChange={(e) => setId(e.target.value)}>
+          <option value="">Sin plan</option>
+          {opciones.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.nombre}, {pesos(p.precio)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!a.plan && !a.conCuota && elegido && (
+        <>
+          <label>
+            Cuota de {fecha(HOY(), { month: "long" })}
+            <input key={id} name="monto" inputMode="numeric" autoComplete="off" defaultValue={enPesos(proporcional(elegido.precio, HOY()))} />
+          </label>
+          <p>Te sugerimos la parte del mes que queda. Si paga otra cosa, cambiala. Si la dejás vacía, la creás después en Cuotas, por el mes completo.</p>
+        </>
+      )}
+      {a.plan && <p>La cuota que ya está creada no cambia. Lo nuevo vale para las próximas.</p>}
+    </Accion>
+  );
+}
 
-function Ficha({ a, cobraPausa, horarios }: { a: Alumna; cobraPausa: boolean; horarios: Horario[] }) {
+/** Avisa, pero no frena: a veces es a propósito. */
+function noCoincide({ plan, horarios: { length: n } }: Alumna) {
+  // «3 veces por semana o más» también vale para quien viene 4.
+  if (!plan || n === plan.veces || (n > plan.veces && /o más$/i.test(plan.nombre))) return null;
+  return `El plan es de ${plan.veces === 1 ? "1 vez" : `${plan.veces} veces`} por semana y tiene ${n === 0 ? "0 lugares fijos" : n === 1 ? "1 lugar fijo" : `${n} lugares fijos`}.`;
+}
+
+const PASOS = { pausar: "Pausar", editar: "Editar datos", fijo: "Dar lugar fijo", enlace: "Su panel", plan: "Plan" };
+
+function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boolean; horarios: Horario[]; planes: PlanEstudio[] }) {
   const [paso, setPaso] = useState<"" | keyof typeof PASOS>("");
   const movido = useRef(false);
   const ir = (a: typeof paso) => {
@@ -103,6 +142,7 @@ function Ficha({ a, cobraPausa, horarios }: { a: Alumna; cobraPausa: boolean; ho
           {paso === "pausar" && a.pausa ? "Cambiar la vuelta" : PASOS[paso]}
         </h3>
         {paso === "fijo" && <LugarFijo a={a} horarios={horarios} alHacer={volver} />}
+        {paso === "plan" && <ElegirPlan a={a} planes={planes} alHacer={volver} />}
         {paso === "enlace" && <EnlaceAlumna a={a} />}
         {paso === "editar" && (
           <Accion accion={guardarAlumna} ocultos={{ alumna: a.id }} boton="Guardar cambios" onHecho={(r) => r.aviso && volver()}>
@@ -156,6 +196,16 @@ function Ficha({ a, cobraPausa, horarios }: { a: Alumna; cobraPausa: boolean; ho
           </dd>
         </div>
         <div>
+          <dt>Plan</dt>
+          <dd>
+            {a.plan ? `${a.plan.nombre}, ${pesos(a.plan.precio)}` : "Sin plan: no se le crea la cuota"}
+            {noCoincide(a) && <small>{noCoincide(a)}</small>}
+            <button type="button" className="enlace" onClick={() => ir("plan")}>
+              {a.plan ? "Cambiar plan" : "Elegir plan"}
+            </button>
+          </dd>
+        </div>
+        <div>
           <dt>Cuota</dt>
           <dd className={a.debe ? "pronto" : undefined}>{a.debe ? `Debe ${pesos(a.debe)}` : "No debe nada"}</dd>
         </div>
@@ -199,11 +249,12 @@ const FILTROS: { nombre: string; es: (a: Alumna) => boolean }[] = [
   { nombre: "Deben", es: (a) => a.debe > 0 },
   { nombre: "En pausa", es: (a) => a.pausa !== null },
   { nombre: "Sin horario", es: (a) => a.horarios.length === 0 },
+  { nombre: "Sin plan", es: (a) => !a.plan },
 ];
 
 const POR_PAGINA = 10;
 
-export function Alumnas({ alumnas, cobraPausa, horarios }: { alumnas: Alumna[]; cobraPausa: boolean; horarios: Horario[] }) {
+export function Alumnas({ alumnas, cobraPausa, horarios, planes }: { alumnas: Alumna[]; cobraPausa: boolean; horarios: Horario[]; planes: PlanEstudio[] }) {
   const [buscar, setBuscar] = useState("");
   const [filtro, setFiltro] = useState(0);
   const [pagina, setPagina] = useState(0);
@@ -276,7 +327,7 @@ export function Alumnas({ alumnas, cobraPausa, horarios }: { alumnas: Alumna[]; 
           <ul className="alumnas">
             {enPagina.filter((a) => inicial(a) === letra).map((a) => (
               <li key={a.id}>
-                <Detalle id={`alumna-${a.id}`} titulo={a.nombre} perezoso className="fila" contenido={<Ficha a={a} cobraPausa={cobraPausa} horarios={horarios} />}>
+                <Detalle id={`alumna-${a.id}`} titulo={a.nombre} perezoso className="fila" contenido={<Ficha a={a} cobraPausa={cobraPausa} horarios={horarios} planes={planes} />}>
                   <span className="quien">
                     <strong>{a.nombre}</strong>
                     <small>{textoHorarios(a)}</small>

@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { abrirPool, comoUsuario } from "./base";
 import { DEMO, reiniciarDemo } from "./demo";
+import type { MarcaEstudio } from "./formato";
 
 export const auth = betterAuth({
   // Otro usuario de PostgreSQL: si falla una consulta de la app, no llega a las contraseñas.
@@ -22,7 +23,7 @@ export const auth = betterAuth({
   plugins: DEMO ? [nextCookies()] : [],
 });
 
-export type Miembro = { usuarioId: string; rol: "duena" | "profe"; nombre: string; estudio: string; claveProvisoria: boolean };
+export type Miembro = { usuarioId: string; rol: "duena" | "profe"; nombre: string; estudio: string; claveProvisoria: boolean; marca: MarcaEstudio };
 
 /** Si se cortó al guardar algo, la entrada explica por qué aparece. */
 export async function pedirIngreso(): Promise<never> {
@@ -36,7 +37,7 @@ export const exigirMiembro = cache(async (): Promise<Miembro> => {
   await reiniciarDemo();
   const { rows } = await comoUsuario(usuarioId, (db) =>
     db.query(
-      `select m.rol, m.nombre, e.nombre as estudio, m.clave_provisoria as "claveProvisoria"
+      `select m.rol, m.nombre, e.nombre as estudio, m.clave_provisoria as "claveProvisoria", mi_marca() as marca
        from miembros m join estudios e on e.id = m.estudio_id where m.id = mi_id()`,
     ),
   );

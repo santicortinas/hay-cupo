@@ -30,7 +30,7 @@ En un estudio de reformer hay pocas camas y cada alumna tiene la suya en un hora
 ![Página pública del estudio](pagina-publica.png)
 
 ## Resultado
-Una app funcionando en celular y computadora, con 147 pruebas automáticas de reglas, permisos, recorridos y accesibilidad.
+Una app funcionando en celular y computadora, con 153 pruebas automáticas de reglas, permisos, recorridos y accesibilidad.
 
 Todavía no la usa un estudio real. El próximo paso es probarla con uno.
 

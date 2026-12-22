@@ -2,12 +2,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Copiar } from "@/componentes/Copiar";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
-import { leerPlan, leerProgreso } from "@/lib/alumna";
+import { leerMarca, leerPlan, leerProgreso } from "@/lib/alumna";
 import { diaYMes, fecha, pesos } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Mi plan", robots: { index: false } };
-
-const PLANES = ["1 vez por semana", "2 veces por semana", "3 veces por semana o más"];
 
 export default async function MiPlan() {
   const p = await leerProgreso();
@@ -15,9 +13,9 @@ export default async function MiPlan() {
   const plan = await leerPlan();
   if (!plan) redirect("/mi");
   const debe = plan.cuotas.filter((q) => q.pagado < q.monto);
-  const suyo = Math.min(plan.veces, 3) - 1;
   const mes = (iso: string) => fecha(iso, { month: "long", year: "numeric" });
-  const cambio = plan.whatsapp && `https://wa.me/${plan.whatsapp.slice(1)}?text=${encodeURIComponent(`Hola! Soy ${p.nombre}. Quiero cambiar de plan.`)}`;
+  const whatsapp = (await leerMarca())?.whatsapp;
+  const cambio = whatsapp && `https://wa.me/${whatsapp.slice(1)}?text=${encodeURIComponent(`Hola! Soy ${p.nombre}. Quiero cambiar de plan.`)}`;
   return (
     <PantallaAlumna p={p} titulo="Mi plan">
       <section className="tarjeta" aria-label="Tu cuota">
@@ -44,17 +42,18 @@ export default async function MiPlan() {
           </div>
         )}
       </section>
-      {plan.precios.some(Boolean) && (
+      {plan.planes.length > 0 && (
         <section className="seccion" aria-labelledby="t-planes">
           <h2 id="t-planes">Planes por mes</h2>
           <ul className="historial">
-            {PLANES.map((nombre, i) => plan.precios[i] && (
-              <li key={nombre} aria-current={i === suyo || undefined}>
+            {plan.planes.map((x) => (
+              <li key={`${x.nombre}-${x.suyo}`} aria-current={x.suyo || undefined}>
                 <span>
-                  {nombre}
-                  {i === suyo && <small>Tu plan</small>}
+                  {x.nombre}
+                  {x.descripcion && <small>{x.descripcion}</small>}
+                  {x.suyo && <small>Tu plan</small>}
                 </span>
-                <strong>{pesos(plan.precios[i])}</strong>
+                <strong>{pesos(x.precio)}</strong>
               </li>
             ))}
           </ul>
@@ -73,6 +72,7 @@ export default async function MiPlan() {
               <li key={q.mes}>
                 <span>
                   <span className="mes">{mes(q.mes)}</span>
+                  {q.plan && <small>{q.plan}</small>}
                   {q.pagos.map((x, i) => (
                     <small key={i}>
                       Pagaste {pesos(x.monto)} el {diaYMes(x.fecha)}, {x.medio}

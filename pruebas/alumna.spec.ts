@@ -111,6 +111,29 @@ test.describe("reglas del panel de la alumna", () => {
     await falla("select dar_acceso($1, $2)", [await alumna("Carla N."), huella("x")], /Solo la dueña/);
   });
 
+  test("ve el logo y el color de su estudio aunque la página no esté publicada, y no los de otro", async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+    const logos = [];
+    for (const [mail, color] of [["duena@zaguan.test", "#111111"], ["duena@aljibe.test", "#aa3366"]]) {
+      await soy(await uno("select id from auth.\"user\" where email = $1", [mail]));
+      await db.query("select guardar_pagina(false, null, null, null, $1, false)", [color]);
+      await db.query("select guardar_logo($1)", [png]);
+      logos.push((await uno("select mi_marca()")).logo);
+    }
+    const lee = async (logo: string) => {
+      const [, slug, v] = logo.match(/^\/(.+)\/logo\?v=(\d+)$/)!;
+      return (await db.query("select tipo from logo_publico($1, $2)", [slug, v])).rowCount;
+    };
+    for (const id of [carla, await uno(`select id from auth."user" where email = 'belen@aljibe.test'`)]) {
+      await soy(id);
+      expect(await uno("select mi_marca()")).toMatchObject({ color: "#aa3366", logo: logos[1] });
+      expect([await lee(logos[0]), await lee(logos[1])]).toEqual([0, 1]);
+    }
+    await soy("");
+    expect(await uno("select mi_marca()")).toBeNull();
+    expect(await lee(logos[1])).toBe(0);
+  });
+
   test("la invitación sirve una vez, vence, y no une cuentas de otras personas", async () => {
     const [id, sol] = [await alumna("Carla N."), await alumna("Sol M.")];
     const usada = /ya se usó o venció/;

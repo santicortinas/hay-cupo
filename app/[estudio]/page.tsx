@@ -25,8 +25,7 @@ export default async function PaginaPublica({ params }: PageProps<"/[estudio]">)
   if (!p) notFound();
   const escribir = p.whatsapp &&
     `https://wa.me/${p.whatsapp.slice(1)}?text=${encodeURIComponent(`Hola! Vi la página de ${p.nombre} y quiero consultar por las clases.`)}`;
-  const precios = (["1 vez por semana", "2 veces por semana", "3 veces por semana o más"] as const)
-    .flatMap((cuando, i) => (p.precios?.[i] ? [{ cuando, monto: p.precios[i] }] : []));
+  const planes = p.planes ?? [];
   return (
     <div className="publica" style={{ "--color": p.color, "--letra": letraSobre(p.color) } as React.CSSProperties}>
       {!p.publicada && (
@@ -71,14 +70,17 @@ export default async function PaginaPublica({ params }: PageProps<"/[estudio]">)
               </dl>
             </section>
           )}
-          {precios.length > 0 && (
+          {planes.length > 0 && (
             <section aria-labelledby="t-precios">
               <h2 id="t-precios">Precios por mes</h2>
               <dl>
-                {precios.map((x) => (
-                  <div key={x.cuando}>
-                    <dt>{x.cuando}</dt>
-                    <dd>{pesos(x.monto)}</dd>
+                {planes.map((x) => (
+                  <div key={x.nombre}>
+                    <dt>
+                      {x.nombre}
+                      {x.descripcion && <small>{x.descripcion}</small>}
+                    </dt>
+                    <dd>{pesos(x.precio)}</dd>
                   </div>
                 ))}
               </dl>

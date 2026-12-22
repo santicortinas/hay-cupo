@@ -6,7 +6,7 @@ import { auth } from "./ingreso";
 
 export type Pagina = {
   nombre: string; publicada: boolean; descripcion: string | null; direccion: string | null; whatsapp: string | null;
-  color: string; logo: number | null; horarios: { dia: number; horas: string[] }[]; precios: (number | null)[] | null;
+  color: string; logo: number | null; horarios: { dia: number; horas: string[] }[]; planes: { nombre: string; descripcion: string | null; precio: number }[] | null;
 };
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;

@@ -91,12 +91,29 @@ export async function guardarReglas(_: Resultado, d: FormData) {
 
 const MONTO = { error: "Escribí el monto en pesos, sin centavos. Por ejemplo: 48.000." };
 
-export async function guardarCobros(_: Resultado, d: FormData) {
-  const escritos = ["una", "dos", "tres"].map((c) => texto(d, c));
-  const precios = escritos.map((e) => e && leerMonto(e));
-  if (precios.some((p, i) => escritos[i] && p === null)) return MONTO;
-  return ejecutar("guardar_cobros($1, $2, $3, $4)", [...precios, texto(d, "pausa") === "si"],
-    "Guardamos los precios. Valen para las cuotas que crees desde ahora.");
+export async function cobrarPausa(_: Resultado, d: FormData) {
+  return ejecutar("cobrar_pausa($1)", [texto(d, "pausa") === "si"], "Guardado. Vale para las cuotas que crees desde ahora y para las pausas nuevas.");
+}
+
+export async function guardarPlan(_: Resultado, d: FormData) {
+  const precio = leerMonto(texto(d, "precio") ?? "");
+  if (precio === null) return MONTO;
+  return ejecutar("guardar_plan($1, $2, $3, $4, $5)", [texto(d, "plan"), texto(d, "nombre"), texto(d, "descripcion"), texto(d, "veces"), precio],
+    d.has("plan") ? "Guardamos el plan. El precio vale para las cuotas que crees desde ahora." : "Agregamos el plan. Ya se lo podés dar a tus alumnas.");
+}
+
+export async function activarPlan(_: Resultado, d: FormData) {
+  const activo = d.get("activo") === "si";
+  return ejecutar("activar_plan($1, $2)", [texto(d, "plan"), activo], activo ? "El plan se ofrece de nuevo." : "El plan ya no se ofrece. Quienes lo tienen siguen igual.");
+}
+
+export async function ponerPlan(_: Resultado, d: FormData) {
+  const escrito = texto(d, "monto");
+  const monto = escrito ? leerMonto(escrito) : null;
+  if (escrito && monto === null) return MONTO;
+  const plan = texto(d, "plan");
+  return ejecutar("poner_plan($1, $2, $3)", [texto(d, "alumna"), plan, plan ? monto : null],
+    !plan ? "Quedó sin plan. No se le crean más cuotas." : monto === null ? "Guardamos su plan. Vale para las cuotas que crees desde ahora." : "Guardamos su plan y creamos la cuota de este mes.");
 }
 
 export async function guardarPlanAlumna(_: Resultado, d: FormData) {
@@ -172,11 +189,11 @@ export async function terminarHorario(_: Resultado, d: FormData) {
 }
 
 export async function ponerFija(_: Resultado, d: FormData) {
-  return ejecutar("poner_fija($1, $2, $3)", [texto(d, "horario"), texto(d, "cama"), texto(d, "alumna")], conChoques("Ya tiene su cama fija. Si su cuota ya está creada, no cambia sola: corregila en Cuotas."));
+  return ejecutar("poner_fija($1, $2, $3)", [texto(d, "horario"), texto(d, "cama"), texto(d, "alumna")], conChoques("Ya tiene su cama fija. La cuota no cambia: sale de su plan, que se elige en Alumnas."));
 }
 
 export async function sacarFija(_: Resultado, d: FormData) {
-  return ejecutar("sacar_fija($1, $2)", [texto(d, "horario"), texto(d, "alumna")], "Cama liberada. Si su cuota ya está creada, no cambia sola: corregila en Cuotas.");
+  return ejecutar("sacar_fija($1, $2)", [texto(d, "horario"), texto(d, "alumna")], "Cama liberada. La cuota no cambia: sale de su plan, que se elige en Alumnas.");
 }
 
 export async function cancelarClase(_: Resultado, d: FormData) {

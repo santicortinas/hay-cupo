@@ -44,7 +44,7 @@ export default async function EditarPagina() {
                 <input name="whatsapp" type="tel" autoComplete="off" defaultValue={p.whatsapp ?? ""} />
               </label>
               <label>
-                Color
+                Color, también para los botones de la app
                 <input name="color" type="color" defaultValue={p.color} />
               </label>
               <label className="opcion">
@@ -59,6 +59,7 @@ export default async function EditarPagina() {
           </section>
           <section className="seccion" aria-labelledby="t-logo">
             <h2 id="t-logo">Logo</h2>
+            <p>Lo ven vos, tus profes y tus alumnas arriba de cada pantalla, y quien entre a tu página.</p>
             <SubirLogo actual={p.logo ? `/${p.slug}/logo?v=${p.logo}` : null} />
           </section>
         </Avisos>

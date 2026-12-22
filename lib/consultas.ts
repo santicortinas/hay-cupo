@@ -1,6 +1,6 @@
 import "server-only";
 import { comoUsuario } from "./base";
-import type { Alumna, Cama, Candidata, Clase, Cobros, Cuota, Falta, Horario, Opcion, Profe, Reglas } from "./formato";
+import type { Alumna, Cama, Candidata, Clase, Cobros, Cuota, Falta, Horario, Opcion, Profe, Reglas, PlanEstudio } from "./formato";
 
 const ZONA = "America/Argentina/Buenos_Aires";
 
@@ -173,7 +173,10 @@ export function leerAlumnas(usuarioId: string) {
                 from pausas p where p.alumna_id = a.id and p.vuelve > hoy()) as pausa,
               coalesce((select json_agg(v.vence order by v.vence) from recuperaciones r cross join lateral (select vence_real(r.estudio_id, r.vence) as vence) v
                 where r.alumna_id = a.id and r.usada_en is null and r.vence >= hoy() - 31 and v.vence >= hoy()), '[]') as recuperar,
-              (select coalesce(sum(q.monto - pagado(q.id)), 0)::int from cuotas q where q.alumna_id = a.id and q.mes <= hoy() and pagado(q.id) < q.monto) as debe
+              (select coalesce(sum(q.monto - pagado(q.id)), 0)::int from cuotas q where q.alumna_id = a.id and q.mes <= hoy() and pagado(q.id) < q.monto) as debe,
+              (select json_build_object('id', p.id, 'nombre', p.nombre, 'veces', p.veces, 'precio', p.precio)
+                from planes_alumna x join planes p on p.id = x.plan_id where x.alumna_id = a.id) as plan,
+              exists (select from cuotas q where q.alumna_id = a.id and q.mes = date_trunc('month', hoy()::timestamp)::date) as "conCuota"
               , (select dia_de(x.creado)::text from accesos x where x.alumna_id = a.id and x.creado > now() - interval '30 days') as invitada,
               exists (select from cuentas_alumna x where x.alumna_id = a.id) as cuenta
        from alumnas a left join contactos t on t.alumna_id = a.id
@@ -189,11 +192,12 @@ export function leerParaExportar(usuarioId: string, que: "alumnas" | "cuotas") {
   return comoUsuario(usuarioId, async (db) => (await db.query<(string | number | null)[]>({
     rowMode: "array",
     text: que === "cuotas"
-      ? `select to_char(q.mes, 'YYYY-MM'), a.nombre, q.monto, pagado(q.id)::int, to_char(q.vence, 'DD/MM/YYYY')
+      ? `select to_char(q.mes, 'YYYY-MM'), a.nombre, q.plan, q.monto, pagado(q.id)::int, to_char(q.vence, 'DD/MM/YYYY')
          from cuotas q join alumnas a on a.id = q.alumna_id order by q.mes, a.nombre`
       : `select a.nombre, ltrim(t.telefono, '+'),
                 (select string_agg((array['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'])[h.dia] || to_char(h.hora, ' HH24:MI'), ', ' order by h.dia, h.hora)
                  from fijas f join horarios h on h.id = f.horario_id where f.alumna_id = a.id),
+                (select p.nombre from planes_alumna x join planes p on p.id = x.plan_id where x.alumna_id = a.id),
                 case when exists (select from pausas p where p.alumna_id = a.id and p.desde <= hoy() and p.vuelve > hoy()) then 'En pausa' else 'Activa' end
          from alumnas a left join contactos t on t.alumna_id = a.id where a.activa order by a.nombre`,
   })).rows);
@@ -201,7 +205,15 @@ export function leerParaExportar(usuarioId: string, que: "alumnas" | "cuotas") {
 
 export function leerCobros(usuarioId: string) {
   return comoUsuario(usuarioId, async (db): Promise<Cobros> => (await db.query<Cobros>(
-    'select una, dos, tres, cobra_pausa as "cobraPausa", alumna_ve as "alumnaVe", alias from cobros')).rows[0] ?? { una: null, dos: null, tres: null, cobraPausa: true, alumnaVe: true, alias: null });
+    'select cobra_pausa as "cobraPausa", alumna_ve as "alumnaVe", alias from cobros')).rows[0] ?? { cobraPausa: true, alumnaVe: true, alias: null });
+}
+
+/** Primero los que se ofrecen. */
+export function leerPlanes(usuarioId: string) {
+  return comoUsuario(usuarioId, async (db) => (await db.query<PlanEstudio>(
+    `select p.id, p.nombre, p.descripcion, p.veces, p.precio, p.activo,
+            (select count(*)::int from planes_alumna x join alumnas a on a.id = x.alumna_id where x.plan_id = p.id and a.activa) as alumnas
+     from planes p order by not p.activo, p.veces, p.precio`)).rows);
 }
 
 export function leerMiPagina(usuarioId: string) {
@@ -217,14 +229,16 @@ export function leerMiPagina(usuarioId: string) {
 /** `mes`: 0 es el actual, -1 el anterior, 1 el que viene. En el actual vienen también las deudas de meses anteriores. */
 export function leerCuotas(usuarioId: string, mes: number) {
   return comoUsuario(usuarioId, async (db) => {
-    const { rows: [este] } = await db.query<{ mes: string; hoy: string; faltan: number }>(
+    const { rows: [este] } = await db.query<{ mes: string; hoy: string; faltan: number; sinPlan: number }>(
       `select m.mes::text, hoy()::text as hoy, (select count(*)::int from alumnas a where a.activa
-           and exists (select from fijas where alumna_id = a.id) and not exists (select from cuotas where alumna_id = a.id and mes = m.mes)) as faltan
+           and exists (select from planes_alumna where alumna_id = a.id) and not exists (select from cuotas where alumna_id = a.id and mes = m.mes)) as faltan,
+         (select count(*)::int from alumnas a where a.activa and exists (select from fijas where alumna_id = a.id)
+           and not exists (select from planes_alumna where alumna_id = a.id)) as "sinPlan"
        from (select (date_trunc('month', hoy()::timestamp) + make_interval(months => $1))::date as mes) m`,
       [mes],
     );
     const { rows } = await db.query<Cuota>(
-      `select q.id, a.nombre, a.activa, t.telefono, q.mes::text, q.monto, q.vence::text, p.pagado,
+      `select q.id, a.nombre, a.activa, t.telefono, q.mes::text, q.monto, q.plan, q.vence::text, p.pagado,
               p.pagado < q.monto and q.vence < hoy() as vencida,
               coalesce((select json_agg(json_build_object('id', g.id, 'monto', g.monto, 'fecha', g.fecha, 'medio', g.medio, 'quien', c.nombre,
                   'anulado', case when g.anulado is not null then json_build_object('motivo', g.motivo, 'quien', n.nombre,

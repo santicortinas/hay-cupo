@@ -47,7 +47,7 @@ test("la dueña la arma, la ve antes, la publica con su logo y la vuelve a ocult
   await entrar(page, "duena@zaguan.test");
   await page.getByRole("link", { name: "Ajustes" }).click();
   await page.getByRole("link", { name: "Editar la página de tu estudio" }).click();
-  await page.getByLabel("Descripción").fill("Clases <b>chicas</b>");
+  await page.getByLabel("Descripción", { exact: true }).fill("Clases <b>chicas</b>");
   await page.getByLabel("Color").fill("#f2c14e");
   await page.getByLabel(/Publicar/).check();
   await page.getByRole("button", { name: "Guardar página" }).click();
@@ -75,6 +75,13 @@ test("la dueña la arma, la ve antes, la publica con su logo y la vuelve a ocult
   await page.getByLabel(/Imagen PNG/).setInputFiles({ name: "x.png", mimeType: "image/png", buffer: Buffer.from("<svg onload=alert(1)>") });
   await page.getByRole("button", { name: "Cambiar logo" }).click();
   await expect(page.getByText("No pudimos abrir esa imagen.")).toBeVisible();
+
+  // Adentro ya se ven su logo y su color, aunque la página no esté publicada.
+  const arriba = page.locator(".riel img.logo-app");
+  await expect.poll(() => arriba.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole("button", { name: "Guardar página" })).toHaveCSS("background-color", "rgb(242, 193, 78)");
+  await expect(page.getByRole("button", { name: "Guardar página" })).toHaveCSS("color", "rgb(0, 0, 0)");
 
   const visita = await (await browser.newContext()).newPage();
   expect((await visita.goto("/estudio-zaguan"))!.status()).toBe(404);
@@ -112,7 +119,7 @@ test("la profe no puede entrar a editarla", async ({ page }) => {
   await entrar(page, "belen@aljibe.test");
   await page.goto("/panel/pagina");
   await expect(page.getByText("No encontramos esta página")).toBeVisible();
-  await expect(page.getByLabel("Descripción")).toHaveCount(0);
+  await expect(page.getByLabel("Descripción", { exact: true })).toHaveCount(0);
 });
 
 test("la base rechaza logos pesados o que no son imágenes, aunque se saltee la pantalla", async () => {

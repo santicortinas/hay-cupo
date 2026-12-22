@@ -16,6 +16,7 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
   const debe = q.monto - q.pagado;
   return (
     <div className="acciones-clase">
+      {q.plan && <p>Plan: {q.plan}</p>}
       {debe > 0 &&
         (q.telefono ? (
           <a className="boton suave" href={enlaceRecordatorio(q.telefono, q)} target="_blank" rel="noopener noreferrer">

@@ -190,21 +190,25 @@ export async function cargarInventados(db, clave) {
       await db.query("select guardar_pagina(true, $1, $2, $3, $4, true)", [
         e.pagina.descripcion, e.pagina.direccion, e.pagina.whatsapp, e.pagina.color,
       ]);
-    await db.query("select guardar_cobros(48000, 72000, 90000, true)");
+    const planes = [];
+    for (const [nombre, veces, precio] of [["1 vez por semana", 1, 48000], ["2 veces por semana", 2, 72000], ["3 veces por semana o más", 3, 90000]])
+      planes.push((await db.query("select guardar_plan(null, $1, null, $2, $3) as id", [nombre, veces, precio])).rows[0].id);
+    await db.query("select poner_plan(alumna_id, ($1::uuid[])[least(count(*), 3)], null) from fijas where estudio_id = $2 group by alumna_id", [planes, estudio]);
+    await db.query("select cobrar_pausa(true)");
     if (e.pagina) await db.query("select guardar_plan_alumna(true, 'estudio.aljibe.demo')");
     await db.query("select crear_cuotas(date_trunc('month', hoy()::timestamp)::date)");
     await db.query("update cuotas set vence = mes + 9 where estudio_id = $1", [estudio]);
     for (const [i, id] of Object.values(alumnas).entries()) {
       if (i === 4)
         await db.query(
-          `insert into cuotas (estudio_id, alumna_id, mes, base, monto, vence)
-           select estudio_id, alumna_id, m, base, monto, m + 9
+          `insert into cuotas (estudio_id, alumna_id, mes, base, monto, vence, plan)
+           select estudio_id, alumna_id, m, base, monto, m + 9, plan
            from cuotas, lateral (select (mes - interval '1 month')::date as m) x where alumna_id = $1`, [id]);
       // Marta es la alumna de la demo: ve también lo que pagó antes.
       if (id === alumnas["Marta S."])
         await db.query(
-          `insert into cuotas (estudio_id, alumna_id, mes, base, monto, vence)
-           select estudio_id, alumna_id, m, base, monto, m + 9
+          `insert into cuotas (estudio_id, alumna_id, mes, base, monto, vence, plan)
+           select estudio_id, alumna_id, m, base, monto, m + 9, plan
            from cuotas, generate_series(1, 5) n, lateral (select (mes - make_interval(months => n))::date as m) x where alumna_id = $1`, [id]);
       if (i % 9 !== 4)
         await db.query(

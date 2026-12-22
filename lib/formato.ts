@@ -35,7 +35,7 @@ export type Clase = {
 
 export type Profe = { id: string; nombre: string; duena: boolean; provisoria: boolean };
 
-export type Cobros = { una: number | null; dos: number | null; tres: number | null; cobraPausa: boolean; alumnaVe: boolean; alias: string | null };
+export type Cobros = { cobraPausa: boolean; alumnaVe: boolean; alias: string | null };
 
 export type Pago = {
   id: string; monto: number; fecha: string; medio: string; quien: string | null;
@@ -44,7 +44,7 @@ export type Pago = {
 
 export type Cuota = {
   id: string; nombre: string; activa: boolean; telefono: string | null; mes: string; monto: number; pagado: number;
-  vence: string; vencida: boolean; pagos: Pago[];
+  plan: string | null; vence: string; vencida: boolean; pagos: Pago[];
   cambios: { antes: number; despues: number; motivo: string; quien: string; cuando: string }[];
 };
 
@@ -75,6 +75,9 @@ export type Alumna = {
   /** Hasta cuándo puede usar cada clase que tiene para recuperar. */
   recuperar: string[];
   debe: number;
+  plan: { id: string; nombre: string; veces: number; precio: number } | null;
+  /** Si ya tiene la cuota de este mes. */
+  conCuota: boolean;
   /** Cuándo se creó la invitación que todavía no usó. */
   invitada: string | null;
   cuenta: boolean;
@@ -107,13 +110,22 @@ export type Progreso = {
   historial: { id: string; fecha: string; hora: string; profe: string; recupera: boolean; cancelada: boolean; falta: boolean }[];
 };
 
+/** Lo que ve la alumna de sus pagos. */
 export type Plan = {
-  veces: number;
-  precios: (number | null)[];
+  planes: { nombre: string; descripcion: string | null; precio: number; suyo: boolean }[];
   alias: string | null;
-  whatsapp: string | null;
-  cuotas: { mes: string; monto: number; pagado: number; vence: string; vencida: boolean; pagos: { monto: number; fecha: string; medio: string }[] }[];
+  cuotas: { mes: string; plan: string | null; monto: number; pagado: number; vence: string; vencida: boolean; pagos: { monto: number; fecha: string; medio: string }[] }[];
 };
+
+/** Un plan que ofrece el estudio, y cuántas alumnas lo tienen. */
+export type PlanEstudio = { id: string; nombre: string; descripcion: string | null; veces: number; precio: number; activo: boolean; alumnas: number };
+
+/** Lo que queda del mes contando hoy, redondeado a $100. */
+export function proporcional(precio: number, hoy: string) {
+  const [anio, mes, dia] = hoy.split("-").map(Number);
+  const dias = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+  return Math.max(100, Math.round((precio * (dias - dia + 1)) / dias / 100) * 100);
+}
 
 /** Lo que devuelve cada acción: un error para corregir o un aviso de que quedó hecho. */
 export type Resultado = { error?: string; aviso?: string; clave?: { mail?: string; clave: string } } | null;
@@ -186,3 +198,16 @@ export const enPesos = (n: number) => n.toLocaleString("es-AR");
 
 export const pesos = (n: number) =>
   new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
+
+/** Lo que cada estudio eligió en su página. null: todavía no eligió nada. */
+export type MarcaEstudio = { color: string; logo: string | null; direccion: string | null; whatsapp: string | null } | null;
+
+/** El color del estudio para los botones principales. Al pasar por encima se aleja de la letra: el contraste nunca baja. */
+export function coloresDe(marca: MarcaEstudio) {
+  if (!marca) return undefined;
+  const letra = letraSobre(marca.color);
+  return {
+    "--acento": marca.color, "--acento-letra": letra,
+    "--acento-encima": `color-mix(in srgb, ${marca.color} 85%, ${letra === "#ffffff" ? "#000000" : "#ffffff"})`,
+  } as React.CSSProperties;
+}

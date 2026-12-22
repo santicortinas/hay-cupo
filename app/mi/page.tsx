@@ -5,7 +5,7 @@ import { LugaresParaRecuperar } from "@/componentes/LugaresParaRecuperar";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { Tema } from "@/componentes/Tema";
 import { avisarFalta, reservarClase } from "@/lib/acciones-alumna";
-import { leerPanel, leerProgreso } from "@/lib/alumna";
+import { leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
 import { CLAVE_AVISOS } from "@/lib/avisos";
 import { diaSemana, diaYMes, fecha } from "@/lib/formato";
 
@@ -15,6 +15,7 @@ export default async function MisClases() {
   const progreso = await leerProgreso();
   const p = progreso && (await leerPanel());
   if (!p) return <NoEsAlumna />;
+  const marca = await leerMarca();
   const cuando = (c: { fecha: string; hora: string }) => `${diaSemana(c.fecha)} ${diaYMes(c.fecha)}, ${c.hora}`;
   const liberadas = p.opciones.filter((o) => o.alerta && o.libre);
   const horas = p.horas === 1 ? "1 hora" : `${p.horas} horas`;
@@ -129,13 +130,26 @@ export default async function MisClases() {
             </>
           )}
         </section>
+        {(marca?.direccion || marca?.whatsapp) && (
+          <section className="seccion contacto" aria-labelledby="t-contacto">
+            <h2 id="t-contacto">Tu estudio</h2>
+            {marca.direccion && (
+              <p>
+                {marca.direccion}.{" "}
+                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(marca.direccion)}`} target="_blank" rel="noopener noreferrer">
+                  Ver en el mapa
+                </a>
+              </p>
+            )}
+            {marca.whatsapp && (
+              <a className="boton suave" href={`https://wa.me/${marca.whatsapp.slice(1)}`} target="_blank" rel="noopener noreferrer">
+                Escribirle al estudio
+              </a>
+            )}
+          </section>
+        )}
         {CLAVE_AVISOS ? <AvisosCelular clave={CLAVE_AVISOS} /> : <PonerEnInicio />}
         <Tema />
-        {p.whatsapp && (
-          <a className="boton suave" href={`https://wa.me/${p.whatsapp.slice(1)}`} target="_blank" rel="noopener noreferrer">
-            Escribirle al estudio
-          </a>
-        )}
     </PantallaAlumna>
   );
 }

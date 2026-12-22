@@ -2,18 +2,19 @@ import Link from "next/link";
 import { Navegacion } from "@/componentes/Navegacion";
 import { Salir } from "@/componentes/Salir";
 import { DEMO } from "@/lib/demo";
+import { coloresDe } from "@/lib/formato";
 import { exigirMiembro } from "@/lib/ingreso";
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const yo = await exigirMiembro();
   return (
-    <div className="panel">
+    <div className="panel" style={coloresDe(yo.marca)}>
       <a href="#contenido" className="saltar">
         Ir al contenido
       </a>
       <header className="riel">
         <p className="estudio">
-          <span className="marca" aria-hidden="true" />
+          {yo.marca?.logo ? <img className="logo-app" src={yo.marca.logo} alt="" /> : <span className="marca" aria-hidden="true" />}
           <strong>{yo.estudio}</strong>
         </p>
         <Navegacion duena={yo.rol === "duena"} />

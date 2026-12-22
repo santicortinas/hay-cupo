@@ -222,7 +222,7 @@ test("una profe no puede cambiar nada, y otro estudio tampoco", async () => {
   ];
   await soy("romina@aljibe.test");
   for (const [sql, datos] of cambios) await falla(sql, datos, /Solo la dueña/);
-  await falla("select guardar_cobros(1, 1, 1, true)", [], /Solo la dueña/);
+  await falla("select cobrar_pausa(true)", [], /Solo la dueña/);
   await falla("select crear_cuotas(hoy())", [], /Solo la dueña/);
   await falla("select guardar_pagina(true, null, null, '+5491100000001', '#000000', true)", [], /Solo la dueña/);
   await falla("select guardar_logo(null)", [], /Solo la dueña/);
