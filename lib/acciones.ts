@@ -317,3 +317,24 @@ export async function descartarBaja(_: Resultado, d: FormData) {
 export async function olvidarAlumna(_: Resultado, d: FormData) {
   return ejecutar("olvidar_alumna($1)", [texto(d, "alumna")], "Borramos su nombre del historial.");
 }
+
+export async function agregarNovedad(_: Resultado, d: FormData) {
+  return ejecutar("agregar_novedad($1, $2)", [texto(d, "texto")?.replace(/\r\n/g, "\n"), texto(d, "hasta")], "Publicamos la novedad.");
+}
+
+export async function quitarNovedad(_: Resultado, d: FormData) {
+  return ejecutar("quitar_novedad($1)", [texto(d, "id")], "Quitamos la novedad.");
+}
+
+export async function guardarQueLlevar(_: Resultado, d: FormData) {
+  return ejecutar("guardar_que_llevar($1)", [texto(d, "texto")?.replace(/\r\n/g, "\n")], "Guardamos qué llevar.");
+}
+
+export async function guardarFicha(_: Resultado, d: FormData) {
+  if (DEMO) return EN_DEMO;
+  const foto = d.get("foto");
+  if (foto && typeof foto !== "string" && foto.size > 200 * 1024) return { error: "La foto pesa demasiado. Probá con otra." };
+  return ejecutar("guardar_ficha_profe($1, $2, $3, $4)",
+    [texto(d, "profe"), texto(d, "frase"), foto && typeof foto !== "string" && foto.size ? Buffer.from(await foto.arrayBuffer()) : null, d.has("quitar")],
+    "Guardamos la presentación.");
+}

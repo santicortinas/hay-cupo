@@ -39,7 +39,7 @@ export type Clase = {
   cambiable: boolean;
 };
 
-export type Profe = { id: string; nombre: string; duena: boolean; provisoria: boolean };
+export type Profe = { id: string; nombre: string; duena: boolean; provisoria: boolean; frase: string | null; foto: string | null };
 
 export type Cobros = { cobraPausa: boolean; alumnaVe: boolean; alias: string | null };
 
@@ -129,7 +129,29 @@ export type PanelAlumna = {
   opciones: { clase: string; fecha: string; hora: string; profe: string; libre: boolean; alerta: boolean; /** Ya pasó el límite para arrepentirse. */ tarde: boolean }[];
 };
 
-/** Lo que comparten las tres pestañas de la alumna. */
+/** Una clase del estudio, pueda reservarla o no. `profe` es su id. */
+export type ClaseAgenda = { clase: string; fecha: string; hora: string; profe: string; lugar: boolean; va: boolean };
+
+/** Lo del estudio que ve la alumna, y su teléfono. */
+export type EstudioAlumna = {
+  telefono: string | null;
+  queLlevar: string | null;
+  /** La dirección de la página, si ofrece clase de prueba. */
+  invitar: string | null;
+  novedades: string[];
+  profes: { id: string; nombre: string; frase: string | null; foto: number | null }[];
+  opinar: { lugar: string; fecha: string; hora: string; profe: string } | null;
+};
+
+export const PUNTAJES = ["Mala", "Regular", "Buena", "Muy buena", "Excelente"];
+
+export const mapa = (direccion: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccion)}`;
+
+const enArgentina = (ms: number) => new Date(ms - 3 * 3_600_000).toISOString();
+export const fechaDe = (ms: number) => enArgentina(ms).slice(0, 10);
+export const horaDe = (ms: number) => enArgentina(ms).slice(11, 16);
+
+/** Lo que comparten las pestañas de la alumna. */
 export type Progreso = {
   nombre: string;
   estudio: string;

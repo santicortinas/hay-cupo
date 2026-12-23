@@ -277,9 +277,12 @@ test("la dueña invita a una con plan por mes, ella reserva, y al congelarla no 
   await ella.getByLabel("Mail").fill("renata@prueba.test");
   await ella.getByLabel(/ontraseña/).first().fill("clave-de-renata");
   await ella.getByRole("button", { name: "Crear mi cuenta" }).click();
+  await expect(ella.getByRole("heading", { name: "Hola, Renata", exact: true })).toBeVisible();
+  await ella.goto("/mi/reservar");
   await expect(ella.getByText("Tu plan es de 8 clases por mes.", { exact: false })).toBeVisible();
   await ella.getByRole("button", { name: /^Reservar/ }).last().click();
   await expect(ella.getByText(/Listo, el lugar es tuyo\. Te esperan el/)).toBeVisible();
+  await ella.goto("/mi");
   await expect(ella.getByText("De tu plan del mes", { exact: false })).toBeVisible();
   if (process.env.FOTOS) await ella.screenshot({ path: `${process.env.FOTOS}/ella.png`, fullPage: true });
 

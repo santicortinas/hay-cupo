@@ -107,6 +107,7 @@ test("se entra como alumna y ve lo suyo", async ({ page }) => {
     await page.getByRole("button", { name: "Entrar como alumna" }).click();
     await expect(page.getByRole("heading", { name: "Hola, Marta" })).toBeVisible();
   }
+  await page.getByRole("link", { name: "Elegir horario" }).click();
   await expect(page.getByRole("button", { name: /^Reservar/ }).first()).toBeVisible();
 });
 
@@ -124,6 +125,12 @@ test("la alumna recorre su progreso y su plan, y la dueña lo puede apagar", asy
   await page.getByRole("link", { name: "Mi progreso" }).click();
   await revisar("Mi progreso");
   await expect(page.getByText("50 clases", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Mi plan" }).click();
+  await revisar("Mi plan");
+  await page.getByRole("link", { name: "Reservar", exact: true }).first().click();
+  await revisar("Reservar");
+  await page.getByRole("link", { name: "Mi perfil" }).click();
+  await revisar("Mi perfil");
   await page.getByRole("link", { name: "Mi plan" }).click();
   await revisar("Mi plan");
   await expect(page.getByText("Tu plan", { exact: true })).toBeVisible();

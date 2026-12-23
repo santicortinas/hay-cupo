@@ -3,7 +3,7 @@ import { exigirSesion, huella } from "./alumna";
 import { comoUsuario } from "./base";
 import { DEMO, EN_DEMO } from "./demo";
 import { ejecutarComo } from "./ejecutar";
-import type { Resultado } from "./formato";
+import { normalizarTelefono, type Resultado } from "./formato";
 import { auth } from "./ingreso";
 import { refresh } from "next/cache";
 
@@ -82,6 +82,19 @@ export async function reservarClase(_: Resultado, d: FormData) {
   return comoAlumna("alumna_reservar($1)", [d.get("clase")], `Listo, el lugar es tuyo.${d.has("cuando") ? ` Te esperan el ${String(d.get("cuando")).slice(0, 80)}.` : ""}`);
 }
 
+export async function guardarTelefono(_: Resultado, d: FormData) {
+  if (DEMO) return EN_DEMO;
+  const telefono = normalizarTelefono(String(d.get("telefono") ?? ""));
+  if (!telefono) return { error: "Revisá el teléfono: característica y número, sin 0 ni 15." };
+  return ejecutarComo(await exigirSesion(), "alumna_telefono($1)", [telefono], "Guardamos tu teléfono.");
+}
+
+export async function opinar(_: Resultado, d: FormData) {
+  const puntaje = Number(d.get("puntaje"));
+  if (!Number.isInteger(puntaje) || puntaje < 1 || puntaje > 5) return { error: "Elegí cómo estuvo la clase." };
+  return comoAlumna("alumna_opinar($1, $2, $3)", [d.get("lugar"), puntaje, String(d.get("texto") ?? "")], "Gracias. Lo va a leer la dueña del estudio.");
+}
+
 export async function pedirBaja(_: Resultado, d: FormData) {
   const pedir = d.get("pedir") === "si";
   return ejecutarComo(await exigirSesion(), "alumna_baja($1)", [pedir],
@@ -91,5 +104,5 @@ export async function pedirBaja(_: Resultado, d: FormData) {
 export async function cambiarAlerta(_: Resultado, d: FormData) {
   const poner = d.get("poner") === "si";
   return comoAlumna("alumna_alerta($1, $2)", [d.get("clase"), poner],
-    poner ? "Alerta puesta. Si se libera un lugar, lo vas a ver acá arriba." : "Sacamos la alerta.");
+    poner ? "Alerta puesta. Si se libera un lugar, te avisamos en Inicio." : "Sacamos la alerta.");
 }

@@ -106,7 +106,7 @@ export function contarDeudas(usuarioId: string) {
 
 export function leerProfes(usuarioId: string) {
   return comoUsuario(usuarioId, async (db) => (await db.query<Profe>(
-    `select id, nombre, rol = 'duena' as duena, clave_provisoria as provisoria from miembros where activo order by nombre collate castellano`)).rows);
+    `select id, nombre, rol = 'duena' as duena, clave_provisoria as provisoria, f.frase, f.foto_version as foto from miembros left join fichas_profe f on f.miembro_id = id where activo order by nombre collate castellano`)).rows);
 }
 
 export function leerReglas(usuarioId: string) {
@@ -325,4 +325,26 @@ export function leerCuotas(usuarioId: string, mes: number) {
     );
     return { ...este, cuotas: rows.filter((q) => q.mes === este.mes), anteriores: rows.filter((q) => q.mes !== este.mes) };
   });
+}
+
+/** Novedades, qué llevar y las opiniones de los últimos 90 días. */
+export function leerParaAlumnas(usuarioId: string) {
+  return comoUsuario(usuarioId, async (db) => {
+    const { rows: [e] } = await db.query<{ hoy: string; enDosSemanas: string; queLlevar: string | null }>(
+      `select hoy()::text as hoy, (hoy() + 14)::text as "enDosSemanas", que_llevar as "queLlevar" from estudios`);
+    const { rows: novedades } = await db.query<{ id: string; texto: string; hasta: string }>("select id, texto, hasta::text from novedades order by creada desc");
+    const { rows: opiniones } = await db.query<{ id: string; puntaje: number; texto: string | null; alumna: string; profe: string; fecha: string; hora: string }>(
+      `select o.lugar_id as id, o.puntaje, o.texto, a.nombre as alumna, m.nombre as profe, dia_de(c.inicio)::text as fecha,
+         to_char(c.inicio at time zone 'America/Argentina/Buenos_Aires', 'HH24:MI') as hora
+       from opiniones o join lugares l on l.id = o.lugar_id join clases c on c.id = l.clase_id join alumnas a on a.id = l.alumna_id join miembros m on m.id = c.profe_id
+       where o.creada > now() - interval '90 days' order by o.creada desc limit 100`);
+    return { ...e, novedades, opiniones };
+  });
+}
+
+/** Cómo ven las alumnas a quien pregunta. */
+export function leerMiFicha(usuarioId: string) {
+  return comoUsuario(usuarioId, async (db) => (await db.query<Profe>(
+    `select id, nombre, rol = 'duena' as duena, clave_provisoria as provisoria, f.frase, f.foto_version as foto
+     from miembros left join fichas_profe f on f.miembro_id = id where id = mi_id()`)).rows[0]);
 }

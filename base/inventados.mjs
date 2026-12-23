@@ -213,6 +213,10 @@ export async function cargarInventados(db, clave) {
         ["¿Qué tengo que llevar?", "Ropa cómoda, medias antideslizantes y agua."],
         ["¿Qué pasa si no puedo ir a una clase?", "Avisás con 12 horas o más y la recuperás en otro horario con lugar."],
       ]) await db.query("select guardar_pregunta(null, $1, $2)", [pregunta, respuesta]);
+      await db.query("select guardar_que_llevar('Ropa cómoda, medias antideslizantes y agua. Llegá cinco minutos antes.')");
+      await db.query("select agregar_novedad('Sumamos medias antideslizantes para la venta. Preguntanos en recepción.', hoy() + 14)");
+      for (const [nombre, frase] of [["Belén", "Doy clases tranquilas, con mucha atención a la postura."], ["Tomás", "Me gusta trabajar fuerza y equilibrio, a tu ritmo."]])
+        await db.query("select guardar_ficha_profe(id, $2, null, false) from miembros where estudio_id = $3 and nombre = $1", [nombre, frase, estudio]);
     }
     if (e.pagina) await db.query("select guardar_plan_alumna(true, 'estudio.aljibe.demo')");
     await db.query("select crear_cuotas(date_trunc('month', hoy()::timestamp)::date)");

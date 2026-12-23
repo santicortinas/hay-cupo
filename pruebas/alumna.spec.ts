@@ -238,13 +238,19 @@ test("la dueña la invita, y la alumna crea su cuenta, avisa que falta, reserva 
   await expect(ella.getByText("Avisaste que no vas")).toBeVisible();
 
   const poner = ella.getByRole("button", { name: /^Poner alerta/ });
-  while (!(await poner.count())) await ella.getByRole("button", { name: "Ver más" }).click();
+  await ella.getByRole("link", { name: "Elegir horario" }).click();
+  await expect(ella.getByRole("heading", { name: "Reservar" })).toBeVisible();
+  const dias = ella.getByRole("group", { name: "Qué día" }).getByRole("button");
+  for (let i = 0; !(await poner.count()); i++) await dias.nth(i).click();
   await poner.first().click();
   await expect(ella.getByText("Alerta puesta.", { exact: false })).toBeVisible();
   await expect(ella.getByRole("button", { name: /^Sacar alerta/ })).toHaveCount(1);
   await revisar(ella, "mis clases");
+  await ella.getByRole("button", { name: /con lugar para vos$/ }).first().click();
   await ella.getByRole("button", { name: /^Reservar/ }).first().click();
   await expect(ella.getByText(/Listo, el lugar es tuyo\. Te esperan el/)).toBeVisible();
+  await expect(ella.getByText("Ya vas", { exact: false }).first()).toBeVisible();
+  await ella.goto("/mi");
   await expect(ella.getByText("Recuperás una clase", { exact: false })).toBeVisible();
 
   // Con la cuenta de alumna no se entra al panel del estudio.
@@ -261,6 +267,7 @@ test("la dueña la invita, y la alumna crea su cuenta, avisa que falta, reserva 
   await expect(ella.getByText("lucia@prueba.test", { exact: false })).toBeVisible();
   await crear(null, "otra-clave-de-lucia");
   await expect(ella.getByRole("heading", { name: "Hola, Lucía" })).toBeVisible();
+  await ella.getByRole("link", { name: "Mi perfil" }).click();
   await ella.getByRole("button", { name: "Salir" }).click();
   await expect(ella).toHaveURL(/ingresar/);
   const entrar = async (clave: string) => {

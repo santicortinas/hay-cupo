@@ -3,7 +3,7 @@ import { startTransition, use, useActionState, useRef } from "react";
 import { clavePropia } from "@/lib/acciones";
 import { Avisar } from "./Avisos";
 
-export function CambiarClave() {
+export function CambiarClave({ alumna }: { alumna?: boolean }) {
   const avisar = use(Avisar);
   const form = useRef<HTMLFormElement>(null);
   const [error, enviar, enviando] = useActionState(async (_: string, datos: FormData) => {
@@ -18,7 +18,8 @@ export function CambiarClave() {
       body: JSON.stringify({ currentPassword: datos.get("actual"), newPassword: nueva, revokeOtherSessions: true }),
     }).catch(() => null);
     if (r?.ok) {
-      await clavePropia();
+      // Solo las profes empiezan con una provisoria.
+      if (!alumna) await clavePropia();
       form.current?.reset();
       avisar("Cambiaste la contraseña.");
       return "";

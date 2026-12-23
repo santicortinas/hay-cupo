@@ -4,10 +4,11 @@ import { Fragment, type ReactNode, ViewTransition } from "react";
 import { Accion } from "@/componentes/Accion";
 import { Avisos } from "@/componentes/Avisos";
 import { CambiarClave } from "@/componentes/CambiarClave";
+import { FichaProfe } from "@/componentes/FichaProfe";
 import { Profes } from "@/componentes/Profes";
 import { Tema } from "@/componentes/Tema";
 import { cobrarPausa, guardarPlanAlumna, guardarReglas, olvidarAlumna } from "@/lib/acciones";
-import { leerBorradas, leerCobros, leerPlanes, leerProfes, leerReglas } from "@/lib/consultas";
+import { leerBorradas, leerCobros, leerMiFicha, leerPlanes, leerProfes, leerReglas } from "@/lib/consultas";
 import { DEMO } from "@/lib/demo";
 import { enPesos, pesos } from "@/lib/formato";
 import { exigirMiembro } from "@/lib/ingreso";
@@ -48,6 +49,7 @@ export default async function Cuenta() {
   const [reglas, profes, cobros, planes, borradas] = duena
     ? await Promise.all([leerReglas(usuarioId), leerProfes(usuarioId), leerCobros(usuarioId), leerPlanes(usuarioId), leerBorradas(usuarioId)])
     : [undefined, [], undefined, undefined, []];
+  const miFicha = duena ? undefined : await leerMiFicha(usuarioId);
   const otras = profes.filter((p) => !p.duena);
   // Lo que muestra cada formulario: si al guardar ya es otra cosa, la base no lo pisa (sin_cambios).
   const deReglas = reglas && [reglas.horas, reglas.dias, reglas.max].join("|");
@@ -126,10 +128,24 @@ export default async function Cuenta() {
                   <small>Editar la página de tu estudio, el logo y el color</small>
                 </span>
               </Link>
+              <Link className="ajuste" href="/panel/novedades">
+                <span className="quien">
+                  <strong>Novedades y opiniones</strong>
+                  <small>Avisos en la app de las alumnas, qué llevar y qué opinan de las clases</small>
+                </span>
+              </Link>
             </Grupo>
             <Grupo titulo="Equipo y datos">
               <Ajuste titulo="Profes" detalle={otras.length === 0 ? "Todavía no hay" : otras.map((p) => p.nombre).join(", ")}>
               <Profes profes={otras} />
+              </Ajuste>
+              <Ajuste titulo="Cómo se presentan" detalle="La foto y la frase de cada profe, para las alumnas">
+              {profes.map((p) => (
+                <section key={p.id} aria-label={`Presentación de ${p.nombre}`}>
+                  <h4>{p.nombre}</h4>
+                  <FichaProfe key={`${p.foto}|${p.frase}`} p={p} />
+                </section>
+              ))}
               </Ajuste>
               <Ajuste titulo="Descargar datos" detalle="Alumnas y cuotas, para Excel">
               <p>Archivos para abrir en Excel. Tienen datos personales: cuidá con quién los compartís.</p>
@@ -175,6 +191,11 @@ export default async function Cuenta() {
             </>
           )}
             <Grupo titulo="Tu cuenta">
+              {miFicha && (
+              <Ajuste titulo="Cómo te ven las alumnas" detalle={miFicha.frase ?? "Tu foto y una frase"}>
+              <FichaProfe key={`${miFicha.foto}|${miFicha.frase}`} p={miFicha} />
+              </Ajuste>
+              )}
               <Ajuste titulo="Colores de la pantalla" detalle="Claro, oscuro o como el dispositivo">
               <Tema />
               </Ajuste>

@@ -265,9 +265,13 @@ test("la alumna pide la baja desde su app y la dueña la confirma en la ficha", 
   await ella.getByLabel(/ontraseña/).first().fill("clave-de-olivia");
   await ella.getByRole("button", { name: "Crear mi cuenta" }).click();
   const pedir = async () => {
+    await expect(ella.getByRole("link", { name: "Mi perfil" })).toBeVisible();
+    await ella.goto("/mi/perfil");
     await ella.locator("summary", { hasText: "Quiero dejar el estudio" }).click();
     await fotos(ella, "pedir");
     await ella.getByRole("button", { name: "Sí, pedir la baja" }).click();
+    await expect(ella.getByText("Listo, le avisamos a tu estudio.")).toBeVisible();
+    await ella.goto("/mi");
     await expect(ella.getByText(/Pediste dejar el estudio el/)).toBeVisible();
   };
   await pedir();

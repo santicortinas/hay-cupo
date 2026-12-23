@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { DEMO } from "@/lib/demo";
 import { leerMarca, leerSinVer } from "@/lib/alumna";
@@ -7,7 +8,7 @@ import { Campana } from "./Campana";
 import { PestanasAlumna } from "./PestanasAlumna";
 import { Salir } from "./Salir";
 
-/** El marco de las tres pestañas de la alumna. */
+/** El marco de las pantallas de la alumna. */
 export async function PantallaAlumna({ p, titulo, children }: { p: Progreso; titulo: string; children: ReactNode }) {
   const [marca, sinVer] = await Promise.all([leerMarca(), leerSinVer()]);
   return (
@@ -19,7 +20,12 @@ export async function PantallaAlumna({ p, titulo, children }: { p: Progreso; tit
         </p>
         <div className="cuenta">
           <Campana sinVer={sinVer} href="/mi/avisos" />
-          <Salir />
+          <Link href="/mi/perfil" className="salir campana">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0" />
+            </svg>
+            <span className="oculto">Mi perfil</span>
+          </Link>
         </div>
       </header>
       <PestanasAlumna plan={p.vePlan} />

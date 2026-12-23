@@ -1,14 +1,14 @@
 "use client";
 import { useState } from "react";
 
-export function Salir() {
+export function Salir({ className = "salir" }: { className?: string }) {
   const [error, setError] = useState(false);
   return (
     <>
     <small role="alert" className="salir-error">{error && "No pudimos cerrar la sesión. Revisá tu conexión."}</small>
     <button
       type="button"
-      className="salir"
+      className={className}
       onClick={async () => {
         setError(false);
         const ok = await fetch("/api/auth/sign-out", { method: "POST" }).then((r) => r.ok, () => false);

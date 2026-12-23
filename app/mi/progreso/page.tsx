@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Compartir } from "@/componentes/Compartir";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { leerProgreso } from "@/lib/alumna";
 import { diaSemana, diaYMes, fecha } from "@/lib/formato";
@@ -17,6 +19,15 @@ export default async function MiProgreso() {
     return { mes, n: (meses.get(mes) ?? []).filter(fuiste).length };
   });
   const mayor = Math.max(...barras.map((b) => b.n));
+  const ultimo = p.hitos.at(-1)?.n;
+  // Las del último mes a las que fue, una vez cada horario.
+  const repetibles = new Set<string>();
+  const horarios = new Set<string>();
+  for (const c of [...meses.values()][0] ?? []) {
+    const cual = `${diaSemana(c.fecha)} ${c.hora}`;
+    if (fuiste(c) && !horarios.has(cual)) repetibles.add(c.id);
+    if (fuiste(c)) horarios.add(cual);
+  }
   const dadas = p.historial.filter((c) => !c.cancelada).length;
   const fui = p.historial.filter(fuiste).length;
   return (
@@ -58,6 +69,7 @@ export default async function MiProgreso() {
             <li key={h.n}>
               <strong>{h.n} clases</strong>
               <small>{fecha(h.fecha, { day: "numeric", month: "long", year: "numeric" })}</small>
+              {h.n === ultimo && <Compartir texto={`Llegué a ${h.n} clases en ${p.estudio}.`}>Compartir</Compartir>}
             </li>
           ))}
           <li className="falta">
@@ -85,6 +97,11 @@ export default async function MiProgreso() {
                     <span>
                       {diaSemana(c.fecha)} {diaYMes(c.fecha)}, {c.hora}
                       <small>Con {c.profe}</small>
+                      {repetibles.has(c.id) && (
+                        <Link className="enlace" href={`/mi/reservar?dia=${encodeURIComponent(diaSemana(c.fecha))}&hora=${c.hora}`}>
+                          Reservar de nuevo<span className="oculto"> los {diaSemana(c.fecha).toLowerCase()} a las {c.hora}</span>
+                        </Link>
+                      )}
                     </span>
                     <small>{c.cancelada ? "Cancelada" : c.falta ? "Faltaste" : c.recupera ? "Recuperaste" : "Fuiste"}</small>
                   </li>

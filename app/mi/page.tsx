@@ -1,22 +1,20 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Accion } from "@/componentes/Accion";
-import { AvisosCelular, PonerEnInicio } from "@/componentes/AvisosCelular";
-import { LugaresParaRecuperar } from "@/componentes/LugaresParaRecuperar";
+import { DetalleClase } from "@/componentes/DetalleClase";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { Reservar } from "@/componentes/Reservar";
-import { Tema } from "@/componentes/Tema";
-import { avisarFalta, pedirBaja } from "@/lib/acciones-alumna";
-import { leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
-import { CLAVE_AVISOS } from "@/lib/avisos";
-import { diaSemana, diaYMes, enSueltas, fecha, LIBRE } from "@/lib/formato";
+import { avisarFalta, opinar, pedirBaja } from "@/lib/acciones-alumna";
+import { leerEstudio, leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
+import { diaSemana, diaYMes, enSueltas, fecha, LIBRE, PUNTAJES } from "@/lib/formato";
 
-export const metadata: Metadata = { title: "Mis clases", robots: { index: false } };
+export const metadata: Metadata = { title: "Inicio", robots: { index: false } };
 
 export default async function MisClases() {
   const progreso = await leerProgreso();
   const p = progreso && (await leerPanel());
   if (!p) return <NoEsAlumna />;
-  const marca = await leerMarca();
+  const [marca, estudio] = await Promise.all([leerMarca(), leerEstudio()]);
   const cuando = (c: { fecha: string; hora: string }) => `${diaSemana(c.fecha)} ${diaYMes(c.fecha)}, ${c.hora}`;
   const liberadas = p.opciones.filter((o) => o.alerta && o.libre);
   const horas = p.horas === 1 ? "1 hora" : `${p.horas} horas`;
@@ -32,6 +30,29 @@ export default async function MisClases() {
   const puedeEsteMes = p.opciones.some((o) => o.libre && esteMes(o.fecha));
   /** Si al devolver la clase de ese día le queda lugar en su plan. */
   const puedeOtra = (f: string) => !p.frenada && !!p.plan && (esteMes(f) ? p.plan.usadas : p.plan.proximo) <= p.plan.clases;
+  const resto = p.clases.filter((c) => c !== proxima);
+  const deQue = (c: (typeof p.clases)[number]) => (c.delPlan ? ". De tu plan del mes" : !c.recupera ? "" : c.suelta ? ". Clase suelta" : ". Recuperás una clase");
+  const noPuedoIr = (c: (typeof p.clases)[number]) => (
+    <Accion
+      accion={avisarFalta}
+      ocultos={c.delPlan ? { lugar: c.lugar, plan: p.plan ? "si" : "antes" } : { lugar: c.lugar }}
+      boton={<>No puedo ir<span className="oculto"> el {cuando(c)}</span></>}
+      confirmar="Sí, avisar que no voy"
+    >
+      <p>
+        {c.delPlan
+          ? c.aTiempo
+            ? !p.plan
+              ? "La reservaste con tu plan anterior. Avisanos igual y hablá con tu estudio por esta clase."
+              : `Estás a tiempo: la clase vuelve a tu plan${puedeOtra(c.fecha) ? " y podés reservar otra del mismo mes" : ""}.`
+            : `Falta menos de ${horas}, así que cuenta como usada. Igual avisá: otra puede usar tu lugar.`
+          : c.aTiempo
+          ? `Estás a tiempo: ${p.frenada ? "la clase te queda para recuperar, pero tus reservas están congeladas. Para usarla, hablá con tu estudio." : "vas a poder recuperar esta clase otro día."} Tu lugar queda libre para otra.`
+          : `Falta menos de ${horas}, así que no la vas a poder recuperar. Igual avisá: otra puede usar tu lugar.`}
+      </p>
+      <p>Después no lo podés deshacer desde acá.</p>
+    </Accion>
+  );
   return (
     <PantallaAlumna p={progreso} titulo={`Hola, ${p.nombre.split(" ")[0]}`}>
         {(proxima || total > 0) && (
@@ -42,8 +63,20 @@ export default async function MisClases() {
                 <strong className="grande">
                   {dias === 0 ? "Hoy" : dias === 1 ? "Mañana" : `${diaSemana(proxima.fecha)} ${diaYMes(proxima.fecha)}`}, {proxima.hora}
                 </strong>
-                Con {proxima.profe}
+                Con {proxima.profe}{deQue(proxima)}
               </p>
+            )}
+            {proxima && (
+              <div className="botones de-la-proxima">
+                {noPuedoIr(proxima)}
+                <DetalleClase
+                  id="t-proxima" className="boton suave" fecha={proxima.fecha} hora={proxima.hora} profe={estudio?.profes.find((x) => x.nombre === proxima.profe)}
+                  horas={p.horas} queLlevar={estudio?.queLlevar ?? null} direccion={marca?.direccion}
+                >
+                  Ver la clase
+                </DetalleClase>
+                <a className="boton suave" href={`/mi/calendario/${proxima.lugar}`}>Agregar al calendario</a>
+              </div>
             )}
             {total > 0 && (
               <div className="del-mes">
@@ -101,10 +134,46 @@ export default async function MisClases() {
             <Reservar o={o} />
           </section>
         ))}
+        {!!estudio?.novedades.length && (
+          <section className="seccion" aria-labelledby="t-novedades">
+            <h2 id="t-novedades">Novedades de tu estudio</h2>
+            <div className="tarjeta novedades">
+              {estudio.novedades.map((n) => <p key={n} className="con-saltos">{n}</p>)}
+            </div>
+          </section>
+        )}
+        {estudio?.opinar && (
+          <details className="tarjeta-ajustes opinar" key={estudio.opinar.lugar}>
+            <summary className="ajuste">
+              <span className="quien">
+                <strong>¿Cómo estuvo tu última clase?</strong>
+                <small>{cuando(estudio.opinar)}, con {estudio.opinar.profe}</small>
+              </span>
+            </summary>
+            <div className="ajuste-abierto">
+              <Accion accion={opinar} ocultos={{ lugar: estudio.opinar.lugar }} boton="Mandar opinión">
+                <fieldset className="grupo">
+                  <legend>La clase fue</legend>
+                  {PUNTAJES.map((nombre, i) => (
+                    <label key={nombre} className="opcion">
+                      <input type="radio" name="puntaje" value={i + 1} required />
+                      {nombre}
+                    </label>
+                  ))}
+                </fieldset>
+                <label>
+                  ¿Querés contar algo más? (opcional)
+                  <textarea name="texto" maxLength={300} rows={3} />
+                  <small>La lee solo la dueña, con tu nombre. No escribas datos de salud.</small>
+                </label>
+              </Accion>
+            </div>
+          </details>
+        )}
         <section className="seccion" aria-labelledby="t-clases">
           <h2 id="t-clases">Tus próximas clases</h2>
-          {p.clases.length === 0 && <p>No tenés clases en las próximas cuatro semanas.</p>}
-          {[p.clases.slice(0, 4), p.clases.slice(4)].map((grupo, i) => {
+          {resto.length === 0 && <p>{proxima ? "No tenés otras clases" : "No tenés clases"} en las próximas cuatro semanas.</p>}
+          {[resto.slice(0, 4), resto.slice(4)].map((grupo, i) => {
             const lista = (
           <ul className="mis-clases">
             {grupo.map((c) => (
@@ -112,9 +181,7 @@ export default async function MisClases() {
                 <span className="quien">
                   <strong className={c.cancelada || c.falta ? "anulado" : undefined}>{diaSemana(c.fecha)} {diaYMes(c.fecha)}</strong>
                   <small>
-                    {c.hora}, con {c.profe}
-                    {c.recupera && (c.suelta ? ". Clase suelta" : ". Recuperás una clase")}
-                    {c.delPlan && ". De tu plan del mes"}
+                    {c.hora}, con {c.profe}{deQue(c)}
                   </small>
                 </span>
                 {c.cancelada ? (
@@ -125,25 +192,7 @@ export default async function MisClases() {
                     <small>{c.cubierta ? "Ya estaba cubierto por tu pausa. Te dimos una clase para recuperar." : "Si fue un error, escribile a tu estudio."}</small>
                   </span>
                 ) : (
-                  <Accion
-                    accion={avisarFalta}
-                    ocultos={c.delPlan ? { lugar: c.lugar, plan: p.plan ? "si" : "antes" } : { lugar: c.lugar }}
-                    boton={<>No puedo ir<span className="oculto"> el {cuando(c)}</span></>}
-                    confirmar="Sí, avisar que no voy"
-                  >
-                    <p>
-                      {c.delPlan
-                        ? c.aTiempo
-                          ? !p.plan
-                            ? "La reservaste con tu plan anterior. Avisanos igual y hablá con tu estudio por esta clase."
-                            : `Estás a tiempo: la clase vuelve a tu plan${puedeOtra(c.fecha) ? " y podés reservar otra del mismo mes" : ""}.`
-                          : `Falta menos de ${horas}, así que cuenta como usada. Igual avisá: otra puede usar tu lugar.`
-                        : c.aTiempo
-                        ? `Estás a tiempo: ${p.frenada ? "la clase te queda para recuperar, pero tus reservas están congeladas. Para usarla, hablá con tu estudio." : "vas a poder recuperar esta clase otro día."} Tu lugar queda libre para otra.`
-                        : `Falta menos de ${horas}, así que no la vas a poder recuperar. Igual avisá: otra puede usar tu lugar.`}
-                    </p>
-                    <p>Después no lo podés deshacer desde acá.</p>
-                  </Accion>
+                  noPuedoIr(c)
                 )}
               </li>
             ))}
@@ -158,81 +207,23 @@ export default async function MisClases() {
             );
           })}
         </section>
-        <section className="seccion" aria-labelledby="t-recuperar">
-          <h2 id="t-recuperar">{p.plan || s > 0 ? "Reservar una clase" : "Para recuperar"}</h2>
-          {libre && <p>Tenés pase libre: reservá todas las que quieras, de este mes y del que viene.</p>}
-          {p.plan && !libre && (
+        {n + s > 0 && !p.frenada && (
+          <section className="tarjeta para-usar" aria-label="Clases para reservar">
             <p>
-              Tu plan es de {p.plan.clases === 1 ? "1 clase" : `${p.plan.clases} clases`} por mes. Este mes {p.plan.usadas === 0 ? "no usaste ninguna" : `usaste o reservaste ${p.plan.usadas}`}
-              {p.plan.proximo > 0 && `, y del próximo reservaste ${p.plan.proximo}`}. Las que no uses no pasan al mes siguiente.
+              <strong>{n > 0 ? `Tenés ${n === 1 ? "1 clase" : `${n} clases`} para recuperar` : `Te ${s === 1 ? "queda" : "quedan"} ${enSueltas(s)}`}</strong>
+              {(n || s) === 1 ? "Hasta" : "La primera vence"} el {diaYMes((n ? p.recuperar : p.sueltas)[0])}.
             </p>
-          )}
-          {p.plan && !p.frenada && p.plan.usadas >= p.plan.clases && <p className="nota">Ya usaste o reservaste todas las de este mes. Lo que reserves ahora sale de tu plan del mes que viene.</p>}
-          {p.frenada && <p>Tus reservas están congeladas. Para volver a reservar, hablá con tu estudio.</p>}
-          {s > 0 && (
-            <p>
-              <strong>Te {s === 1 ? "queda" : "quedan"} {enSueltas(s)}, {s === 1 ? "hasta" : "y la primera vence"} el {diaYMes(p.sueltas[0])}.</strong>
-              {(p.plan || n > 0) && " Se usan al final, después de lo demás."}
-            </p>
-          )}
-          {n === 0 && (p.plan || s > 0) ? (
-            !p.frenada && <LugaresParaRecuperar opciones={p.opciones} hoy={progreso.hoy} />
-          ) : n === 0 ? (
-            <p>No tenés clases para recuperar. Si avisás con {horas} o más que no podés ir, la clase aparece acá.</p>
-          ) : (
-            <>
-              <p>
-                <strong>{n === 1 ? "Tenés 1 clase para recuperar, hasta" : `Tenés ${n} clases para recuperar. La primera vence`} el {diaYMes(p.recuperar[0])}.</strong>
-              </p>
-              <p className="nota">Hay un máximo de recuperaciones por mes: al llegar, ese mes ya no aparece.</p>
-              {!p.frenada && <LugaresParaRecuperar opciones={p.opciones} hoy={progreso.hoy} />}
-            </>
-          )}
-        </section>
-        {(marca?.direccion || marca?.whatsapp) && (
-          <section className="seccion contacto" aria-labelledby="t-contacto">
-            <h2 id="t-contacto">Tu estudio</h2>
-            <div className="tarjeta">
-            {marca.direccion && <p>{marca.direccion}</p>}
-            <div className="botones">
-            {marca.direccion && (
-                <a className="boton suave" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(marca.direccion)}`} target="_blank" rel="noopener noreferrer">
-                  Ver en el mapa
-                </a>
-            )}
-            {marca.whatsapp && (
-              <a className="boton suave" href={`https://wa.me/${marca.whatsapp.slice(1)}`} target="_blank" rel="noopener noreferrer">
-                Escribirle al estudio
-              </a>
-            )}
-            </div>
-            </div>
+            <Link className="boton" href="/mi/reservar">Elegir horario</Link>
           </section>
         )}
-        <section className="seccion" aria-labelledby="t-pantalla">
-          <h2 id="t-pantalla">Avisos y pantalla</h2>
-          <div className="tarjeta-ajustes">
-            {CLAVE_AVISOS && <AvisosCelular clave={CLAVE_AVISOS}>Te recordamos tu clase el día antes, y te avisamos si se cancela o si se libera un lugar en una clase con alerta.</AvisosCelular>}
-            <PonerEnInicio />
-            <details>
-              <summary className="ajuste">
-                <span className="quien">
-                  <h3>Colores de la pantalla</h3>
-                  <small>Claro, oscuro o como el dispositivo</small>
-                </span>
-              </summary>
-              <div className="ajuste-abierto">
-                <Tema />
-              </div>
-            </details>
-          </div>
-        </section>
-        {!p.baja && (
-          <section className="seccion" aria-label="Dejar el estudio">
-            <Accion accion={pedirBaja} ocultos={{ pedir: "si" }} boton="Quiero dejar el estudio" confirmar="Sí, pedir la baja">
-              <p>Le avisamos a tu estudio y ellos la confirman. Hasta entonces seguís teniendo tu lugar y tu cuota.</p>
-              <p>Si es por un tiempo, pediles una pausa.</p>
-            </Accion>
+        {estudio?.invitar && (
+          <section className="seccion" aria-labelledby="t-invitar">
+            <h2 id="t-invitar">Invitá a una amiga</h2>
+            <p>Mandale la página de tu estudio para que pida su clase de prueba.</p>
+            <a className="boton suave" target="_blank" rel="noopener noreferrer"
+              href={`https://wa.me/?text=${encodeURIComponent(`Hola! Voy a ${p.estudio} y podés venir a una clase de prueba. Mirá los horarios acá: ${process.env.BETTER_AUTH_URL}/${estudio.invitar}`)}`}>
+              Invitar por WhatsApp
+            </a>
           </section>
         )}
     </PantallaAlumna>

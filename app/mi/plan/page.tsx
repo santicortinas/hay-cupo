@@ -1,24 +1,48 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Copiar } from "@/componentes/Copiar";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
-import { leerMarca, leerPlan, leerProgreso } from "@/lib/alumna";
-import { diaYMes, enDias, fecha, pesos } from "@/lib/formato";
+import { leerMarca, leerPanel, leerPlan, leerProgreso } from "@/lib/alumna";
+import { diaYMes, enDias, fecha, LIBRE, pesos } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Mi plan", robots: { index: false } };
 
 export default async function MiPlan() {
   const p = await leerProgreso();
   if (!p) return <NoEsAlumna />;
-  const plan = await leerPlan();
+  const [plan, panel] = await Promise.all([leerPlan(), leerPanel()]);
   if (!plan) redirect("/mi");
   const debe = plan.cuotas.filter((q) => q.pagado < q.monto);
+  const quedan: [string, string, string][] = [];
+  if (panel?.plan) {
+    const { clases, usadas } = panel.plan;
+    quedan.push(clases === LIBRE
+      ? ["Pase libre", "Sin tope", "Reservá las que quieras"]
+      : ["Clases de este mes", `${Math.max(0, clases - usadas)} de ${clases}`, "Las que no uses no pasan al mes siguiente"]);
+  }
+  const vence = (fechas: string[]) => `${fechas.length === 1 ? "Vence" : "La primera vence"} el ${diaYMes(fechas[0])}`;
+  if (panel?.recuperar.length) quedan.push(["Para recuperar", String(panel.recuperar.length), vence(panel.recuperar)]);
+  if (panel?.sueltas.length) quedan.push(["Clases sueltas", String(panel.sueltas.length), vence(panel.sueltas)]);
   const mes = (iso: string) => fecha(iso, { month: "long", year: "numeric" });
   const whatsapp = (await leerMarca())?.whatsapp;
   const conPlan = plan.planes.some((x) => x.suyo);
   const cambio = whatsapp && `https://wa.me/${whatsapp.slice(1)}?text=${encodeURIComponent(`Hola! Soy ${p.nombre}. ${conPlan ? "Quiero cambiar de plan" : "Quiero elegir un plan"}.`)}`;
   return (
     <PantallaAlumna p={p} titulo="Mi plan">
+      {quedan.length > 0 && (
+        <section className="tarjeta" aria-label="Lo que te queda">
+          <dl className="te-queda">
+            {quedan.map(([que, cuanto, hasta]) => (
+              <div key={que}>
+                <dt>{que}<small>{hasta}</small></dt>
+                <dd>{cuanto}</dd>
+              </div>
+            ))}
+          </dl>
+          {!panel?.frenada && <Link className="boton suave" href="/mi/reservar">Reservar</Link>}
+        </section>
+      )}
       <section className="tarjeta" aria-label="Tu cuota">
         {debe.length ? (
           debe.map((q, i) => (

@@ -15,7 +15,7 @@ export default async function PaginaAvisos() {
       <ListaAvisos avisos={await leerAvisos()} alumna />
       {CLAVE_AVISOS && (
         <p className="nota">
-          Para que te lleguen al celular, activalos en <Link href="/mi#t-pantalla">Clases, en Avisos y pantalla</Link>.
+          Para que te lleguen al celular, activalos en <Link href="/mi/perfil#t-pantalla">tu perfil, en Avisos y pantalla</Link>.
         </p>
       )}
     </PantallaAlumna>

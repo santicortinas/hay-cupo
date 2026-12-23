@@ -3,7 +3,7 @@ import { Client } from "pg";
 
 const TABLAS = [
   "estudios", "miembros", "alumnas", "contactos", "horarios", "fijas",
-  "clases", "lugares", "recuperaciones", "pausas", "cambios", "cuotas", "pagos", "cobros", "cambios_cuota", "paginas", "planes", "planes_alumna", "bajas",
+  "clases", "lugares", "recuperaciones", "pausas", "cambios", "cuotas", "pagos", "cobros", "cambios_cuota", "paginas", "planes", "planes_alumna", "bajas", "novedades", "opiniones",
 ];
 
 let admin: Client;

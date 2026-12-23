@@ -21,7 +21,8 @@ grant execute on function vaciar_demo() to hc_demo;
 grant execute on function hoy(), mi_id(), pausar_alumna(uuid, date, date), cobrar_pausa(boolean),
   guardar_plan(uuid, text, text, integer, integer, integer, integer, integer), poner_plan(uuid, uuid, integer),
   crear_cuotas(date), guardar_pagina(boolean, text, text, text, text, boolean), guardar_plan_alumna(boolean, text),
-  guardar_prueba(boolean, text), guardar_pregunta(uuid, text, text) to hc_demo;
+  guardar_prueba(boolean, text), guardar_pregunta(uuid, text, text),
+  guardar_que_llevar(text), agregar_novedad(text, date), guardar_ficha_profe(uuid, text, bytea, boolean) to hc_demo;
 
 grant usage on schema auth to hc_demo;
 grant select ("id", "email") on auth."user" to hc_demo;

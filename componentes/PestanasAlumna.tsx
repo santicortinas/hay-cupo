@@ -3,7 +3,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const ITEMS = [
-  { texto: "Clases", href: "/mi", d: "M4 5h16v15H4zM4 10h16M8 3v4M16 3v4" },
+  { texto: "Inicio", href: "/mi", d: "M4 11l8-7 8 7v9h-5v-6H9v6H4z" },
+  { texto: "Reservar", href: "/mi/reservar", d: "M4 5h16v15H4zM4 10h16M8 3v4M16 3v4" },
   { texto: "Mi progreso", href: "/mi/progreso", d: "M5 20v-6M12 20V9M19 20V4" },
   { texto: "Mi plan", href: "/mi/plan", d: "M3 6h18v12H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6.5 9.5v5M17.5 9.5v5" },
 ];

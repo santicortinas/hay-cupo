@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { comoUsuario } from "./base";
 import { reiniciarDemo } from "./demo";
-import type { AvisoGuardado, MarcaEstudio, PanelAlumna, Plan, Progreso } from "./formato";
+import type { AvisoGuardado, ClaseAgenda, EstudioAlumna, MarcaEstudio, PanelAlumna, Plan, Progreso } from "./formato";
 import { auth, pedirIngreso } from "./ingreso";
 
 /** En la base va la huella de la invitación: con una copia de la base no se puede usar. */
@@ -17,7 +17,7 @@ export const exigirSesion = cache(async () => {
 });
 
 /** null: la cuenta existe, pero no es de una alumna o ya no tiene acceso. */
-async function leer<T>(funcion: "alumna_panel" | "alumna_progreso" | "alumna_plan"): Promise<T | null> {
+async function leer<T>(funcion: "alumna_panel" | "alumna_progreso" | "alumna_plan" | "alumna_agenda" | "alumna_estudio"): Promise<T | null> {
   const usuario = await exigirSesion();
   await reiniciarDemo();
   try {
@@ -35,6 +35,9 @@ export async function leerPanel() {
 export const leerProgreso = () => leer<Progreso>("alumna_progreso");
 /** null también si el estudio eligió no mostrar cuotas ni precios. */
 export const leerPlan = () => leer<Plan>("alumna_plan");
+
+export const leerAgenda = () => leer<ClaseAgenda[]>("alumna_agenda");
+export const leerEstudio = () => leer<EstudioAlumna>("alumna_estudio");
 
 export const leerMarca = cache(async () =>
   comoUsuario(await exigirSesion(), async (db) => (await db.query<{ m: MarcaEstudio }>("select mi_marca() as m")).rows[0].m));
