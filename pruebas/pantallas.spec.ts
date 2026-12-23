@@ -36,20 +36,36 @@ test("la profe no tiene Cuotas ni recuperaciones en su menú", async ({ page }) 
   await ingresar(page, "belen@aljibe.test");
   await expect(page.getByRole("link", { name: "Semana", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Cuotas" })).toHaveCount(0);
-  await expect(page.getByText("Para recuperar")).toHaveCount(0);
+  await expect(page.getByText(/Para resolver|para recuperar|se le vence/i)).toHaveCount(0);
 });
 
-test("en celular, Hoy muestra arriba cuántas clases hay para recuperar", async ({ page }) => {
+test("en celular, Hoy muestra la próxima clase con el salón, y abajo lo que hay para resolver", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await ingresar(page, "duena@aljibe.test");
-  const atajo = page.getByRole("link", { name: /^\d+ para recuperar$/ });
-  await expect(atajo).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Para resolver" })).toBeVisible();
   const menu = (await page.getByRole("navigation", { name: "Principal" }).boundingBox())!;
   expect(menu.y + menu.height).toBe(812);
-  const cantidad = Number((await atajo.innerText()).match(/\d+/)![0]);
-  await expect(page.locator("#recuperan li")).toHaveCount(cantidad);
-  await atajo.click();
-  await expect(page.getByRole("heading", { name: "Para recuperar" })).toBeInViewport();
+  await expect(page.getByRole("link", { name: /tienen? la cuota vencida/ })).toContainText("Faltan $");
+  // Según la hora puede no quedar ninguna clase. Si queda, se ve entera sin bajar.
+  const proxima = page.locator(".proxima");
+  if (await proxima.count()) {
+    await expect(proxima.locator(".salon > li").first()).toBeInViewport();
+    await expect(proxima.locator(".salon > li")).toHaveCount(6);
+  } else await expect(page.getByRole("link", { name: "Ver la semana" })).toBeVisible();
+});
+
+test("a quien se le vence una clase se le proponen lugares, con el mensaje listo y anotándola ahí mismo", async ({ page }) => {
+  await ingresar(page, "duena@aljibe.test");
+  const vera = page.locator(".propuesta").filter({ hasText: "A Vera T. se le vence una clase" });
+  await expect(vera).toBeVisible();
+  const enlace = await vera.getByRole("link", { name: "Ofrecérselos por WhatsApp" }).getAttribute("href");
+  expect(decodeURIComponent(enlace!)).toMatch(/Hola Vera! Tenés una clase para recuperar hasta el .+Hay lugar en:/s);
+  await vera.getByRole("button", { name: /^Anotar a Vera T\./ }).last().click();
+  // Tocar un horario no anota a nadie: hay que confirmarlo.
+  await expect(vera).toHaveCount(1);
+  await page.getByRole("dialog").getByRole("button", { name: "Anotarla en esta clase" }).click();
+  await expect(page.getByText(/Listo: Vera T\. viene el .+, en la cama \d/).filter({ visible: true }).first()).toBeVisible();
+  await expect(vera).toHaveCount(0);
 });
 
 test("una contraseña equivocada avisa, y muchos intentos se frenan", async ({ page }) => {
@@ -158,10 +174,8 @@ test("la dueña carga una falta en el celular, ve los lugares, asigna uno y tien
 
 test("desde Hoy se busca lugar, y el aviso queda aunque la fila desaparezca", async ({ page }) => {
   await ingresar(page, "duena@aljibe.test");
-  const filas = page.locator("#recuperan li:has(button)");
-  await expect(filas.first()).toBeVisible();
-  // Vera es la que vence antes: la primera de la lista.
-  await page.getByRole("button", { name: "Buscar lugar para Vera T." }).first().click();
+  await page.locator("summary").filter({ hasText: "para recuperar" }).click();
+  await page.locator(".recuperan").getByRole("button", { name: /^Buscar lugar para / }).first().click();
   const asignar = page.getByRole("dialog").getByRole("button", { name: /^Asignar / }).first();
   await asignar.click();
   await expect(page.getByText(/Listo: .+ viene el .+, en la cama \d/).filter({ visible: true }).first()).toBeVisible();
@@ -200,7 +214,6 @@ test("la lista de alumnas se filtra por lo que hay para resolver", async ({ page
 test("la dueña ocupa un lugar libre con dos toques desde la clase", async ({ page }) => {
   await ingresar(page, "duena@aljibe.test");
   await expect(page).toHaveURL(/panel\/hoy/);
-  await expect(page.getByRole("navigation", { name: "Para resolver" }).getByRole("link")).toHaveCount(3);
   // La primera clase de la semana que viene con lugar y alguien que puede venir.
   const clase = await abrirClase(page, 1, /libre/);
   await clase.getByRole("button", { name: /Libre.*Ocupar/ }).first().click();

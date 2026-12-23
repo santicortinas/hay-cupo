@@ -99,10 +99,10 @@ export function leerPrimerosPasos(usuarioId: string) {
             exists (select from fijas) or exists (select from planes_alumna x join planes p on p.id = x.plan_id where p.clases is not null) as lugares`)).rows[0]);
 }
 
-/** Alumnas con alguna cuota vencida sin pagar del todo. */
+/** Alumnas con alguna cuota vencida sin pagar del todo, y cuánto falta en total. */
 export function contarDeudas(usuarioId: string) {
-  return comoUsuario(usuarioId, async (db) => (await db.query<{ n: number }>(
-    "select count(distinct alumna_id)::int as n from cuotas where vence < hoy() and pagado(id) < monto")).rows[0].n);
+  return comoUsuario(usuarioId, async (db) => (await db.query<{ n: number; falta: number }>(
+    "select count(distinct alumna_id)::int as n, coalesce(sum(monto - p), 0)::int as falta from cuotas cross join lateral (select pagado(id) as p) x where vence < hoy() and p < monto")).rows[0]);
 }
 
 export function leerProfes(usuarioId: string) {

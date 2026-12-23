@@ -6,9 +6,11 @@ import { Camas } from "@/componentes/Camas";
 import { Avisos } from "@/componentes/Avisos";
 import { BuscarLugar } from "@/componentes/BuscarLugar";
 import { Detalle } from "@/componentes/Detalle";
+import { EnCuanto } from "@/componentes/EnCuanto";
+import { Propuesta } from "@/componentes/Propuesta";
 import { VerClase } from "@/componentes/VerClase";
-import { contarDeudas, leerPrimerosPasos, leerProfes, leerRecuperaciones, leerSemana } from "@/lib/consultas";
-import { diaSemana, diaYMes, libres, comoEsta } from "@/lib/formato";
+import { contarDeudas, leerOpciones, leerPrimerosPasos, leerProfes, leerRecuperaciones, leerSemana } from "@/lib/consultas";
+import { diaSemana, diaYMes, libres, comoEsta, pesos } from "@/lib/formato";
 import { exigirMiembro } from "@/lib/ingreso";
 import cama from "./cama.jpg";
 
@@ -21,67 +23,84 @@ export default async function Hoy() {
     leerSemana(usuarioId, 0),
     duena ? leerRecuperaciones(usuarioId) : [],
     duena ? leerProfes(usuarioId) : undefined,
-    duena ? contarDeudas(usuarioId) : 0,
+    duena ? contarDeudas(usuarioId) : { n: 0, falta: 0 },
     duena ? leerPrimerosPasos(usuarioId) : null,
   ]);
   const deHoy = clases.filter((c) => c.fecha === hoy);
   const vienen = deHoy.filter((c) => !c.termino);
   const terminadas = deHoy.filter((c) => c.termino);
-  const total = vienen.filter((c) => !c.empezo && !c.cancelada).reduce((n, c) => n + libres(c), 0);
+  const total = vienen.reduce((n, c) => n + libres(c), 0);
+  const quedan = vienen.filter((c) => !c.cancelada).length;
+  const proxima = vienen.find((c) => !c.cancelada);
+  const despues = vienen.filter((c) => c !== proxima);
 
   if (pasos && !(pasos.horarios && pasos.alumnas && pasos.lugares)) return <PrimerosPasos nombre={nombre} pasos={pasos} />;
+  // Para las que vencen esta semana ya se busca dónde pueden venir.
+  const urgentes = recuperan.filter((r) => r.pronto).slice(0, 3);
+  const propuestas = (await Promise.all(urgentes.map(async (r) => ({ id: r.id, datos: await leerOpciones(usuarioId, r.id) })))).flatMap(({ id, datos }) => (datos ? [{ id, ...datos }] : []));
+  const resto = recuperan.filter((r) => !propuestas.some((x) => x.id === r.id));
   return (
     <ViewTransition>
       <div>
-        <header className="titulo portada-hoy">
-          <div>
-          <p>Hola, {nombre}</p>
+        <header className="titulo">
           <h1>
             {diaSemana(hoy)} {diaYMes(hoy)}
           </h1>
-          {!duena && vienen.length > 0 && (
-            <p>{vienen.length === 1 ? "Te queda 1 clase" : `Quedan ${vienen.length} clases`} por dar hoy.</p>
-          )}
-          </div>
-          <Image src={cama} alt="" preload placeholder="blur" sizes="(min-width: 960px) 320px, 40vw" />
-        </header>
-        {duena && (
-          <nav className="resumen" aria-label="Para resolver">
-            <a href="#clases" className={total ? "libres" : undefined}>
-              <strong>{total}</strong> {total === 1 ? "lugar libre hoy" : "lugares libres hoy"}
-            </a>
-            <a href="#recuperan">
-              <strong>{recuperan.length}</strong> para recuperar
-            </a>
-            <Link href="/panel/cuotas">
-              <strong>{deben}</strong> {deben === 1 ? "tiene la cuota vencida" : "tienen la cuota vencida"}
-            </Link>
-          </nav>
-        )}
-        {duena && (
-          <p className="ir-resumen">
-            <Link href="/panel/resumen">Ver el resumen del mes</Link>
+          <p>
+            Hola, {nombre}.{" "}
+            {quedan > 0 && (
+              <>
+                {quedan === 1 ? "Queda 1 clase" : `Quedan ${quedan} clases`}
+                {duena && total > 0 && <> y <span className="con-lugar">{total === 1 ? "1 lugar libre" : `${total} lugares libres`}</span></>}.
+              </>
+            )}
           </p>
-        )}
+        </header>
         <Avisos>
         <div className={duena ? "hoy" : undefined}>
           <section id="clases" aria-label="Clases que vienen">
-            {vienen.some((c) => c.cambiable) && <p className="ayuda">Tocá a una alumna para cargar su falta.</p>}
-            {vienen.map((c) => (
-              <article key={c.id} className="clase" data-clase>
+            {proxima && (
+              <article className="clase proxima" data-clase>
+                <Image src={cama} alt="" preload placeholder="blur" sizes="(min-width: 960px) 800px, 100vw" />
                 <header>
-                  <h2>{c.hora}</h2>
-                  <p>{c.profe}</p>
-                  <span className={libres(c) ? "hay" : "estado"}>{c.cancelada ? "Cancelada" : comoEsta(c)}</span>
-                  <VerClase clase={c} duena={duena} profes={profes} className="abrir" aria-label={`Ver clase de las ${c.hora}`}>
+                  <div>
+                    <h2>{proxima.hora}</h2>
+                    <p>
+                      Con {proxima.profe}
+                      {!proxima.empezo && <>, <EnCuanto key={proxima.id} inicio={Date.parse(`${proxima.fecha}T${proxima.hora}-03:00`)} ahora={Date.now()} /></>}
+                    </p>
+                  </div>
+                  <span className={libres(proxima) ? "hay" : "estado"}>{comoEsta(proxima)}</span>
+                  <VerClase clase={proxima} duena={duena} profes={profes} className="abrir" aria-label={`Ver clase de las ${proxima.hora}`}>
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="m9 6 6 6-6 6" />
                     </svg>
                   </VerClase>
                 </header>
-                {c.cancelada ? <p className="estado">Motivo: {c.cancelada}</p> : <Camas clase={c} duena={duena} profes={profes} />}
+                <Camas clase={proxima} duena={duena} profes={profes} />
+                {proxima.cambiable && <p className="ayuda">Tocá a una alumna para cargar su falta{duena && libres(proxima) > 0 && ", o un lugar libre para ocuparlo"}.</p>}
               </article>
-            ))}
+            )}
+            {despues.length > 0 && (
+              <section className="despues" aria-labelledby="t-despues">
+                <h2 id="t-despues">{proxima ? "Después" : "Hoy"}</h2>
+                <ul className="tarjeta-ajustes">
+                  {despues.map((c) => (
+                    <li key={c.id}>
+                      <VerClase clase={c} duena={duena} profes={profes} className="renglon">
+                        <span className="quien"><strong>{c.hora}</strong> {c.profe}</span>
+                        {!c.cancelada && (
+                          <span className="mini" aria-hidden="true">
+                            {c.camas.map((k, i) => <i key={i} className={k.estado === "libre" ? "libre" : undefined} />)}
+                          </span>
+                        )}
+                        <span className={c.cancelada || !libres(c) ? "estado" : "con-lugar"}>{c.cancelada ? "Cancelada" : comoEsta(c)}</span>
+                      </VerClase>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {vienen.length === 0 && (
               <div className="vacio">
                 <Image src={cama} alt="" placeholder="blur" sizes="420px" />
@@ -109,33 +128,60 @@ export default async function Hoy() {
             )}
           </section>
           {duena && (
-            <section className="recuperan" id="recuperan" aria-labelledby="titulo-recuperan">
-              <h2 id="titulo-recuperan">Para recuperar</h2>
-              {recuperan.length === 0 && <p>Nadie tiene clases para recuperar. Cuando cargues una falta, aparece acá.</p>}
-              <ul>
-                {recuperan.map((r) => (
-                  <li key={r.id}>
-                    <div>
-                      <strong>{r.nombre}</strong>
-                      {r.falta && <p>{r.cancelada ? "Cancelamos la clase del" : "Falta del"} {diaYMes(r.falta)}</p>}
-                      <p className={r.pronto ? "pronto" : undefined}>
-                        {r.pronto ? "Vence pronto: " : "Vence el "}
-                        {diaYMes(r.vence)}
-                      </p>
-                    </div>
-                    <Detalle
-                      id={`buscar-${r.id}`}
-                      titulo={`Buscar lugar para ${r.nombre}`}
-                      perezoso
-                      className="boton suave"
-                      aria-label={`Buscar lugar para ${r.nombre}`}
-                      contenido={<BuscarLugar recuperacion={r.id} />}
-                    >
-                      Buscar lugar
-                    </Detalle>
+            <section className="resolver" aria-labelledby="t-resolver">
+              <h2 id="t-resolver">Para resolver</h2>
+              {!recuperan.length && !deben.n && <p>Estás al día: nadie debe la cuota ni tiene clases para recuperar.</p>}
+              {(recuperan.length > 0 || deben.n > 0) && (
+              <ul className="tarjeta-ajustes">
+                {propuestas.map((r) => <Propuesta key={r.id} r={r} hoy={hoy} />)}
+                {deben.n > 0 && (
+                  <li>
+                    <Link className="ajuste" href="/panel/cuotas">
+                      <span className="quien">
+                        <strong>{deben.n === 1 ? "1 alumna tiene la cuota vencida" : `${deben.n} alumnas tienen la cuota vencida`}</strong>
+                        <small>Faltan {pesos(deben.falta)}</small>
+                      </span>
+                    </Link>
                   </li>
-                ))}
+                )}
+                {resto.length > 0 && (
+                  <li>
+                    <details>
+                      <summary className="ajuste">
+                        <span className="quien">
+                          <strong>{resto.length}{propuestas.length > 0 && " más"} para recuperar</strong>
+                          <small>{resto.length === 1 ? "Vence" : "La primera vence"} el {diaYMes(resto[0].vence)}</small>
+                        </span>
+                      </summary>
+                      <ul className="recuperan">
+                        {resto.map((r) => (
+                          <li key={r.id}>
+                            <div>
+                              <strong>{r.nombre}</strong>
+                              {r.falta && <p>{r.cancelada ? "Cancelamos la clase del" : "Falta del"} {diaYMes(r.falta)}</p>}
+                              <p className={r.pronto ? "pronto" : undefined}>Vence el {diaYMes(r.vence)}</p>
+                            </div>
+                            <Detalle
+                              id={`buscar-${r.id}`}
+                              titulo={`Buscar lugar para ${r.nombre}`}
+                              perezoso
+                              className="boton suave"
+                              aria-label={`Buscar lugar para ${r.nombre}`}
+                              contenido={<BuscarLugar recuperacion={r.id} />}
+                            >
+                              Buscar lugar
+                            </Detalle>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </li>
+                )}
               </ul>
+              )}
+              <p className="ir-resumen">
+                <Link href="/panel/resumen">Ver el resumen del mes</Link>
+              </p>
             </section>
           )}
         </div>
