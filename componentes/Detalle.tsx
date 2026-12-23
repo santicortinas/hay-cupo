@@ -52,11 +52,13 @@ export function Detalle({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (!abierto) return;
-    const alVolver = () => transformar(dialogo.current!, origen(), () => dialogo.current?.close());
-    addEventListener("popstate", alVolver, { once: true });
+    // Siempre atento: si esperara a que se dibuje, un «atrás» muy rápido no la cerraría.
+    const alVolver = () => {
+      if (dialogo.current?.open) transformar(dialogo.current, origen(), () => dialogo.current?.close());
+    };
+    addEventListener("popstate", alVolver);
     return () => removeEventListener("popstate", alVolver);
-  }, [abierto]);
+  }, []);
   return (
     <>
       <button type="button" {...props} ref={boton} onClick={abrir}>

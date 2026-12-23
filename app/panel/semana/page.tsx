@@ -34,6 +34,7 @@ export default async function PaginaSemana({ searchParams }: PageProps<"/panel/s
             {dias[0].slice(0, 7) === ultimo.slice(0, 7) ? fecha(dias[0], { day: "numeric" }) : diaYMes(dias[0])} al {diaYMes(ultimo)}
           </h1>
           <div className="acciones-titulo">
+          {duena && <Link className="boton suave" href="/panel/calendario">Ver el mes</Link>}
           {duena && (cancelables.length > 0 || cerrados.length > 0) && <CancelarDia cancelables={cancelables} cerrados={cerrados} />}
           <nav aria-label="Cambiar de semana">
             <Link className="boton suave" href={`?semana=${semana - 1}`}>

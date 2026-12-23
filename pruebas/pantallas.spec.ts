@@ -370,3 +370,54 @@ test("la dueña borra una alumna", async ({ page }) => {
   await expect(page.getByText("Alumna borrada.").filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: /Zoe T\./ })).toHaveCount(0);
 });
+
+test("la dueña ve en el calendario del mes los turnos fijos y los lugares libres, y da uno; la profe no lo ve", async ({ page, browser }) => {
+  const admin = new Client({ connectionString: process.env.BASE_ADMIN_URL });
+  await admin.connect();
+  const uno = async (sql: string, datos: unknown[] = []) => (await admin.query(sql, datos)).rows[0];
+  const fijos = async () => (await uno(`select count(*)::int as n from horarios h join estudios e on e.id = h.estudio_id, generate_series(1, h.cupo) k
+    where e.slug = 'estudio-aljibe' and h.activo and not exists (select from fijas f where f.horario_id = h.id and f.cama = k and f.semanas is null)
+      and (select count(*) from fijas f where f.horario_id = h.id and f.cama = k) < 2`)).n as number;
+  const antes = await fijos();
+  await ingresar(page, "duena@aljibe.test");
+  await expect(page).toHaveURL(/hoy/);
+  await page.goto("/panel/semana");
+  await page.getByRole("link", { name: "Ver el mes" }).click();
+  await expect(page.getByText(`${antes} turnos fijos libres`)).toBeVisible();
+
+  // Una fecha del mes que viene: lo que dice coincide con la base, y abre sus clases.
+  await page.getByRole("link", { name: "Mes que viene" }).click();
+  await expect(page.getByRole("link", { name: "Este mes" })).toBeVisible();
+  const dia = await uno(`select to_char(dia_de(c.inicio), 'FMDD') as numero, count(*)::int as clases,
+      sum(c.cupo - (select count(*) from lugares l where l.clase_id = c.id and l.falta_avisada is null))::int as libres
+    from clases c join estudios e on e.id = c.estudio_id where e.slug = 'estudio-aljibe' and c.cancelada is null
+      and date_trunc('month', dia_de(c.inicio)::timestamp) = date_trunc('month', hoy()::timestamp) + interval '1 month'
+    group by dia_de(c.inicio) having sum(c.cupo - (select count(*) from lugares l where l.clase_id = c.id and l.falta_avisada is null)) > 1 order by dia_de(c.inicio) limit 1`);
+  await page.getByRole("button", { name: new RegExp(` ${dia.numero} de .*, ${dia.libres} lugares libres$`) }).click();
+  await expect(page.locator(".turnos .turno")).toHaveCount(dia.clases);
+
+  // Los turnos fijos de un día de la semana, y darle uno a una alumna.
+  await page.getByRole("button", { name: /fijos? libres?$/ }).first().click();
+  const lista = page.getByRole("region", { name: /^Turnos fijos libres de los/ });
+  await lista.locator("summary").first().click();
+  const alumna = await lista.getByLabel("Alumna").first().locator("option").nth(1).getAttribute("value");
+  await lista.getByLabel("Alumna").first().selectOption(alumna);
+  await lista.getByRole("button", { name: "Dar turno fijo" }).first().click();
+  await expect(page.getByText("Ya tiene su cama fija.", { exact: false })).toBeVisible();
+  await expect(page.getByText(`${antes - 1} turnos fijos libres`)).toBeVisible();
+  expect(await fijos()).toBe(antes - 1);
+  await admin.query("begin");
+  await admin.query(`select set_config('app.usuario', (select id from auth."user" where email = 'duena@aljibe.test'), true)`);
+  await admin.query("select sacar_fija(horario_id, alumna_id) from (select * from fijas where alumna_id = $1 order by ctid desc limit 1) f", [alumna]);
+  await admin.query("commit");
+  expect(await fijos()).toBe(antes);
+  await admin.end();
+
+  const profe = await (await browser.newContext()).newPage();
+  await ingresar(profe, "belen@aljibe.test");
+  await expect(profe).toHaveURL(/hoy/);
+  await expect(profe.getByRole("link", { name: "Ver el calendario" })).toHaveCount(0);
+  await profe.goto("/panel/calendario");
+  await expect(profe.getByText("No encontramos esta página")).toBeVisible();
+  await profe.context().close();
+});

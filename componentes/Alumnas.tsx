@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { Fragment, useCallback, useRef, useState } from "react";
 import { borrarAlumna, cambiarVuelta, congelarAlumna, descartarBaja, guardarAlumna, pausarAlumna, ponerFija, ponerPlan, venderSueltas } from "@/lib/acciones";
-import { enDias, LIBRE, DIAS, diaSemana, diaYMes, enPesos, fecha, pesos, proporcional, quedaLibre, SEMANAS, type Alumna, type Horario, type PlanEstudio, type Semanas } from "@/lib/formato";
+import { enDias, LIBRE, DIAS, diaSemana, diaYMes, enPesos, fecha, pesos, proporcional, camaPara, SEMANAS, type Alumna, type Horario, type PlanEstudio, type Semanas } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { Avisos } from "./Avisos";
 import { BuscarLugar } from "./BuscarLugar";
@@ -60,12 +60,7 @@ function Pausar({ a, cobraPausa, alHacer }: { a: Alumna; cobraPausa: boolean; al
 
 function LugarFijo({ a, horarios, alHacer }: { a: Alumna; horarios: Horario[]; alHacer: () => void }) {
   const [semanas, setSemanas] = useState("");
-  // La quincenal completa primero una cama que ya comparte otra, y deja las enteras para quien viene siempre.
-  const cama = (h: Horario) => {
-    const quedan = h.camas.map(quedaLibre);
-    const media = semanas ? quedan.indexOf(Number(semanas) as Semanas) : -1;
-    return (media >= 0 ? media : quedan.indexOf(0)) + 1;
-  };
+  const cama = (h: Horario) => camaPara(h, semanas);
   const con = horarios.filter((h) => cama(h) && !a.horarios.some((x) => x.id === h.id));
   return (
     <>

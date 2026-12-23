@@ -1,4 +1,5 @@
 import "server-only";
+import type { PoolClient } from "pg";
 import { comoUsuario } from "./base";
 import type { Alumna, Cama, Candidata, Clase, Cobros, Cuota, Falta, Horario, HorarioDelMes, Opcion, Profe, Reglas, PlanEstudio } from "./formato";
 
@@ -23,6 +24,24 @@ export function leerSemana(usuarioId: string, semana: number) {
        from (select (now() at time zone $1)::date as h) x`,
       [ZONA, semana],
     );
+    return { ...dias[0], clases: await clasesDesde(db, dias[0].lunes, 7) };
+  });
+}
+
+/** El mes entero; `n` 0 es el actual. */
+export function leerMes(usuarioId: string, n: number) {
+  return comoUsuario(usuarioId, async (db) => {
+    await db.query("select asegurar_clases()");
+    const { rows: [m] } = await db.query<{ hoy: string; mes: string; dias: number }>(
+      `select h::text as hoy, x::date::text as mes, (x + interval '1 month')::date - x::date as dias
+       from (select (now() at time zone $1)::date as h) y cross join lateral (select date_trunc('month', h::timestamp) + make_interval(months => $2::int) as x) z`,
+      [ZONA, n],
+    );
+    return { hoy: m.hoy, mes: m.mes, clases: await clasesDesde(db, m.mes, m.dias) };
+  });
+}
+
+async function clasesDesde(db: PoolClient, desde: string, dias: number): Promise<Clase[]> {
     const { rows } = await db.query<FilaClase>(
       `select c.id, c.cupo, c.cancelada, m.nombre as profe, m.id as "profeId",
               to_char(c.inicio at time zone $1, 'YYYY-MM-DD') as fecha,
@@ -55,20 +74,16 @@ export function leerSemana(usuarioId: string, semana: number) {
                 where k.clase_id = c.id), '[]') as cambios
        from clases c join miembros m on m.id = c.profe_id
        where c.cancelada is distinct from 'Horario dado de baja' and c.inicio >= $2::date::timestamp at time zone $1
-         and c.inicio < ($2::date + 7)::timestamp at time zone $1
+         and c.inicio < ($2::date + $3::int)::timestamp at time zone $1
        order by c.inicio`,
-      [ZONA, dias[0].lunes],
+      [ZONA, desde, dias],
     );
-    return {
-      ...dias[0],
-      clases: rows.map(({ cupo, lugares, ...clase }): Clase => ({
-        ...clase,
-        camas: armarCamas(cupo, lugares),
-        faltas: lugares.filter((l) => l.falta)
-          .map(({ lugar, nombre, cama, avisada, aTiempo, cubierta, recuperacion }) => ({ lugar, nombre, cama, avisada, aTiempo, cubierta, recuperacion })),
-      })),
-    };
-  });
+    return rows.map(({ cupo, lugares, ...clase }): Clase => ({
+      ...clase,
+      camas: armarCamas(cupo, lugares),
+      faltas: lugares.filter((l) => l.falta)
+        .map(({ lugar, nombre, cama, avisada, aTiempo, cubierta, recuperacion }) => ({ lugar, nombre, cama, avisada, aTiempo, cubierta, recuperacion })),
+    }));
 }
 
 export function leerRecuperaciones(usuarioId: string) {

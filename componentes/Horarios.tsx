@@ -23,13 +23,13 @@ const queda = (k: Horario["camas"][number]) => {
   return q ? SEMANAS[q] : null;
 };
 
-export const CuandoViene = (p: { value?: string; onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void }) => (
+export const CuandoViene = ({ hay = ["", "1", "2"], ...p }: { /** Las opciones que tienen lugar. */ hay?: string[]; value?: string; onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void }) => (
   <label>
     Cuándo viene
     <select name="semanas" {...p}>
-      <option value="">Todas las semanas</option>
-      <option value="1">{SEMANAS[1]} del mes</option>
-      <option value="2">{SEMANAS[2]} del mes</option>
+      {hay.includes("") && <option value="">Todas las semanas</option>}
+      {hay.includes("1") && <option value="1">{SEMANAS[1]} del mes</option>}
+      {hay.includes("2") && <option value="2">{SEMANAS[2]} del mes</option>}
     </select>
   </label>
 );

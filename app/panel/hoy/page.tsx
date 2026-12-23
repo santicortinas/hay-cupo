@@ -180,6 +180,7 @@ export default async function Hoy() {
               </ul>
               )}
               <p className="ir-resumen">
+                <Link href="/panel/calendario">Ver el calendario</Link>
                 <Link href="/panel/resumen">Ver el resumen del mes</Link>
               </p>
             </section>

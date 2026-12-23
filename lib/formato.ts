@@ -82,6 +82,12 @@ export const SEMANAS = { 1: "1ª y 3ª semana", 2: "2ª y 4ª semana" };
 /** Qué queda sin fija en una cama. 0: todas las semanas; null: nada. */
 export const quedaLibre = (fijas: Horario["camas"][number]): Semanas | 0 | null =>
   !fijas.length ? 0 : fijas.length === 1 && fijas[0].semanas ? (fijas[0].semanas === 1 ? 2 : 1) : null;
+/** Qué cama darle, o 0. La quincenal completa primero una que ya comparte otra, y deja las enteras para quien viene siempre. */
+export function camaPara(h: Horario, semanas: string) {
+  const quedan = h.camas.map(quedaLibre);
+  const media = semanas ? quedan.indexOf(Number(semanas) as Semanas) : -1;
+  return (media >= 0 ? media : quedan.indexOf(0)) + 1;
+}
 
 export type Alumna = {
   id: string;
