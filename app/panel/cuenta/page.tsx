@@ -7,7 +7,7 @@ import { CambiarClave } from "@/componentes/CambiarClave";
 import { FichaProfe } from "@/componentes/FichaProfe";
 import { Profes } from "@/componentes/Profes";
 import { Tema } from "@/componentes/Tema";
-import { cobrarPausa, guardarPlanAlumna, guardarReglas, olvidarAlumna } from "@/lib/acciones";
+import { cobrarPausa, exigirPago, guardarPlanAlumna, guardarReglas, olvidarAlumna } from "@/lib/acciones";
 import { leerBorradas, leerCobros, leerMiFicha, leerPlanes, leerProfes, leerReglas } from "@/lib/consultas";
 import { DEMO } from "@/lib/demo";
 import { enPesos, pesos } from "@/lib/formato";
@@ -89,6 +89,11 @@ export default async function Cuenta() {
                   <small>{activos === 0 ? "Todavía no hay" : activos === 1 ? "1 plan" : `${activos} planes`}: precios y cuáles ven las alumnas</small>
                 </span>
               </Link>
+              <Ajuste titulo="Pagar antes de reservar" detalle={cobros.exigePago ? "Reservan solo lo que ya pagaron" : "Pueden reservar aunque deban"}>
+              <Accion accion={exigirPago} ocultos={{ exige: cobros.exigePago ? "no" : "si" }} prendido={cobros.exigePago} boton="Pedir el pago antes de reservar" />
+              <p>Con esto prendido, la alumna elige sus clases cuando cargás el pago completo en Cuotas. Cada mes del plan y cada paquete de clases sueltas se habilita por separado. Con una cuota vencida no reserva nada.</p>
+              <p>Su lugar fijo y lo que ya reservó no cambian. Vos la podés anotar igual.</p>
+              </Ajuste>
               <Ajuste titulo="Cuotas" detalle={cobros.cobraPausa ? "En pausa se paga completa" : "En pausa no se paga"}>
               <Accion accion={cobrarPausa} ocultos={{ antes: String(cobros.cobraPausa) }} boton="Guardar">
                 <p>Vencen el día 10 de cada mes.</p>
@@ -199,13 +204,10 @@ export default async function Cuenta() {
               <Ajuste titulo="Colores de la pantalla" detalle="Claro, oscuro o como el dispositivo">
               <Tema />
               </Ajuste>
-              {!DEMO && (
               <Ajuste titulo="Cambiar contraseña" abierto={!duena}>
-              <CambiarClave />
+              <CambiarClave demo={DEMO} />
               </Ajuste>
-              )}
             </Grupo>
-          {DEMO && !duena && <p>En la demo no se cambia la contraseña.</p>}
         </Avisos>
       </div>
     </ViewTransition>

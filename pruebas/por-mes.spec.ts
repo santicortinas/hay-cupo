@@ -34,6 +34,8 @@ test.describe("planes por mes y reservas congeladas", () => {
     await db.query("begin");
     await soy(duena);
     await db.query("select asegurar_clases()");
+    // El pago antes de reservar se prueba en pagar-antes.spec.ts.
+    await db.query("select exigir_pago(false)");
     id = await uno("select guardar_alumna(null, 'Ana Mes', null)");
     await db.query("select poner_plan($1, guardar_plan(null, 'Dos al mes', null, null, 20000, 2), null)", [id]);
     await db.query(`insert into auth."user" (id, name, email, "emailVerified") values ($1, 'Ana', 'ana@prueba.test', false)`, [ella]);
@@ -259,6 +261,11 @@ const ingresar = async (page: Page) => {
 
 test("la dueña invita a una con plan por mes, ella reserva, y al congelarla no puede más", async ({ page, browser }) => {
   await ingresar(page);
+  // Este recorrido es el de un estudio que deja reservar aunque deban.
+  await page.goto("/panel/cuenta");
+  await page.locator("summary", { hasText: "Pagar antes de reservar" }).click();
+  await page.getByRole("switch", { name: "Pedir el pago antes de reservar" }).click();
+  await expect(page.getByText("Ahora pueden reservar aunque deban.")).toBeVisible();
   await page.goto("/panel/alumnas");
   const abrir = async () => {
     await page.goto("/panel/alumnas");

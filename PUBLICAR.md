@@ -37,6 +37,9 @@ Va aparte de la demo: otro proyecto de Neon, otro proyecto de Vercel y otras cla
 3. `npm run publicar-base -- real` prepara la base vacía y crea `.env.vercel-real`. No carga datos inventados ni la variable `DEMO`.
 4. Pegá `.env.vercel-real` en el proyecto **nuevo** de Vercel. Ojo: esta carpeta está enlazada a la demo. Antes de subir la app real, corré `npx vercel link` y elegí el proyecto nuevo.
 
+## Recuperar la contraseña por mail
+La pantalla ya está. Para que mande mails hace falta un servicio con el formato de Resend y un dominio propio verificado. En Vercel, en el proyecto real, cargá `MAIL_CLAVE` (la clave del servicio, sensible) y `MAIL_DESDE` (por ejemplo `Hay Cupo <no-responder@tudominio.com>`), y volvé a publicar. Sin esas dos, la pantalla explica a quién pedirle el acceso. En la demo nunca se mandan.
+
 ## Administrar
 `<base>` es `local`, `real` o `demo`.
 

@@ -6,7 +6,7 @@ import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { Reservar } from "@/componentes/Reservar";
 import { avisarFalta, opinar, pedirBaja } from "@/lib/acciones-alumna";
 import { leerEstudio, leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
-import { diaSemana, diaYMes, enSueltas, fecha, LIBRE, PUNTAJES } from "@/lib/formato";
+import { diaSemana, diaYMes, enSueltas, fecha, LIBRE, porPagar, PUNTAJES } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Inicio", robots: { index: false } };
 
@@ -30,6 +30,8 @@ export default async function MisClases() {
   const puedeEsteMes = p.opciones.some((o) => o.libre && esteMes(o.fecha));
   /** Si al devolver la clase de ese día le queda lugar en su plan. */
   const puedeOtra = (f: string) => !p.frenada && !!p.plan && (esteMes(f) ? p.plan.usadas : p.plan.proximo) <= p.plan.clases;
+  // Con el lugar fijo no reserva: la cuota solo importa si tiene clases para usar.
+  const falta = p.frenada || !(p.plan || p.recuperar.length || p.impago?.sueltas) ? [] : porPagar(p, progreso.hoy);
   const resto = p.clases.filter((c) => c !== proxima);
   const deQue = (c: (typeof p.clases)[number]) => (c.delPlan ? ". De tu plan del mes" : !c.recupera ? "" : c.suelta ? ". Clase suelta" : ". Recuperás una clase");
   const noPuedoIr = (c: (typeof p.clases)[number]) => (
@@ -125,6 +127,7 @@ export default async function MisClases() {
         {p.frenada && (
           <p className="que-pasa">Tu estudio congeló tus reservas. Escribiles para resolverlo. Las clases que ya tenés siguen igual.</p>
         )}
+        {falta.map((t) => <p key={t} className="que-pasa">{t}</p>)}
         {liberadas.map((o) => (
           <section key={o.clase} className="liberada" aria-label="Se liberó un lugar">
             <p>
@@ -207,7 +210,7 @@ export default async function MisClases() {
             );
           })}
         </section>
-        {n + s > 0 && !p.frenada && (
+        {n + s > 0 && !p.frenada && !p.impago?.vencida && (
           <section className="tarjeta para-usar" aria-label="Clases para reservar">
             <p>
               <strong>{n > 0 ? `Tenés ${n === 1 ? "1 clase" : `${n} clases`} para recuperar` : `Te ${s === 1 ? "queda" : "quedan"} ${enSueltas(s)}`}</strong>

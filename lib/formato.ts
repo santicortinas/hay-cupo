@@ -41,7 +41,7 @@ export type Clase = {
 
 export type Profe = { id: string; nombre: string; duena: boolean; provisoria: boolean; frase: string | null; foto: string | null };
 
-export type Cobros = { cobraPausa: boolean; alumnaVe: boolean; alias: string | null };
+export type Cobros = { cobraPausa: boolean; /** Reservan solo lo que ya pagaron. */ exigePago: boolean; alumnaVe: boolean; alias: string | null };
 
 export type Pago = {
   id: string; monto: number; fecha: string; medio: string; quien: string | null;
@@ -123,11 +123,25 @@ export type PanelAlumna = {
   /** Solo si su plan es por mes. Las usadas incluyen las reservadas. */
   plan: { clases: number; usadas: number; proximo: number } | null;
   frenada: boolean;
+  /** Qué le falta pagar para reservar. Nada, si el estudio no pide el pago antes. */
+  impago: { vencida: boolean; este: boolean; proximo: boolean; sueltas: number } | null;
   /** Cuándo pidió dejar el estudio. */
   baja: string | null;
   clases: { lugar: string; fecha: string; hora: string; profe: string; recupera: boolean; suelta: boolean; cubierta: boolean; delPlan: boolean; cancelada: boolean; falta: boolean; aTiempo: boolean }[];
   opciones: { clase: string; fecha: string; hora: string; profe: string; libre: boolean; alerta: boolean; /** Ya pasó el límite para arrepentirse. */ tarde: boolean }[];
 };
+
+/** Lo que tiene que pagar para poder reservar, en palabras. */
+export function porPagar(p: PanelAlumna, hoy: string) {
+  const i = p.impago;
+  if (!i) return [];
+  const cuando = "cuando tu estudio cargue el pago.";
+  if (i.vencida) return [`Tenés una cuota vencida. Vas a poder reservar ${cuando}`];
+  return [
+    ...(i.este ? [`Tu plan de ${fecha(hoy, { month: "long" })} todavía no está pago. Vas a poder reservar ${cuando}`] : []),
+    ...(i.sueltas ? [`Tenés ${enSueltas(i.sueltas)} sin pagar. Vas a poder ${i.sueltas === 1 ? "usarla" : "usarlas"} ${cuando}`] : []),
+  ];
+}
 
 /** Una clase del estudio, pueda reservarla o no. `profe` es su id. */
 export type ClaseAgenda = { clase: string; fecha: string; hora: string; profe: string; lugar: boolean; va: boolean };

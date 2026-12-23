@@ -46,11 +46,9 @@ export default async function MiPerfil() {
               </label>
             </Accion>
           </Ajuste>
-          {!DEMO && (
-            <Ajuste titulo="Contraseña" detalle="Cambiarla">
-              <CambiarClave alumna />
-            </Ajuste>
-          )}
+          <Ajuste titulo="Contraseña" detalle="Cambiarla">
+            <CambiarClave alumna demo={DEMO} />
+          </Ajuste>
         </div>
         <p className="nota">Para cambiar tu nombre, pedíselo a tu estudio.</p>
       </section>

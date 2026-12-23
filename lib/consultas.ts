@@ -238,7 +238,7 @@ export function leerParaExportar(usuarioId: string, que: "alumnas" | "cuotas") {
 
 export function leerCobros(usuarioId: string) {
   return comoUsuario(usuarioId, async (db): Promise<Cobros> => (await db.query<Cobros>(
-    'select cobra_pausa as "cobraPausa", alumna_ve as "alumnaVe", alias from cobros')).rows[0] ?? { cobraPausa: true, alumnaVe: true, alias: null });
+    'select cobra_pausa as "cobraPausa", exige_pago as "exigePago", alumna_ve as "alumnaVe", alias from cobros')).rows[0] ?? { cobraPausa: true, exigePago: true, alumnaVe: true, alias: null });
 }
 
 /** Primero los que se ofrecen. */

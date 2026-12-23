@@ -154,3 +154,25 @@ test("la alumna recorre su progreso y su plan, y la dueña lo puede apagar", asy
   await mostrar(true);
   await duena.context().close();
 });
+
+test("recuperar y cambiar la contraseña se ven, pero en la demo no hacen nada", async ({ page }) => {
+  const pedidos: string[] = [];
+  page.on("request", (r) => r.url().includes("/api/auth/") && pedidos.push(r.url()));
+  await page.goto("/ingresar");
+  await page.getByRole("link", { name: "¿Olvidaste tu contraseña?" }).click();
+  await page.getByLabel("Mail").fill("alguien@prueba.test");
+  await page.getByRole("button", { name: "Mandarme el enlace" }).click();
+  await expect(page.getByText("En la demo no mandamos mails.", { exact: false })).toBeVisible();
+  for (const [rol, ruta, renglon] of [["alumna", "/mi/perfil", "Contraseña"], ["dueña", "/panel/cuenta", "Cambiar contraseña"]]) {
+    await page.goto("/ingresar");
+    await page.getByRole("button", { name: `Entrar como ${rol}` }).click();
+    await page.waitForURL(/hoy|\/mi/);
+    await page.goto(ruta);
+    await page.locator("summary", { hasText: renglon }).click();
+    await page.getByLabel("Contraseña actual").fill("no-importa");
+    await page.getByLabel("Contraseña nueva").fill("tampoco-importa");
+    await page.getByRole("button", { name: "Cambiar contraseña" }).click();
+    await expect(page.getByText("En la demo no se puede cambiar", { exact: false })).toBeVisible();
+  }
+  expect(pedidos).toEqual([]);
+});

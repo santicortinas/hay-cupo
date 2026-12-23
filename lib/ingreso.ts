@@ -3,21 +3,33 @@ import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import { cache } from "react";
 import { abrirPool, comoUsuario } from "./base";
 import { DEMO, reiniciarDemo } from "./demo";
 import type { MarcaEstudio } from "./formato";
+import { CON_MAIL, mandarMail } from "./mail";
+import { MARCA } from "./marca";
 
 export const auth = betterAuth({
   // Otro usuario de PostgreSQL: si falla una consulta de la app, no llega a las contraseñas.
   database: abrirPool(process.env.BASE_AUTH_URL),
-  emailAndPassword: { enabled: true, disableSignUp: true },
+  emailAndPassword: {
+    enabled: true,
+    disableSignUp: true,
+    revokeSessionsOnPasswordReset: true,
+    // Se manda después de responder: lo que tarda no dice si ese mail tiene cuenta.
+    sendResetPassword: CON_MAIL ? async ({ user, token }) => after(() => mandarMail(user.email, `Tu contraseña de ${MARCA}`,
+      `Hola:\n\nPara elegir una contraseña nueva, abrí este enlace. Sirve una sola vez y vence en 1 hora.\n\n${process.env.BETTER_AUTH_URL}/ingresar/clave?token=${token}\n\nSi no la pediste, no hagas nada: la de siempre sigue funcionando.`)) : undefined,
+    // Ya eligió la suya: si era una profe con provisoria, no se la pedimos de nuevo.
+    onPasswordReset: async ({ user }) => void (await comoUsuario(user.id, (db) => db.query("select clave_propia()"))),
+  },
   // Un mes sin entrar: la alumna lo abre cada tanto desde el celular.
   session: { expiresIn: 60 * 60 * 24 * 30 },
   rateLimit: {
     enabled: true,
     storage: "database",
-    customRules: { "/sign-in/email": { window: 60, max: 10 }, "/change-password": { window: 60, max: 10 } },
+    customRules: { "/sign-in/email": { window: 60, max: 10 }, "/change-password": { window: 60, max: 10 }, "/request-password-reset": { window: 60, max: 3 }, "/reset-password": { window: 60, max: 10 } },
   },
   // En la demo se entra con un botón, desde el servidor.
   plugins: DEMO ? [nextCookies()] : [],

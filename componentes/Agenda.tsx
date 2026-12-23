@@ -70,7 +70,7 @@ export function Agenda({ agenda, opciones, estudio, horas, direccion, repetir }:
                     <span className="quien">
                       <strong>{c.hora}</strong>
                       <small>
-                        Con {p?.nombre}. {c.va ? "Ya vas" : c.lugar ? <span className="con-lugar">Hay lugar</span> : o?.alerta ? "Completa, con alerta" : "Completa"}
+                        Con {p?.nombre}. {c.va ? "Ya vas" : o?.libre ? <span className="con-lugar">Hay lugar</span> : c.lugar ? "" : o?.alerta ? "Completa, con alerta" : "Completa"}
                       </small>
                       <DetalleClase id={`d-${c.clase}`} className="enlace" fecha={c.fecha} hora={c.hora} profe={p} horas={horas} queLlevar={estudio.queLlevar} direccion={direccion}>
                         Ver la clase<span className="oculto"> de las {c.hora}</span>

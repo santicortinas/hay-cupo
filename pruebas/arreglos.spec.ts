@@ -262,7 +262,7 @@ test("las cuotas se leen con la letra al doble", async ({ page }) => {
 
 test("un mes viejo sin cuotas lo dice, y el ingreso explica qué hacer sin contraseña", async ({ page }) => {
   await page.goto("/ingresar");
-  await expect(page.getByText(/¿Olvidaste la contraseña\?/)).toBeVisible();
+  await expect(page.getByText(/¿Olvidaste tu contraseña\?/)).toBeVisible();
   await ingresar(page);
   await page.goto("/panel/cuotas?mes=-30");
   await expect(page.locator(".vacio")).toBeVisible();

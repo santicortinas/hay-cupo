@@ -108,6 +108,11 @@ export async function cobrarPausa(_: Resultado, d: FormData) {
   return ejecutar("case when sin_cambios('pausa', null, $2) then cobrar_pausa($1) end", [texto(d, "pausa") === "si", d.get("antes")], "Guardado. Vale para las pausas que cargues desde ahora.");
 }
 
+export async function exigirPago(_: Resultado, d: FormData) {
+  const si = d.get("exige") === "si";
+  return ejecutar("exigir_pago($1)", [si], si ? "Ahora reservan solo lo que ya pagaron." : "Ahora pueden reservar aunque deban.");
+}
+
 export async function guardarPlan(_: Resultado, d: FormData) {
   const precio = leerMonto(texto(d, "precio") ?? "");
   if (precio === null) return MONTO;
@@ -131,7 +136,7 @@ export async function mostrarPlan(_: Resultado, d: FormData) {
 }
 
 export async function venderSueltas(_: Resultado, d: FormData) {
-  return ejecutar("vender_sueltas($1, $2)", [texto(d, "alumna"), texto(d, "plan")], "Listo: ya tiene sus clases sueltas. El cobro quedó pendiente en Cuotas.");
+  return ejecutar("vender_sueltas($1, $2)", [texto(d, "alumna"), texto(d, "plan")], "Listo: el cobro quedó pendiente en Cuotas. Si pedís el pago antes de reservar, las usa cuando lo cargues.");
 }
 
 export async function anularSueltas(_: Resultado, d: FormData) {

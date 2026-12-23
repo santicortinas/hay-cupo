@@ -15,15 +15,17 @@ export default async function MiPlan() {
   if (!plan) redirect("/mi");
   const debe = plan.cuotas.filter((q) => q.pagado < q.monto);
   const quedan: [string, string, string][] = [];
+  const sinPago = panel?.impago && (panel.impago.vencida || panel.impago.este) ? "Se habilitan cuando tu estudio cargue el pago" : null;
   if (panel?.plan) {
     const { clases, usadas } = panel.plan;
     quedan.push(clases === LIBRE
-      ? ["Pase libre", "Sin tope", "Reservá las que quieras"]
-      : ["Clases de este mes", `${Math.max(0, clases - usadas)} de ${clases}`, "Las que no uses no pasan al mes siguiente"]);
+      ? ["Pase libre", "Sin tope", sinPago ?? "Reservá las que quieras"]
+      : ["Clases de este mes", `${Math.max(0, clases - usadas)} de ${clases}`, sinPago ?? "Las que no uses no pasan al mes siguiente"]);
   }
   const vence = (fechas: string[]) => `${fechas.length === 1 ? "Vence" : "La primera vence"} el ${diaYMes(fechas[0])}`;
   if (panel?.recuperar.length) quedan.push(["Para recuperar", String(panel.recuperar.length), vence(panel.recuperar)]);
   if (panel?.sueltas.length) quedan.push(["Clases sueltas", String(panel.sueltas.length), vence(panel.sueltas)]);
+  if (panel?.impago?.sueltas) quedan.push(["Clases sueltas sin pagar", String(panel.impago.sueltas), "Se habilitan cuando tu estudio cargue el pago"]);
   const mes = (iso: string) => fecha(iso, { month: "long", year: "numeric" });
   const whatsapp = (await leerMarca())?.whatsapp;
   const conPlan = plan.planes.some((x) => x.suyo);

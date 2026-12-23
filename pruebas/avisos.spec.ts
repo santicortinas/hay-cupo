@@ -33,6 +33,7 @@ test.describe("a quién se le avisa", () => {
     await db.query("begin");
     await soy(duena);
     await db.query("select asegurar_clases()");
+    await db.query("select exigir_pago(false)");
   });
   test.afterEach(() => db.query("rollback"));
 

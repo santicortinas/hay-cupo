@@ -3,7 +3,7 @@ import { startTransition, use, useActionState, useRef } from "react";
 import { clavePropia } from "@/lib/acciones";
 import { Avisar } from "./Avisos";
 
-export function CambiarClave({ alumna }: { alumna?: boolean }) {
+export function CambiarClave({ alumna, demo }: { alumna?: boolean; demo?: boolean }) {
   const avisar = use(Avisar);
   const form = useRef<HTMLFormElement>(null);
   const [error, enviar, enviando] = useActionState(async (_: string, datos: FormData) => {
@@ -11,6 +11,7 @@ export function CambiarClave({ alumna }: { alumna?: boolean }) {
     const nueva = String(datos.get("nueva"));
     if (nueva.length < 8) return "La contraseña nueva tiene que tener al menos 8 caracteres.";
     if (nueva === datos.get("actual")) return "La contraseña nueva tiene que ser distinta de la actual.";
+    if (demo) return "En la demo no se puede cambiar: la comparten todas las visitas.";
     // Va por la ruta de Better Auth y no por una acción, porque ahí se aplica el límite de intentos.
     const r = await fetch("/api/auth/change-password", {
       method: "POST",

@@ -15,6 +15,11 @@ process.env.BETTER_AUTH_URL ??= `http://localhost:${3100 + grupo * 10}`;
 process.env.CLAVE_INVENTADA ??= clave();
 process.env.CRON_SECRET ??= clave();
 
+// Los mails llegan a un servidor que abre la prueba, nunca a un servicio de verdad.
+process.env.MAIL_CLAVE ??= clave();
+process.env.MAIL_DESDE = "Hay Cupo <no-responder@prueba.test>";
+process.env.MAIL_URL = `http://localhost:${3105 + grupo * 10}/emails`;
+
 const avisos = webpush.generateVAPIDKeys();
 process.env.AVISOS_PUBLICA ??= avisos.publicKey;
 process.env.AVISOS_PRIVADA ??= avisos.privateKey;
