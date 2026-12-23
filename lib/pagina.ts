@@ -7,7 +7,7 @@ import { auth } from "./ingreso";
 
 export type Pagina = {
   nombre: string; publicada: boolean; descripcion: string | null; direccion: string | null; whatsapp: string | null;
-  color: string; logo: number | null; prueba: { detalle: string | null } | null; fotos: string[]; preguntas: { pregunta: string; respuesta: string }[]; horarios: { dia: number; horas: string[] }[]; planes: PlanPublico[] | null;
+  color: string; logo: number | null; prueba: { detalle: string | null } | null; fotos: string[]; preguntas: { pregunta: string; respuesta: string }[]; horarios: { dia: number; horas: string[] }[]; /** Solo si el estudio elige mostrarlo. */ lugares: { fecha: string; hora: string; hay: boolean }[] | null; planes: PlanPublico[] | null;
 };
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;

@@ -24,7 +24,7 @@ test("cualquiera ve la página publicada, y nada de alumnas, profes ni camas", a
   await page.goto("/estudio-aljibe");
   await expect(page).toHaveTitle("Estudio Aljibe");
   await expect(page.getByRole("heading", { level: 1, name: "Estudio Aljibe" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Horarios" })).toContainText("08:00");
+  await expect(page.getByRole("region", { name: /^Esta semana/ })).toContainText("08:00");
   await expect(page.getByRole("region", { name: "Precios" })).toContainText("2 veces por semana");
   await expect(page.getByRole("link", { name: "Escribir por WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/5491100009999\?text=Hola/);
   const { rows } = await db.query(
@@ -130,7 +130,12 @@ test("la dueña ofrece la clase de prueba, sube fotos y contesta preguntas", asy
   await seccion("Clase de prueba").getByLabel("Ofrecer una clase de prueba").uncheck();
   await seccion("Clase de prueba").getByRole("button", { name: "Guardar clase de prueba" }).click();
   await expect(page.getByText("Tu página ya no ofrece la clase de prueba.")).toBeVisible();
+  // Sin mostrar los lugares, van la lista de horarios y el selector de siempre.
+  await seccion("Lugares libres").locator(".ajuste").first().click();
+  await seccion("Lugares libres").getByRole("switch").click();
+  await expect(page.getByText("Tu página ya no muestra dónde hay lugar.")).toBeVisible();
   await visita.goto("/estudio-aljibe");
+  await expect(visita.getByRole("region", { name: "Horarios" })).toBeVisible();
   await expect(visita.getByRole("link", { name: "Pedir clase de prueba" })).toHaveCount(0);
   await seccion("Clase de prueba").getByLabel("Ofrecer una clase de prueba").check();
   await seccion("Clase de prueba").getByLabel("Detalle").fill("Sale $8.000");
@@ -141,6 +146,16 @@ test("la dueña ofrece la clase de prueba, sube fotos y contesta preguntas", asy
   await visita.getByLabel("¿Qué horario te queda bien?").selectOption({ label: "Lunes 08:00" });
   const enlace = await visita.getByRole("link", { name: "Pedir clase de prueba" }).getAttribute("href");
   expect(decodeURIComponent(enlace!)).toContain("Me queda bien el lunes a las 08:00.");
+
+  // Mostrándolos, se toca un horario con lugar. No dice cuántos quedan.
+  await seccion("Lugares libres").getByRole("switch").click();
+  await expect(page.getByText("Tu página muestra en qué horarios hay lugar.")).toBeVisible();
+  await visita.reload();
+  const horario = visita.getByRole("button", { name: /hay lugar$/ }).last();
+  await horario.click();
+  await expect(horario).toHaveAttribute("aria-pressed", "true");
+  const pedido = await visita.getByRole("link", { name: "Pedir esta clase" }).getAttribute("href");
+  expect(decodeURIComponent(pedido!)).toMatch(/quiero tomar una clase de prueba\. Me queda bien el [a-záé]+ \d+ de [a-z]+ a las \d\d:\d\d\./);
 
   // Dos fotos: la segunda pasa a ser la portada.
   const foto = async (color: string) => Buffer.from((await page.evaluate((c) => {
@@ -189,6 +204,7 @@ test("la dueña ofrece la clase de prueba, sube fotos y contesta preguntas", asy
 });
 
 test("un horario nuevo aparece solo en la página, y uno dado de baja se va", async ({ page }) => {
+  await db.query("update paginas set con_lugares = false");
   const ver = async () => (await page.goto("/estudio-aljibe"), page.getByRole("region", { name: "Horarios" }));
   await expect(await ver()).not.toContainText("21:30");
   const { rows: [{ id }] } = await db.query(
@@ -197,6 +213,43 @@ test("un horario nuevo aparece solo en la página, y uno dado de baja se va", as
   await db.query("update horarios set activo = false where id = $1", [id]);
   await expect(await ver()).not.toContainText("21:30");
   await db.query("delete from horarios where id = $1", [id]);
+  await db.query("update paginas p set con_lugares = true from estudios e where e.id = p.estudio_id and e.slug = 'estudio-aljibe'");
+});
+
+test("los lugares coinciden con las clases, solo se ven si el estudio quiere, y la profe no lo cambia", async () => {
+  await db.query("begin");
+  try {
+    const soy = (id: string) => db.query("select set_config('app.usuario', $1, true)", [id]);
+    const lugares = async () => (await db.query("select pagina_publica('estudio-aljibe') -> 'lugares' as l")).rows[0].l;
+    await soy(ids["belen@aljibe.test"]);
+    await db.query("savepoint s");
+    await expect(db.query("select mostrar_lugares(false)")).rejects.toThrow(/Solo la dueña/);
+    await db.query("rollback to s");
+    await soy(ids["duena@aljibe.test"]);
+    await db.query("select mostrar_lugares(false)");
+    expect(await lugares()).toBeNull();
+    await db.query("select mostrar_lugares(true)");
+    await soy("");
+    // Cada horario sale una vez, y nada más que el día, la hora y si hay.
+    const antes = await lugares();
+    expect(Object.keys(antes[0]).sort()).toEqual(["fecha", "hay", "hora"]);
+    expect(antes.length).toBe((await db.query("select count(distinct (dia, hora))::int as n from horarios h join estudios e on e.id = h.estudio_id where e.slug = 'estudio-aljibe' and h.activo")).rows[0].n);
+    // Una clase con lugar deja de tenerlo al cancelarse, y al llenarse.
+    const { rows: [c] } = await db.query(`select c.id, dia_de(c.inicio)::text as fecha, to_char(c.inicio at time zone 'America/Argentina/Buenos_Aires', 'HH24:MI') as hora
+      from clases c join estudios e on e.id = c.estudio_id where e.slug = 'estudio-aljibe' and c.inicio > now() and c.inicio < now() + interval '7 days' and c.cancelada is null
+        and (select count(*) from lugares l where l.clase_id = c.id and l.falta_avisada is null) < c.cupo
+        and not exists (select from clases o where o.estudio_id = c.estudio_id and o.inicio = c.inicio and o.id <> c.id) limit 1`);
+    const hay = async () => (await lugares()).find((l: any) => l.fecha === c.fecha && l.hora === c.hora).hay;
+    expect(await hay()).toBe(true);
+    await db.query("savepoint s");
+    await db.query("update clases set cancelada = 'Feriado' where id = $1", [c.id]);
+    expect(await hay()).toBe(false);
+    await db.query("rollback to s");
+    await db.query("update clases set cupo = greatest(1, (select count(*) from lugares l where l.clase_id = $1 and l.falta_avisada is null)) where id = $1", [c.id]);
+    expect(await hay()).toBe((await db.query("select not exists (select from lugares where clase_id = $1 and falta_avisada is null) as v", [c.id])).rows[0].v);
+  } finally {
+    await db.query("rollback");
+  }
 });
 
 test("las fotos, la prueba y las preguntas son de cada estudio, y la profe no las toca", async () => {

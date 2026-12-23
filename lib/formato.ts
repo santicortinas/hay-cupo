@@ -182,6 +182,8 @@ export type Progreso = {
   vePlan: boolean;
   /** Las clases que le tocan este mes, en cuántas está anotada y a cuántas de esas ya fue. */
   mes: { total: number; anotadas: number; hechas: number };
+  /** Las de este mes, de a una. Una recuperada lleva el día en que la recupera. */
+  dias: { fecha: string; estado: "hecha" | "anotada" | "falta" }[];
   anio: number;
   total: number;
   racha: number;
@@ -219,7 +221,7 @@ export function proporcional(precio: number, hoy: string) {
 }
 
 /** Lo que devuelve cada acción: un error para corregir o un aviso de que quedó hecho. */
-export type Resultado = { error?: string; aviso?: string; clave?: { mail?: string; clave: string } } | null;
+export type Resultado = { error?: string; aviso?: string; /** No se guardó: otra pantalla lo había cambiado. */ viejo?: boolean; clave?: { mail?: string; clave: string } } | null;
 
 export const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 

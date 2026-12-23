@@ -17,7 +17,7 @@ export async function ejecutarComo(usuarioId: string, sql: string, datos: unknow
     // Algo cambió mientras la pantalla estaba abierta. Va como aviso: al actualizar, el formulario puede desaparecer.
     if (code === "HC001") {
       refresh();
-      return { aviso: message };
+      return { aviso: message, viejo: true };
     }
     // P0001 y 42501 son los mensajes que escribimos nosotros para la persona.
     if (code === "P0001" || (code === "42501" && /^(Solo la dueña|Tu cuenta)/.test(message))) return { error: message };

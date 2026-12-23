@@ -311,9 +311,9 @@ test("si se corta la conexión después de guardar un pago, queda lo escrito y r
     await entrar(page);
     await page.goto("/panel/cuotas");
     await page.getByRole("region", { name: "Deben", exact: true }).getByRole("button", { name: nombre }).click();
-    const panel = page.getByRole("dialog");
+    const panel = page.locator(".cobro");
     await panel.getByLabel("Cuánto pagó").fill("10.000");
-    await panel.getByLabel("Cómo pagó").selectOption("efectivo");
+    await panel.getByText("Efectivo", { exact: true }).click();
     await page.route("**/panel/cuotas**", async (r) => {
       if (r.request().method() !== "POST") return r.fallback();
       await r.fetch();
@@ -324,12 +324,38 @@ test("si se corta la conexión después de guardar un pago, queda lo escrito y r
     await expect(panel.getByLabel("Cuánto pagó")).toHaveValue("10.000");
     await page.unrouteAll();
     await panel.getByRole("button", { name: "Cargar pago" }).click();
-    await expect(panel.getByText(/Esta cuota cambió y no cargamos el pago/)).toBeVisible();
+    await expect(page.getByText(/Esta cuota cambió y no cargamos el pago/)).toBeVisible();
     await expect(panel.getByLabel("Cuánto pagó")).not.toHaveValue("10.000");
     expect(await uno("select pagado($1)", [id])).toBe(10000);
   } finally {
     await db.query("delete from pagos where cuota_id = $1", [id]);
   }
+});
+
+test("en computadora se cobra al costado de la lista, y pasa a la que sigue", async ({ page }) => {
+  await entrar(page);
+  await page.goto("/panel/cuotas");
+  const cobro = page.locator(".cobro");
+  const filas = page.getByRole("region", { name: "Deben", exact: true }).locator(".fila");
+  await expect(cobro).toBeVisible();
+  // Una cualquiera que no sea la última.
+  const i = (await filas.locator("strong:first-child").allInnerTexts()).findIndex((n, k, t) => n !== "Nora V." && t[k + 1] !== undefined && t[k + 1] !== "Nora V.");
+  const [nombre, sigue] = [await filas.nth(i).locator("strong").first().innerText(), await filas.nth(i + 1).locator("strong").first().innerText()];
+  await filas.nth(i).click();
+  await expect(cobro.getByRole("heading", { name: nombre })).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(filas.nth(i)).toBeFocused();
+  // Sin elegir cómo pagó no se carga nada.
+  await cobro.getByRole("button", { name: `Cargar pago y pasar a ${sigue}` }).click();
+  await expect(cobro.getByRole("heading", { name: nombre })).toBeVisible();
+  await cobro.getByLabel("Cuánto pagó").fill("1.000");
+  await cobro.getByText("Tarjeta", { exact: true }).click();
+  await cobro.getByRole("button", { name: `Cargar pago y pasar a ${sigue}` }).click();
+  await expect(cobro.getByRole("heading", { name: sigue })).toBeFocused();
+  await expect(page.getByText(`Pago de ${nombre} cargado. Le quedan`, { exact: false })).toBeVisible();
+  const { rowCount } = await db.query("delete from pagos where medio = 'tarjeta' and monto = 1000 and fecha = hoy() returning id");
+  expect(rowCount).toBe(1);
 });
 
 test("en el celular carga una parte, el resto, y anula un pago", async ({ page }) => {
@@ -341,12 +367,12 @@ test("en el celular carga una parte, el resto, y anula un pago", async ({ page }
   await deben.getByRole("button", { name: /^Nora V\./ }).click();
   const panel = page.getByRole("dialog");
   await panel.getByLabel("Cuánto pagó").fill("20.000");
-  await panel.getByLabel("Cómo pagó").selectOption("efectivo");
+  await panel.getByText("Efectivo", { exact: true }).click();
   await panel.getByRole("button", { name: "Cargar pago" }).click();
   await expect(panel.getByText(/Pago cargado\. Le quedan \$/)).toBeVisible();
   // El monto sugerido ya es lo que falta.
   await expect(panel.getByLabel("Cuánto pagó")).toHaveValue("52.000");
-  await panel.getByLabel("Cómo pagó").selectOption("transferencia");
+  await panel.getByText("Transferencia", { exact: true }).click();
   await panel.getByRole("button", { name: "Cargar pago" }).click();
   await expect(page.getByText("Pago cargado. La cuota está paga.").filter({ visible: true }).first()).toBeVisible();
   await page.getByText(/^Ver .* al día$/).click();

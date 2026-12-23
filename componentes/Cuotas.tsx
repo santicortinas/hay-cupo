@@ -1,4 +1,5 @@
 "use client";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { anularPago, anularSueltas, cambiarCuota, cargarPago, marcarRecordada } from "@/lib/acciones";
 import { diaYMes, enlaceRecordatorio, enPesos, fecha, pesos, type Cuota } from "@/lib/formato";
 import { Motivo } from "./Motivo";
@@ -14,7 +15,7 @@ function estado(q: Cuota) {
   return q.pagado < q.monto ? `Debe ${pesos(q.monto - q.pagado)}` : `Pagó ${pesos(q.monto)}`;
 }
 
-function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
+function Datos({ q, hoy, siguiente, alPagar }: { q: Cuota; hoy: string; /** En computadora, a quién se pasa después de cobrar. */ siguiente?: string; alPagar?: () => void }) {
   const debe = q.monto - q.pagado;
   return (
     <div className="acciones-clase">
@@ -30,22 +31,21 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
       {debe > 0 && q.recordada && <p>Último recordatorio: {diaYMes(q.recordada)}.</p>}
       {debe > 0 && (
         // La clave cambia con cada pago: el monto sugerido vuelve a ser lo que falta.
-        <Accion key={`pago-${debe}`} accion={cargarPago} ocultos={{ cuota: q.id, debe: String(debe) }} quieta boton="Cargar pago">
+        <Accion key={`pago-${debe}`} accion={cargarPago} ocultos={{ cuota: q.id, debe: String(debe), ...(siguiente && { de: q.nombre }) }} quieta
+          boton={siguiente ? `Cargar pago y pasar a ${siguiente}` : "Cargar pago"} onHecho={(r) => r.aviso && !r.viejo && alPagar?.()}>
           <label>
             Cuánto pagó
             <input name="monto" inputMode="numeric" defaultValue={enPesos(debe)} autoComplete="off" required />
           </label>
-          <label>
-            Cómo pagó
-            <select name="medio" required defaultValue="">
-              <option value="" disabled>
-                Elegí una opción
-              </option>
-              <option value="efectivo">Efectivo</option>
-              <option value="transferencia">Transferencia</option>
-              <option value="tarjeta">Tarjeta</option>
-            </select>
-          </label>
+          <fieldset className="grupo medios">
+            <legend>Cómo pagó</legend>
+            {["Efectivo", "Transferencia", "Tarjeta"].map((m) => (
+              <label key={m}>
+                <input type="radio" name="medio" value={m.toLowerCase()} required />
+                {m}
+              </label>
+            ))}
+          </fieldset>
           <label>
             Qué día pagó
             <input name="fecha" type="date" max={hoy} defaultValue={hoy} required />
@@ -129,28 +129,24 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
   );
 }
 
-export function Cuotas({ titulo, cuotas, hoy, conMes, plegadas, abrir }: { titulo: string; cuotas: Cuota[]; hoy: string; conMes?: boolean; plegadas?: boolean; /** La cuota que se abre sola. */ abrir?: string }) {
+const Titulo = ({ q }: { q: Cuota }) => (
+  <>
+    {q.suelta ? q.plan : `Cuota de ${nombreMes(q.mes)}`}: {pesos(q.monto)}. {estado(q)}
+    {q.telefono && <><br />{q.telefono}</>}
+  </>
+);
+
+type Lista = { titulo: string; cuotas: Cuota[]; hoy: string; conMes?: boolean; plegadas?: boolean; /** La cuota que se abre sola. */ abrir?: string; /** En computadora: cuál se ve al costado, y cómo elegir otra. */ cual?: string; elegir?: (id: string) => void };
+
+function Lista({ titulo, cuotas, hoy, conMes, plegadas, abrir, cual, elegir }: Lista) {
   if (!cuotas.length) return null;
   // Si a todas les venció el mismo día, se dice una vez arriba.
   const vencio = cuotas.length > 1 && cuotas.every((q) => q.vencida && q.vence === cuotas[0].vence) ? cuotas[0].vence : null;
   const lista = (
       <ul className="cuotas">
-        {cuotas.map((q) => (
-          <li key={q.id}>
-            <Detalle
-              id={`cuota-${q.id}`}
-              titulo={q.nombre}
-              subtitulo={
-                <>
-                  {q.suelta ? q.plan : `Cuota de ${nombreMes(q.mes)}`}: {pesos(q.monto)}. {estado(q)}
-                  {q.telefono && <><br />{q.telefono}</>}
-                </>
-              }
-              perezoso
-              yaAbierto={q.id === abrir}
-              className="fila"
-              contenido={<Datos q={q} hoy={hoy} />}
-            >
+        {cuotas.map((q) => {
+          const fila = (
+            <>
               <strong>{q.nombre}</strong>
               <strong>{estado(q)}</strong>
               <small>
@@ -165,9 +161,22 @@ export function Cuotas({ titulo, cuotas, hoy, conMes, plegadas, abrir }: { titul
                   {diaYMes(q.vence)}
                 </small>
               )}
-            </Detalle>
-          </li>
-        ))}
+            </>
+          );
+          return (
+            <li key={q.id}>
+              {elegir ? (
+                <button type="button" id={`fila-${q.id}`} className="fila" aria-current={q.id === cual || undefined} onClick={() => elegir(q.id)}>
+                  {fila}
+                </button>
+              ) : (
+                <Detalle id={`cuota-${q.id}`} titulo={q.nombre} subtitulo={<Titulo q={q} />} perezoso yaAbierto={q.id === abrir} className="fila" contenido={<Datos q={q} hoy={hoy} />}>
+                  {fila}
+                </Detalle>
+              )}
+            </li>
+          );
+        })}
       </ul>
   );
   return (
@@ -183,5 +192,47 @@ export function Cuotas({ titulo, cuotas, hoy, conMes, plegadas, abrir }: { titul
         </details>
       ) : lista}
     </section>
+  );
+}
+
+const ANCHA = "(min-width: 1100px)";
+const alCambiar = (f: () => void) => {
+  const m = matchMedia(ANCHA);
+  m.addEventListener("change", f);
+  return () => m.removeEventListener("change", f);
+};
+
+/** En el celular cada cuota se abre en una ventana. En computadora se cobra al costado, y al cargar un pago se pasa a la que sigue. */
+export function Cuotas({ anteriores, deben, alDia, hoy, abrir }: { anteriores: Cuota[]; deben: Cuota[]; alDia: Cuota[]; hoy: string; abrir?: string }) {
+  // null: todavía no se sabe. Sin esto, llegar desde una ficha abriría la ventana también en computadora.
+  const ancha = useSyncExternalStore<boolean | null>(alCambiar, () => matchMedia(ANCHA).matches, () => null);
+  const [cual, setCual] = useState(abrir);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const orden = [...anteriores, ...deben];
+  const q = [...orden, ...alDia].find((x) => x.id === cual) ?? orden[0] ?? alDia[0];
+  if (!q) return null;
+  const elegir = (id: string) => {
+    setCual(id);
+    // El foco sigue a lo que se eligió. Escape vuelve a la lista.
+    setTimeout(() => titulo.current?.focus());
+  };
+  const debe = q.pagado < q.monto;
+  const sigue = debe ? (orden[orden.indexOf(q) + 1] ?? (orden[0] === q ? undefined : orden[0])) : undefined;
+  const comun = { hoy, ...(ancha ? { cual: q.id, elegir } : { abrir: ancha === false ? abrir : undefined }) };
+  return (
+    <div className="cobros" key={String(ancha)}>
+      <div>
+        <Lista titulo="Deben de meses anteriores" cuotas={anteriores} conMes {...comun} />
+        <Lista titulo="Deben" cuotas={deben} {...comun} />
+        <Lista titulo="Al día" cuotas={alDia} plegadas={orden.length > 0} {...comun} />
+      </div>
+      {ancha && (
+        <section className="cobro" aria-labelledby="t-cobro" onKeyDown={(e) => e.key === "Escape" && document.getElementById(`fila-${q.id}`)?.focus()}>
+          <h2 id="t-cobro" ref={titulo} tabIndex={-1}>{q.nombre}</h2>
+          <p><Titulo q={q} /></p>
+          <Datos key={q.id} q={q} hoy={hoy} siguiente={sigue?.nombre} alPagar={sigue && (() => elegir(sigue.id))} />
+        </section>
+      )}
+    </div>
   );
 }

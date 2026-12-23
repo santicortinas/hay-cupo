@@ -108,7 +108,7 @@ test("se entra como alumna y ve lo suyo", async ({ page }) => {
     await page.getByRole("button", { name: "Entrar como alumna" }).click();
     await expect(page.getByRole("heading", { name: "Hola, Marta" })).toBeVisible();
   }
-  await page.getByRole("link", { name: "Elegir horario" }).click();
+  await page.getByRole("link", { name: "Ver todos los horarios" }).click();
   await expect(page.getByText("Hay lugar").first()).toBeVisible();
 });
 
@@ -118,7 +118,7 @@ test("la alumna recorre su progreso y su plan, y la dueña lo puede apagar", asy
   await page.getByRole("button", { name: "Entrar como alumna" }).click();
   const revisar = async (titulo: string | RegExp) => {
     await expect(page.getByRole("heading", { level: 1, name: titulo })).toBeVisible();
-    expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${titulo}: ${v.id}`)).toEqual([]);
+    expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${titulo}: ${v.id} ${v.nodes[0].html.slice(0, 120)} ${v.nodes[0].any[0]?.message ?? ""}`)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${titulo} desborda`).toBe(true);
   };
   await revisar("Hola, Marta");

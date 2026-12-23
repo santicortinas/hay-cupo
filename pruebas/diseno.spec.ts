@@ -146,7 +146,7 @@ test.describe("pantallas de la dueña", () => {
     await expect(ficha.getByRole("link", { name: "Escribirle por WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/\d+$/);
     await ficha.getByRole("link", { name: "Cargar pago" }).click();
     await expect(page).toHaveURL(/cuotas\?alumna=/);
-    const cuota = page.getByRole("dialog", { name: q.nombre });
+    const cuota = page.getByRole("region", { name: q.nombre });
     await expect(cuota.getByLabel("Cuánto pagó")).toBeVisible();
     // Sin abrir WhatsApp de verdad.
     await cuota.getByRole("link", { name: "Recordarle por WhatsApp" }).evaluate((a) => a.addEventListener("click", (e) => e.preventDefault()));

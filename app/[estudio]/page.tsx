@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import imagen from "@/app/ingresar/estudio.jpg";
+import { Lugares } from "@/componentes/Lugares";
 import { PedirPrueba } from "@/componentes/PedirPrueba";
 import { bordeDe, DIAS, enDias, letraSobre, pesos } from "@/lib/formato";
 import { MARCA } from "@/lib/marca";
@@ -64,14 +65,21 @@ export default async function PaginaPublica({ params }: PageProps<"/[estudio]">)
         </header>
         <div className="publica-datos">
           <div>
-          {p.prueba && p.whatsapp && (
+          {!!p.lugares?.length && (
+            <section aria-labelledby="t-lugares">
+              <h2 id="t-lugares">{p.lugares.some((l) => l.hay) ? "Esta semana hay lugar" : "Esta semana está completa"}</h2>
+              <p>{p.lugares.some((l) => l.hay) ? <>Los horarios <span className="con-lugar">en verde</span> tienen lugar en los próximos 7 días. Tocá uno para {p.prueba ? "pedir tu clase de prueba" : "consultar"}.</> : "Escribinos y te avisamos cuando se libere un lugar."}</p>
+              <Lugares nombre={p.nombre} whatsapp={p.whatsapp} lugares={p.lugares} prueba={p.prueba} />
+            </section>
+          )}
+          {!p.lugares?.length && p.prueba && p.whatsapp && (
             <section className="prueba" aria-labelledby="t-prueba">
               <h2 id="t-prueba">Vení a probar una clase</h2>
               {p.prueba.detalle && <p>{p.prueba.detalle}</p>}
               <PedirPrueba nombre={p.nombre} whatsapp={p.whatsapp} horarios={p.horarios} />
             </section>
           )}
-          {p.horarios.length > 0 && (
+          {!p.lugares?.length && p.horarios.length > 0 && (
             <section aria-labelledby="t-horarios">
               <h2 id="t-horarios">Horarios</h2>
               <dl>

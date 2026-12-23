@@ -195,8 +195,10 @@ export async function crearCuotas(_: Resultado, d: FormData) {
 export async function cargarPago(_: Resultado, d: FormData) {
   const monto = leerMonto(texto(d, "monto") ?? "");
   if (monto === null) return MONTO;
+  const de = texto(d, "de");
+  const cargado = de ? `Pago de ${de} cargado.` : "Pago cargado.";
   return ejecutar("cargar_pago($1, $2, $3, $4, $5)", [texto(d, "cuota"), monto, texto(d, "fecha"), texto(d, "medio"), Number(texto(d, "debe") ?? -1)], (resta) =>
-    resta ? `Pago cargado. Le quedan ${pesos(resta)}.` : "Pago cargado. La cuota está paga.");
+    `${cargado} ${resta ? `Le quedan ${pesos(resta)}.` : "La cuota está paga."}`);
 }
 
 export async function anularPago(_: Resultado, d: FormData) {
@@ -223,6 +225,12 @@ export async function guardarPagina(_: Resultado, d: FormData) {
   return ejecutar("case when sin_cambios('pagina', null, $7) then guardar_pagina($1, $2, $3, $4, $5, $6) end",
     [publicada, texto(d, "descripcion")?.replace(/\r\n/g, "\n"), texto(d, "direccion"), whatsapp, texto(d, "color")?.toLowerCase(), d.has("precios"), antes(d)],
     publicada ? "Guardamos la página. Está publicada." : "Guardamos la página. Todavía no está publicada.");
+}
+
+export async function mostrarLugares(_: Resultado, d: FormData) {
+  if (DEMO) return EN_DEMO;
+  const si = d.get("muestra") === "si";
+  return ejecutar("mostrar_lugares($1)", [si], si ? "Tu página muestra en qué horarios hay lugar." : "Tu página ya no muestra dónde hay lugar.");
 }
 
 export async function guardarPrueba(_: Resultado, d: FormData) {

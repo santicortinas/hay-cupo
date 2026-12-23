@@ -238,7 +238,7 @@ test("la dueña la invita, y la alumna crea su cuenta, avisa que falta, reserva 
   await expect(ella.getByText("Avisaste que no vas")).toBeVisible();
 
   const poner = ella.getByRole("button", { name: /^Poner alerta/ });
-  await ella.getByRole("link", { name: "Elegir horario" }).click();
+  await ella.getByRole("link", { name: "Ver todos los horarios" }).click();
   await expect(ella.getByRole("heading", { name: "Reservar" })).toBeVisible();
   const dias = ella.getByRole("toolbar", { name: "Qué día" }).getByRole("button");
   for (let i = 0; !(await poner.count()); i++) await dias.nth(i).click();

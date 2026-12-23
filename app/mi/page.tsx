@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
+import cama from "@/app/panel/hoy/cama.jpg";
 import { Accion } from "@/componentes/Accion";
 import { DetalleClase } from "@/componentes/DetalleClase";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
@@ -23,11 +25,14 @@ export default async function MisClases() {
   const libre = p.plan?.clases === LIBRE;
   const proxima = p.clases.find((c) => !c.cancelada && !c.falta);
   const dias = proxima && (Date.parse(proxima.fecha) - Date.parse(progreso.hoy)) / 86_400_000;
-  const { hechas, anotadas, total } = progreso.mes;
-  const quedan = anotadas - hechas;
+  const { anotadas, total } = progreso.mes;
+  const sinReservar = p.plan ? Math.max(0, total - anotadas) : 0;
+  const nombres = { hecha: "Ya fuiste", anotada: "Te quedan", falta: p.plan ? "Usada sin ir" : "Faltaste o no vas" };
   const esteMes = (f: string) => f.slice(0, 7) === progreso.hoy.slice(0, 7);
   // Congelada o en pausa no hay opciones: no se le promete lo que no puede hacer.
   const puedeEsteMes = p.opciones.some((o) => o.libre && esteMes(o.fecha));
+  // Una por día, para que haya de dónde elegir. Las que se liberaron ya están arriba.
+  const sugeridas = [...Map.groupBy(p.opciones.filter((o) => o.libre && !o.alerta), (o) => o.fecha).values()].slice(0, 3).map((g) => g[0]);
   /** Si al devolver la clase de ese día le queda lugar en su plan. */
   const puedeOtra = (f: string) => !p.frenada && !!p.plan && (esteMes(f) ? p.plan.usadas : p.plan.proximo) <= p.plan.clases;
   // Con el lugar fijo no reserva: la cuota solo importa si tiene clases para usar.
@@ -59,59 +64,60 @@ export default async function MisClases() {
   );
   return (
     <PantallaAlumna p={progreso} titulo={`Hola, ${p.nombre.split(" ")[0]}`}>
-        {(proxima || total > 0) && (
-          <section className="tarjeta" aria-label="Tu mes">
-            {proxima && (
-              <p>
-                <small>Tu próxima clase</small>
-                <strong className="grande">
-                  {dias === 0 ? "Hoy" : dias === 1 ? "Mañana" : `${diaSemana(proxima.fecha)} ${diaYMes(proxima.fecha)}`}, {proxima.hora}
-                </strong>
-                Con {proxima.profe}{deQue(proxima)}
-              </p>
-            )}
-            {proxima && (
-              <div className="botones de-la-proxima">
-                {noPuedoIr(proxima)}
-                <DetalleClase
-                  id="t-proxima" className="boton suave" fecha={proxima.fecha} hora={proxima.hora} profe={estudio?.profes.find((x) => x.nombre === proxima.profe)}
-                  horas={p.horas} queLlevar={estudio?.queLlevar ?? null} direccion={marca?.direccion}
-                >
-                  Ver la clase
-                </DetalleClase>
-                <a className="boton suave" href={`/mi/calendario/${proxima.lugar}`}>Agregar al calendario</a>
-              </div>
-            )}
-            {total > 0 && (
-              <div className="del-mes">
-                <p>
-                  Tus clases de {fecha(progreso.hoy, { month: "long" })}
-                  <strong>
-                    <span className="oculto">: estás anotada en {anotadas} de {total}</span>
-                    <span aria-hidden="true">Anotada en {anotadas}/{total}</span>
-                  </strong>
-                </p>
-                <div className="barra" aria-hidden="true">
-                  {Array.from({ length: total }, (_, i) => <i key={i} className={i < hechas ? "hecha" : i < anotadas ? "anotada" : undefined} />)}
-                </div>
-                {/* Qué es cada color. Solo los que están en la barra. */}
-                <ul className="colores">
-                  {([
-                    ["hecha", "Ya fuiste", hechas],
-                    // En un plan por mes, la que avisó tarde cuenta como usada.
-                    ["anotada", p.plan ? "Reservadas o usadas" : "Te quedan", quedan],
-                    ["", p.plan ? "Sin reservar" : "Faltaste o no vas", total - anotadas],
-                  ] as const).filter(([, , n]) => n > 0).map(([color, nombre, n]) => (
-                    <li key={nombre}>
-                      <i className={color} aria-hidden="true" />
-                      {nombre}: {n}
-                    </li>
-                  ))}
-                </ul>
-                {p.plan && !libre && (total <= anotadas || puedeEsteMes) && (
-                  <small>{total <= anotadas ? "Ya reservaste todas." : `Podés reservar ${total - anotadas} más.`}</small>
-                )}
-              </div>
+        {proxima && (
+          <section className="mi-proxima" aria-label="Tu próxima clase">
+            <Image src={cama} alt="" preload placeholder="blur" sizes="(min-width: 620px) 588px, 100vw" />
+            <div className="cuando">
+              <p>Te esperamos {dias === 0 ? "hoy" : dias === 1 ? "mañana" : `el ${diaSemana(proxima.fecha).toLowerCase()} ${diaYMes(proxima.fecha)}`}</p>
+              <strong>{proxima.hora}</strong>
+              <p>Con {proxima.profe}{dias! > 1 && `, en ${dias} días`}{deQue(proxima)}</p>
+            </div>
+            <div className="botones de-la-proxima">
+              <DetalleClase
+                id="t-proxima" className="boton" fecha={proxima.fecha} hora={proxima.hora} profe={estudio?.profes.find((x) => x.nombre === proxima.profe)}
+                horas={p.horas} queLlevar={estudio?.queLlevar ?? null} direccion={marca?.direccion}
+              >
+                Ver la clase
+              </DetalleClase>
+              {noPuedoIr(proxima)}
+              <a className="boton suave" href={`/mi/calendario/${proxima.lugar}`}>Agregar al calendario</a>
+            </div>
+          </section>
+        )}
+        {total > 0 && (
+          <section className="seccion" aria-labelledby="t-mes">
+            <div className="titulo-mes">
+              <h2 id="t-mes">Tu {fecha(progreso.hoy, { month: "long" })}</h2>
+              <strong>
+                <span className="oculto">Estás anotada en {anotadas} de {total}</span>
+                <span aria-hidden="true">Anotada en {anotadas}/{total}</span>
+              </strong>
+            </div>
+            <ol className="dias-mes">
+              {progreso.dias.map((d, i) => (
+                <li key={i} className={d.estado}>
+                  <i aria-hidden="true" />
+                  {/* Una de este mes que recupera en el que viene lleva también el mes. */}
+                  <span aria-hidden="true">{Number(d.fecha.slice(8))}{!esteMes(d.fecha) && `/${Number(d.fecha.slice(5, 7))}`}</span>
+                  <span className="oculto">{diaYMes(d.fecha)}: {nombres[d.estado].toLowerCase()}</span>
+                </li>
+              ))}
+              {Array.from({ length: sinReservar }, (_, i) => <li key={`sin-${i}`} aria-hidden="true"><i /></li>)}
+            </ol>
+            {/* Qué es cada cuadrado. Solo los que están. */}
+            <ul className="colores">
+              {([
+                ...(["hecha", "anotada", "falta"] as const).map((e) => [e, nombres[e], progreso.dias.filter((d) => d.estado === e).length] as const),
+                ["", "Sin reservar", sinReservar] as const,
+              ]).filter(([, , n]) => n > 0).map(([estado, nombre, n]) => (
+                <li key={nombre} className={estado || undefined}>
+                  <i aria-hidden="true" />
+                  {nombre}: {n}
+                </li>
+              ))}
+            </ul>
+            {p.plan && !libre && (total <= anotadas || puedeEsteMes) && (
+              <p>{total <= anotadas ? "Ya reservaste todas." : `Podés reservar ${total - anotadas} más.`}</p>
             )}
           </section>
         )}
@@ -139,6 +145,28 @@ export default async function MisClases() {
             <Reservar o={o} />
           </section>
         ))}
+        {n + s > 0 && !p.frenada && !p.impago?.vencida && (
+          <section className="seccion" aria-labelledby="t-usar">
+            <h2 id="t-usar">{n > 0 ? `Tenés ${n === 1 ? "1 clase" : `${n} clases`} para recuperar` : `Te ${s === 1 ? "queda" : "quedan"} ${enSueltas(s)}`}</h2>
+            <p>
+              {(n || s) === 1 ? "Tenés hasta" : "La primera vence"} el {diaYMes((n ? p.recuperar : p.sueltas)[0])}.{sugeridas.length > 0 && " Hay lugar en:"}
+            </p>
+            {sugeridas.length > 0 && (
+              <ul className="mis-clases">
+                {sugeridas.map((o) => (
+                  <li key={o.clase}>
+                    <span className="quien">
+                      <strong>{o.fecha === progreso.hoy ? "Hoy" : `${diaSemana(o.fecha)} ${diaYMes(o.fecha)}`}, {o.hora}</strong>
+                      <small>Con {o.profe}</small>
+                    </span>
+                    <Reservar o={o} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link className="boton suave" href="/mi/reservar">Ver todos los horarios</Link>
+          </section>
+        )}
         {!!estudio?.novedades.length && (
           <section className="seccion" aria-labelledby="t-novedades">
             <h2 id="t-novedades">Novedades de tu estudio</h2>
@@ -213,15 +241,6 @@ export default async function MisClases() {
             );
           })}
         </section>
-        {n + s > 0 && !p.frenada && !p.impago?.vencida && (
-          <section className="tarjeta para-usar" aria-label="Clases para reservar">
-            <p>
-              <strong>{n > 0 ? `Tenés ${n === 1 ? "1 clase" : `${n} clases`} para recuperar` : `Te ${s === 1 ? "queda" : "quedan"} ${enSueltas(s)}`}</strong>
-              {(n || s) === 1 ? "Hasta" : "La primera vence"} el {diaYMes((n ? p.recuperar : p.sueltas)[0])}.
-            </p>
-            <Link className="boton" href="/mi/reservar">Elegir horario</Link>
-          </section>
-        )}
         {estudio?.invitar && (
           <section className="seccion" aria-labelledby="t-invitar">
             <h2 id="t-invitar">Invitá a una amiga</h2>

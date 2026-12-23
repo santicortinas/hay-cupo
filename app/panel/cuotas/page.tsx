@@ -28,14 +28,17 @@ export default async function PaginaCuotas({ searchParams }: PageProps<"/panel/c
   const nombre = fecha(mes, { month: "long" });
   return (
     <ViewTransition>
-      <div className="pagina-estrecha">
+      <div className="pagina-estrecha con-cobro">
         <header className="titulo con-acciones">
           <div>
             <h1>Cuotas de {fecha(mes, { month: "long", year: "numeric" })}</h1>
             {cuotas.length > 0 && (
+              <>
+              {cobrado + falta > 0 && <div className="cobrado" aria-hidden="true"><i style={{ width: `${(cobrado / (cobrado + falta)) * 100}%` }} /></div>}
               <p>
                 Cobraste {pesos(cobrado)}. {falta ? `Faltan ${pesos(falta)}, de ${quienes === 1 ? "1 alumna" : `${quienes} alumnas`}.` : "No falta nada."}
               </p>
+              </>
             )}
             <p className="ir-resumen">
               <Link href={n < 0 ? `/panel/resumen?mes=${n}` : "/panel/resumen"}>Ver el resumen del mes</Link>
@@ -90,9 +93,7 @@ export default async function PaginaCuotas({ searchParams }: PageProps<"/panel/c
               {n >= 0 && <p>Aparecen cuando una alumna tiene un plan.</p>}
             </div>
           )}
-          <Cuotas titulo="Deben de meses anteriores" cuotas={anteriores} hoy={hoy} conMes abrir={abrir} />
-          <Cuotas titulo="Deben" cuotas={deben} hoy={hoy} abrir={abrir} />
-          <Cuotas titulo="Al día" cuotas={cuotas.filter((q) => q.pagado >= q.monto)} hoy={hoy} plegadas={deben.length > 0 || anteriores.length > 0} />
+          <Cuotas key={`${mes}-${alumna ?? ""}`} anteriores={anteriores} deben={deben} alDia={cuotas.filter((q) => q.pagado >= q.monto)} hoy={hoy} abrir={abrir} />
         </Avisos>
       </div>
     </ViewTransition>

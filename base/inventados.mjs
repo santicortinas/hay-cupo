@@ -207,6 +207,7 @@ export async function cargarInventados(db, clave) {
     }
     await db.query("select cobrar_pausa(true)");
     if (e.pagina) {
+      await db.query("select mostrar_lugares(true)");
       await db.query("select guardar_prueba(true, 'Dura 50 minutos y sale $8.000. Si después te anotás, te la descontamos.')");
       for (const [pregunta, respuesta] of [
         ["¿Tengo que tener experiencia?", "No. Las clases son de hasta seis personas y la profe adapta cada ejercicio."],

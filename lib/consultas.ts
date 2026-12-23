@@ -255,12 +255,12 @@ export function leerPlanes(usuarioId: string) {
 export function leerMiPagina(usuarioId: string) {
   return comoUsuario(usuarioId, async (db) => (await db.query<{
     slug: string; existe: boolean; publicada: boolean; descripcion: string | null; direccion: string | null;
-    whatsapp: string | null; color: string; conPrecios: boolean; logo: string | null; prueba: boolean; detalle: string | null; fotos: string[];
+    whatsapp: string | null; color: string; conPrecios: boolean; logo: string | null; conLugares: boolean; prueba: boolean; detalle: string | null; fotos: string[];
     preguntas: { id: string; pregunta: string; respuesta: string }[];
   }>(
     `select e.slug, p.estudio_id is not null as existe, coalesce(p.publicada, false) as publicada, p.descripcion, p.direccion, p.whatsapp,
             coalesce(p.color, '#2b4c8c') as color, coalesce(p.con_precios, false) as "conPrecios", p.logo_version as logo,
-            coalesce(p.prueba, false) as prueba, p.prueba_detalle as detalle,
+            coalesce(p.con_lugares, false) as "conLugares", coalesce(p.prueba, false) as prueba, p.prueba_detalle as detalle,
             coalesce((select json_agg(f.id order by f.orden) from fotos f), '[]') as fotos,
             coalesce((select json_agg(json_build_object('id', q.id, 'pregunta', q.pregunta, 'respuesta', q.respuesta) order by q.creada) from preguntas q), '[]') as preguntas
      from estudios e left join paginas p on p.estudio_id = e.id`)).rows[0]);

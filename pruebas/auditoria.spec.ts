@@ -233,7 +233,7 @@ test.describe("en pantalla", () => {
     test.skip(!libre, "no hay camas fijas libres");
     await comoDuena("select poner_fija($1, $2, $3)", [libre!.horario, libre!.cama, id]);
     const ella = await conCuenta(browser);
-    const mes = ella.getByRole("region", { name: "Tu mes" });
+    const mes = ella.getByRole("region", { name: "Tu próxima clase" });
     await mes.getByText(/^No puedo ir/).click();
     await mes.getByRole("button", { name: "Sí, avisar que no voy" }).click();
     await expect(ella.getByText(/Listo, avisaste que no vas/)).toBeVisible();

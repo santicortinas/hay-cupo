@@ -6,7 +6,7 @@ import { Ajuste } from "@/componentes/Ajuste";
 import { Avisos } from "@/componentes/Avisos";
 import { EditarFotos } from "@/componentes/EditarFotos";
 import { SubirLogo } from "@/componentes/SubirLogo";
-import { guardarPagina, guardarPregunta, guardarPrueba, quitarPregunta } from "@/lib/acciones";
+import { guardarPagina, guardarPregunta, guardarPrueba, mostrarLugares, quitarPregunta } from "@/lib/acciones";
 import { leerMiPagina } from "@/lib/consultas";
 import { exigirDuena } from "@/lib/ingreso";
 
@@ -79,6 +79,11 @@ export default async function EditarPagina() {
               </label>
               </Fragment>
             </Accion>
+          </Ajuste>
+          <Ajuste titulo="Lugares libres" detalle={p.conLugares ? "Se ve dónde hay lugar" : "No se muestran"}>
+            <Accion accion={mostrarLugares} ocultos={{ muestra: p.conLugares ? "no" : "si" }} prendido={p.conLugares} boton="Mostrar en qué horarios hay lugar" />
+            <p>Quien entra ve los próximos 7 días, con los horarios con lugar en verde. Toca uno y te escribe por WhatsApp: no reserva nada.</p>
+            <p>Nunca se ve cuántos lugares quedan ni quién va. Tené en cuenta que cualquiera puede ver qué horarios están completos.</p>
           </Ajuste>
           <Ajuste titulo="Fotos" detalle={p.fotos.length ? `${p.fotos.length} de 6` : "Sin fotos"}>
             <p>Hasta 6. Si se reconoce a una alumna, pedile permiso antes de subirla.</p>

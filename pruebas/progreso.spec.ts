@@ -51,18 +51,22 @@ test.describe("progreso y plan", () => {
     await clase(`${fin} - interval '4 hours'`);
     await soy("u-nueva");
     // La cancelada sin recuperación no cuenta.
+    const estados = async () => (await progreso()).dias.map((d: any) => d.estado).sort();
     expect((await progreso()).mes).toEqual({ total: 3, anotadas: 2, hechas: 1 });
+    expect(await estados()).toEqual(["anotada", "falta", "hecha"]);
     await soy(duena);
     const otra = await clase(`${inicio} + interval '7 hours'`, { tipo: "recupera" });
     await db.query("insert into recuperaciones (estudio_id, alumna_id, lugar_id, usada_en, vence) values (mi_estudio(), $1, $2, $3, hoy() + 9)", [id, falto, otra]);
     await soy("u-nueva");
     expect((await progreso()).mes).toEqual({ total: 3, anotadas: 3, hechas: 2 });
+    expect(await estados()).toEqual(["anotada", "hecha", "hecha"]);
     // Una recuperación de otro mes, reservada para este.
     await soy(duena);
     const extra = await clase(`${fin} - interval '5 hours'`, { tipo: "recupera" });
     await db.query("insert into recuperaciones (estudio_id, alumna_id, usada_en, vence) values (mi_estudio(), $1, $2, hoy() + 9)", [id, extra]);
     await soy("u-nueva");
     expect((await progreso()).mes).toEqual({ total: 4, anotadas: 4, hechas: 2 });
+    expect(await estados()).toEqual(["anotada", "anotada", "hecha", "hecha"]);
   });
 
   test("racha y logros: una semana sin clases no corta, una falta sí", async () => {

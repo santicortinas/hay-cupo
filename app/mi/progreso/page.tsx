@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Compartir } from "@/componentes/Compartir";
+import { TarjetaLogro } from "@/componentes/Compartir";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { leerPanel, leerProgreso } from "@/lib/alumna";
 import { diaSemana, diaYMes, fecha } from "@/lib/formato";
@@ -16,11 +16,14 @@ export default async function MiProgreso() {
   const meses = Map.groupBy(p.historial, (c) => c.fecha.slice(0, 7));
   const fuiste = (c: (typeof p.historial)[number]) => !c.falta && !c.cancelada;
   const [anio, mesHoy] = p.hoy.split("-").map(Number);
-  const barras = Array.from({ length: 12 }, (_, i) => {
+  const doce = Array.from({ length: 12 }, (_, i) => {
     const mes = new Date(Date.UTC(anio, mesHoy - 12 + i, 1)).toISOString().slice(0, 7);
     return { mes, n: (meses.get(mes) ?? []).filter(fuiste).length };
   });
+  // Los meses de antes de empezar no se dibujan, pero nunca menos de seis.
+  const barras = doce.slice(Math.min(6, Math.max(0, doce.findIndex((b) => b.n > 0))));
   const mayor = Math.max(...barras.map((b) => b.n));
+  const mejor = barras.findLast((b) => b.n === mayor)!;
   const ultimo = p.hitos.at(-1)?.n;
   // Las del último mes a las que fue, una vez cada horario.
   const repetibles = new Set<string>();
@@ -34,51 +37,49 @@ export default async function MiProgreso() {
   const fui = p.historial.filter(fuiste).length;
   return (
     <PantallaAlumna p={p} titulo="Mi progreso">
-      <dl className="numeros">
-        <div>
-          <dt>{p.anio === 1 ? "clase" : "clases"} en {p.hoy.slice(0, 4)}</dt>
-          <dd>{p.anio}</dd>
-        </div>
-        <div>
-          <dt>{p.racha === 1 ? "semana seguida" : "semanas seguidas"}</dt>
-          <dd>{p.racha}</dd>
-        </div>
-      </dl>
+      <p className="bajada">
+        <strong>{p.anio === 1 ? "1 clase" : `${p.anio} clases`} en {p.hoy.slice(0, 4)}.</strong>
+        {p.racha > 1 && ` Hace ${p.racha} semanas que venís sin cortar.`}
+      </p>
       {mayor > 0 && (
         <section className="seccion" aria-labelledby="t-meses">
           <h2 id="t-meses">Tus clases por mes</h2>
-          <ol className="meses">
-            {barras.map(({ mes, n }) => (
-              <li key={mes} className={n === mayor ? "mayor" : undefined}>
-                <span className="oculto">
-                  {fecha(`${mes}-01`, { month: "long", year: "numeric" })}: {n === 1 ? "1 clase" : `${n} clases`}
-                </span>
-                <b aria-hidden="true">{n || ""}</b>
-                <i aria-hidden="true" style={{ height: `${(n / mayor) * 100}px` }} />
-                <small aria-hidden="true">{fecha(`${mes}-01`, { month: "short" }).slice(0, 3)}</small>
-              </li>
-            ))}
-          </ol>
-          <p>
-            En los últimos 12 meses fuiste a {fui} de {dadas === 1 ? "1 clase" : `${dadas} clases`} ({Math.round((fui / dadas) * 100)} %).
-          </p>
+          <div className="tarjeta">
+            <ol className="pilas" style={{ "--alto": `${Math.min(10, 150 / mayor - 3)}px`, "--mayor": mayor } as React.CSSProperties}>
+              {barras.map(({ mes, n }) => (
+                <li key={mes}>
+                  <span className="oculto">
+                    {fecha(`${mes}-01`, { month: "long", year: "numeric" })}: {n === 1 ? "1 clase" : `${n} clases`}
+                  </span>
+                  <div aria-hidden="true">{Array.from({ length: n }, (_, i) => <i key={i} />)}</div>
+                  <small aria-hidden="true">{fecha(`${mes}-01`, { month: "short" }).slice(0, 3)}</small>
+                </li>
+              ))}
+            </ol>
+            <p>
+              Cada marca es una clase. Tu mejor mes: {fecha(`${mejor.mes}-01`, { month: "long" })}, con {mejor.n}. En los últimos 12 meses fuiste a {fui} de {dadas === 1 ? "1 clase" : `${dadas} clases`} ({Math.round((fui / dadas) * 100)} %).
+            </p>
+          </div>
         </section>
       )}
-      <section className="seccion" aria-labelledby="t-hitos">
-        <h2 id="t-hitos">Logros</h2>
-        <ul className="hitos">
-          {p.hitos.map((h) => (
-            <li key={h.n}>
-              <strong>{h.n} clases</strong>
-              <small>{fecha(h.fecha, { day: "numeric", month: "long", year: "numeric" })}</small>
-              {h.n === ultimo && <Compartir texto={`Llegué a ${h.n} clases en ${p.estudio}.`}>Compartir</Compartir>}
-            </li>
-          ))}
-          <li className="falta">
+      {ultimo && (
+        <section className="seccion" aria-labelledby="t-logro">
+          <h2 id="t-logro">Tu último logro</h2>
+          <TarjetaLogro n={ultimo} quien={`${p.nombre}, en ${p.estudio}`} />
+          {p.hitos.length > 1 && (
+            <p>Antes llegaste a {p.hitos.slice(0, -1).reverse().map((h) => `${h.n} el ${fecha(h.fecha, { day: "numeric", month: "long", year: "numeric" })}`).join(", y a ")}.</p>
+          )}
+        </section>
+      )}
+      <section className="seccion" aria-labelledby="t-sigue">
+        <h2 id="t-sigue">Lo que sigue</h2>
+        <div className="tarjeta lo-que-sigue">
+          <p>
             <strong>{proximo} clases</strong>
             <small>{proximo - p.total === 1 ? "Te falta 1" : `Te faltan ${proximo - p.total}`}</small>
-          </li>
-        </ul>
+          </p>
+          <div className="avance" aria-hidden="true"><i style={{ width: `${(p.total / proximo) * 100}%` }} /></div>
+        </div>
       </section>
       <section className="seccion" aria-labelledby="t-historial">
         <h2 id="t-historial">Historial</h2>
