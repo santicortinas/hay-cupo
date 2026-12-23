@@ -1,5 +1,5 @@
 "use client";
-import { anularPago, anularSueltas, cambiarCuota, cargarPago } from "@/lib/acciones";
+import { anularPago, anularSueltas, cambiarCuota, cargarPago, marcarRecordada } from "@/lib/acciones";
 import { diaYMes, enlaceRecordatorio, enPesos, fecha, pesos, type Cuota } from "@/lib/formato";
 import { Motivo } from "./Motivo";
 import { Accion } from "./Accion";
@@ -21,12 +21,13 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
       {q.plan && !q.suelta && <p>Plan: {q.plan}</p>}
       {debe > 0 &&
         (q.telefono ? (
-          <a className="boton suave" href={enlaceRecordatorio(q.telefono, q)} target="_blank" rel="noopener noreferrer">
-            Recordarle por WhatsApp
+          <a className="boton suave" href={enlaceRecordatorio(q.telefono, q)} target="_blank" rel="noopener noreferrer" onClick={() => void marcarRecordada(q.id).catch(() => {})}>
+            {q.recordada ? "Recordarle de nuevo por WhatsApp" : "Recordarle por WhatsApp"}
           </a>
         ) : (
           q.activa && <p>Cargá su teléfono en Alumnas para mandarle un recordatorio.</p>
         ))}
+      {debe > 0 && q.recordada && <p>Último recordatorio: {diaYMes(q.recordada)}.</p>}
       {debe > 0 && (
         // La clave cambia con cada pago: el monto sugerido vuelve a ser lo que falta.
         <Accion key={`pago-${debe}`} accion={cargarPago} ocultos={{ cuota: q.id, debe: String(debe) }} quieta boton="Cargar pago">
@@ -128,8 +129,10 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
   );
 }
 
-export function Cuotas({ titulo, cuotas, hoy, conMes, plegadas }: { titulo: string; cuotas: Cuota[]; hoy: string; conMes?: boolean; plegadas?: boolean }) {
+export function Cuotas({ titulo, cuotas, hoy, conMes, plegadas, abrir }: { titulo: string; cuotas: Cuota[]; hoy: string; conMes?: boolean; plegadas?: boolean; /** La cuota que se abre sola. */ abrir?: string }) {
   if (!cuotas.length) return null;
+  // Si a todas les venció el mismo día, se dice una vez arriba.
+  const vencio = cuotas.length > 1 && cuotas.every((q) => q.vencida && q.vence === cuotas[0].vence) ? cuotas[0].vence : null;
   const lista = (
       <ul className="cuotas">
         {cuotas.map((q) => (
@@ -144,13 +147,19 @@ export function Cuotas({ titulo, cuotas, hoy, conMes, plegadas }: { titulo: stri
                 </>
               }
               perezoso
+              yaAbierto={q.id === abrir}
               className="fila"
               contenido={<Datos q={q} hoy={hoy} />}
             >
               <strong>{q.nombre}</strong>
               <strong>{estado(q)}</strong>
-              <small>{q.suelta ? q.plan : conMes ? nombreMes(q.mes) : q.pagado > 0 && q.pagado < q.monto ? `Pagó ${pesos(q.pagado)}` : ""}</small>
-              {q.pagado < q.monto && (
+              <small>
+                {[
+                  q.suelta ? q.plan : conMes ? nombreMes(q.mes) : q.pagado > 0 && q.pagado < q.monto ? `Pagó ${pesos(q.pagado)}` : "",
+                  q.pagado < q.monto && q.recordada && `Recordada el ${diaYMes(q.recordada)}`,
+                ].filter(Boolean).join(". ")}
+              </small>
+              {q.pagado < q.monto && !vencio && (
                 <small className={q.vencida ? "pronto" : undefined}>
                   {q.vencida ? "Venció el " : "Vence el "}
                   {diaYMes(q.vence)}
@@ -166,6 +175,7 @@ export function Cuotas({ titulo, cuotas, hoy, conMes, plegadas }: { titulo: stri
       <h2>
         {titulo} <span className="cantidad">{cuotas.length}</span>
       </h2>
+      {vencio && <p className="vencio">Vencieron el {diaYMes(vencio)}.</p>}
       {plegadas ? (
         <details className="plegable">
           <summary>{cuotas.length === 1 ? "Ver la alumna al día" : `Ver las ${cuotas.length} alumnas al día`}</summary>

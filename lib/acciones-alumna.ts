@@ -79,6 +79,10 @@ export async function avisarFalta(_: Resultado, d: FormData) {
       : bien ? "Listo, avisaste que no vas. Tenés una clase para recuperar." : "Listo, avisaste que no vas. Fue tarde para recuperarla.");
 }
 
+export async function volverAVenir(_: Resultado, d: FormData) {
+  return comoAlumna("alumna_vuelve($1)", [d.get("lugar")], "Listo, tu lugar es tuyo de nuevo. Te esperan.");
+}
+
 export async function reservarClase(_: Resultado, d: FormData) {
   return comoAlumna("alumna_reservar($1)", [d.get("clase")], `Listo, el lugar es tuyo.${d.has("cuando") ? ` Te esperan el ${String(d.get("cuando")).slice(0, 80)}.` : ""}`);
 }

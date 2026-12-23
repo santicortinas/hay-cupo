@@ -138,7 +138,7 @@ export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; a
                           key={`sacar-${h.id}-${cama}-${f.alumnaId}`}
                           accion={sacarFija}
                           ocultos={{ horario: h.id, alumna: f.alumnaId }}
-                          boton={ocupantes.length > 1 ? `Liberar el lugar de ${f.nombre}` : `Liberar la cama ${cama}`}
+                          boton={`Liberar el lugar de ${f.nombre}`}
                           confirmar="Sí, liberar la cama"
                         >
                           <p>

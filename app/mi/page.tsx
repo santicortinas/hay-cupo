@@ -4,7 +4,7 @@ import { Accion } from "@/componentes/Accion";
 import { DetalleClase } from "@/componentes/DetalleClase";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { Reservar } from "@/componentes/Reservar";
-import { avisarFalta, opinar, pedirBaja } from "@/lib/acciones-alumna";
+import { avisarFalta, opinar, pedirBaja, volverAVenir } from "@/lib/acciones-alumna";
 import { leerEstudio, leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
 import { diaSemana, diaYMes, enSueltas, fecha, LIBRE, porPagar, PUNTAJES } from "@/lib/formato";
 
@@ -54,7 +54,7 @@ export default async function MisClases() {
           ? `Estás a tiempo: ${p.frenada ? "la clase te queda para recuperar, pero tus reservas están congeladas. Para usarla, hablá con tu estudio." : c.suelta ? "la clase vuelve a tus clases sueltas." : "vas a poder recuperar esta clase otro día."} Tu lugar queda libre para otra.`
           : `Falta menos de ${horas}, así que ${c.suelta ? "la perdés" : "no la vas a poder recuperar"}. Igual avisá: otra puede usar tu lugar.`}
       </p>
-      <p>Después no lo podés deshacer desde acá.</p>
+      {(!c.delPlan || p.plan) && <p>Si al final podés, tocá «Al final voy» mientras tu lugar siga libre.</p>}
     </Accion>
   );
   return (
@@ -88,7 +88,7 @@ export default async function MisClases() {
                   Tus clases de {fecha(progreso.hoy, { month: "long" })}
                   <strong>
                     <span className="oculto">: estás anotada en {anotadas} de {total}</span>
-                    <span aria-hidden="true">{anotadas}/{total}</span>
+                    <span aria-hidden="true">Anotada en {anotadas}/{total}</span>
                   </strong>
                 </p>
                 <div className="barra" aria-hidden="true">
@@ -194,7 +194,8 @@ export default async function MisClases() {
                 ) : c.falta ? (
                   <span className="estado">
                     {c.cubierta ? "Otra tiene tu lugar" : "Avisaste que no vas"}
-                    <small>{c.cubierta ? "Ya estaba cubierto por tu pausa. Te dimos una clase para recuperar." : "Si fue un error, escribile a tu estudio."}</small>
+                    <small>{c.cubierta ? "Ya estaba cubierto por tu pausa. Te dimos una clase para recuperar." : c.puedeVolver ? "Tu lugar sigue libre." : "Si fue un error, escribile a tu estudio."}</small>
+                    {c.puedeVolver && <Accion accion={volverAVenir} ocultos={{ lugar: c.lugar }} boton={<>Al final voy<span className="oculto"> el {cuando(c)}</span></>} />}
                   </span>
                 ) : (
                   noPuedoIr(c)

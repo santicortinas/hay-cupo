@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { Fragment, useCallback, useRef, useState } from "react";
 import { borrarAlumna, cambiarVuelta, congelarAlumna, descartarBaja, guardarAlumna, pausarAlumna, ponerFija, ponerPlan, venderSueltas } from "@/lib/acciones";
 import { enDias, LIBRE, DIAS, diaSemana, diaYMes, enPesos, fecha, pesos, proporcional, quedaLibre, SEMANAS, type Alumna, type Horario, type PlanEstudio, type Semanas } from "@/lib/formato";
@@ -351,11 +352,27 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
           <dd>
             <span className={a.debe ? "pronto" : undefined}>{a.debe ? `Debe ${pesos(a.debe)}` : "No debe nada"}</span>
             {a.proxima && <small>Falta pagar la de {fecha(a.proxima.mes, { month: "long" })}: {pesos(a.proxima.falta)}</small>}
+            {(a.debe > 0 || a.proxima) && (
+              <Link className="enlace" href={`/panel/cuotas?${a.debe ? "" : "mes=1&"}alumna=${a.id}`}>
+                Cargar pago
+              </Link>
+            )}
           </dd>
         </div>
         <div>
           <dt>Teléfono</dt>
-          <dd>{a.telefono ?? "Sin cargar"}</dd>
+          <dd>
+            {a.telefono ?? "Sin cargar"}
+            {a.telefono ? (
+              <a className="enlace" href={`https://wa.me/${a.telefono.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer">
+                Escribirle<span className="oculto"> por WhatsApp</span>
+              </a>
+            ) : (
+              <button type="button" className="enlace" onClick={() => ir("editar")}>
+                Cargarlo
+              </button>
+            )}
+          </dd>
         </div>
         <div>
           <dt>Su panel</dt>
@@ -399,6 +416,7 @@ export function Alumnas({ alumnas, cobraPausa, horarios, planes, ver }: { alumna
   const [filtro, setFiltro] = useState(() => Math.max(0, FILTROS.findIndex((f) => ver && f.ver === ver)));
   const [pagina, setPagina] = useState(0);
   const arriba = useRef<HTMLDivElement>(null);
+  const buscador = useRef<HTMLInputElement>(null);
   const elegido = FILTROS[filtro];
   const vistas = alumnas.filter((a) => elegido.es(a) && sinTildes(a.nombre).includes(sinTildes(buscar.trim())));
   const paginas = Math.max(1, Math.ceil(vistas.length / POR_PAGINA));
@@ -409,35 +427,38 @@ export function Alumnas({ alumnas, cobraPausa, horarios, planes, ver }: { alumna
     setPagina(n);
     arriba.current?.focus();
   };
+  const agregar = (id: string, texto: string, nombre?: string) => (
+    <Detalle
+      id={id}
+      titulo="Agregar alumna"
+      perezoso
+      className="boton"
+      contenido={
+        <Accion accion={guardarAlumna} boton="Guardar alumna" limpiar>
+          <label>
+            Nombre
+            <input name="nombre" defaultValue={nombre} required />
+          </label>
+          <label>
+            Teléfono (opcional)
+            <input name="telefono" type="tel" autoComplete="off" />
+          </label>
+        </Accion>
+      }
+    >
+      {texto}
+    </Detalle>
+  );
   return (
     <Avisos>
       <div className="titulo con-acciones">
         <h1>Alumnas</h1>
-        <Detalle
-          id="alumna-nueva"
-          titulo="Agregar alumna"
-          perezoso
-          className="boton"
-          contenido={
-            <Accion accion={guardarAlumna} boton="Guardar alumna" limpiar>
-              <label>
-                Nombre
-                <input name="nombre" required />
-              </label>
-              <label>
-                Teléfono (opcional)
-                <input name="telefono" type="tel" autoComplete="off" />
-              </label>
-            </Accion>
-          }
-        >
-          Agregar alumna
-        </Detalle>
+        {agregar("alumna-nueva", "Agregar alumna")}
       </div>
       <div className="formulario buscador">
         <label>
           Buscar por nombre
-          <input type="search" value={buscar} onChange={(e) => (setBuscar(e.target.value), setPagina(0))} autoComplete="off" />
+          <input ref={buscador} type="search" value={buscar} onChange={(e) => (setBuscar(e.target.value), setPagina(0))} autoComplete="off" />
         </label>
       </div>
       {alumnas.length > 0 && (
@@ -457,6 +478,14 @@ export function Alumnas({ alumnas, cobraPausa, horarios, planes, ver }: { alumna
         <div className="vacio">
           <h2>{!alumnas.length ? "Todavía no hay alumnas" : buscar.trim() ? "Ninguna alumna se llama así" : "No hay alumnas acá"}</h2>
           {buscar.trim() && filtro > 0 && <p>Estás buscando solo en «{elegido.nombre}».</p>}
+          {buscar.trim() && alumnas.length > 0 && (
+            <div className="botones">
+              <button type="button" className="boton suave" onClick={() => (setBuscar(""), buscador.current?.focus())}>
+                Borrar la búsqueda
+              </button>
+              {!alumnas.some((a) => sinTildes(a.nombre).includes(sinTildes(buscar.trim()))) && agregar("alumna-buscada", `Agregar a «${buscar.trim()}»`, buscar.trim())}
+            </div>
+          )}
         </div>
       )}
       <div ref={arriba} tabIndex={-1} className="lista-alumnas" role="group" aria-label={`Alumnas, página ${actual + 1} de ${paginas}`}>

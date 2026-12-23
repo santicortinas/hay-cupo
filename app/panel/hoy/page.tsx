@@ -66,6 +66,7 @@ export default async function Hoy() {
         <Avisos>
         <div className={duena ? "hoy" : undefined}>
           <section id="clases" aria-label="Clases que vienen">
+            {vienen.some((c) => c.cambiable) && <p className="ayuda">Tocá a una alumna para cargar su falta.</p>}
             {vienen.map((c) => (
               <article key={c.id} className="clase" data-clase>
                 <header>
@@ -78,7 +79,7 @@ export default async function Hoy() {
                     </svg>
                   </VerClase>
                 </header>
-                {c.cancelada ? <p className="estado">Motivo: {c.cancelada}</p> : <Camas clase={c} duena={duena} />}
+                {c.cancelada ? <p className="estado">Motivo: {c.cancelada}</p> : <Camas clase={c} duena={duena} profes={profes} />}
               </article>
             ))}
             {vienen.length === 0 && (

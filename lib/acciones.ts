@@ -209,6 +209,10 @@ export async function cambiarCuota(_: Resultado, d: FormData) {
   return ejecutar("cambiar_cuota($1, $2, $3)", [texto(d, "cuota"), monto, texto(d, "motivo")], "Cambiamos el monto.");
 }
 
+export async function marcarRecordada(cuota: string) {
+  return ejecutar("marcar_recordada($1)", [cuota], "Anotamos el recordatorio.");
+}
+
 // La página y el logo se ven sin ingresar: en la demo nadie puede escribir ahí.
 export async function guardarPagina(_: Resultado, d: FormData) {
   if (DEMO) return EN_DEMO;

@@ -29,6 +29,15 @@ export function Agenda({ agenda, opciones, estudio, horas, direccion, sinPagar, 
   const conLugar = (clases: ClaseAgenda[]) => clases.some((c) => puede.get(c.clase)?.libre);
   // Si el día elegido no tiene clases con ese filtro, el primero donde pueda reservar.
   const dia = dias.find(([f]) => f === elegido) ?? dias.find(([, cs]) => conLugar(cs)) ?? dias[0];
+  // Con el teclado, la tira es una sola parada y se recorre con las flechas.
+  const mover = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const i = dias.findIndex(([f]) => f === dia[0]);
+    const a = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: dias.length - 1 }[e.key];
+    if (a === undefined || !dias[a]) return;
+    e.preventDefault();
+    setElegido(dias[a][0]);
+    (e.currentTarget.children[a] as HTMLElement).focus();
+  };
   const profes = estudio.profes.filter((p) => agenda.some((c) => c.profe === p.id));
   return (
     <>
@@ -50,9 +59,9 @@ export function Agenda({ agenda, opciones, estudio, horas, direccion, sinPagar, 
         <p>No hay clases con ese horario en las próximas semanas.</p>
       ) : (
         <>
-          <div className="tira" role="group" aria-label="Qué día">
+          <div className="tira" role="toolbar" aria-label="Qué día" onKeyDown={mover}>
             {dias.map(([f, cs]) => (
-              <button key={f} type="button" aria-pressed={f === dia[0]} onClick={() => setElegido(f)}>
+              <button key={f} type="button" aria-pressed={f === dia[0]} tabIndex={f === dia[0] ? 0 : -1} onClick={() => setElegido(f)}>
                 <span aria-hidden="true">{diaSemana(f).slice(0, 3)}</span>
                 <strong aria-hidden="true">{Number(f.slice(8))}</strong>
                 <small aria-hidden="true">{escribir(f, { month: "short" }).slice(0, 3)}</small>

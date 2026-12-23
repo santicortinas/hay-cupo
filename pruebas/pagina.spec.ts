@@ -57,6 +57,8 @@ test("la dueña la arma, la ve antes, la publica con su logo y la vuelve a ocult
   await expect(page.getByText("Todavía no está publicada.")).toBeVisible();
 
   // Un logo grande se achica solo.
+  const abrir = (n: string) => page.getByRole("region", { name: n, exact: true }).locator(".ajuste").first().click();
+  await abrir("Logo");
   const png = await page.evaluate(async () => {
     const c = document.createElement("canvas");
     c.width = c.height = 1600;
@@ -79,6 +81,7 @@ test("la dueña la arma, la ve antes, la publica con su logo y la vuelve a ocult
   // Adentro ya se ven su logo y su color, aunque la página no esté publicada.
   const arriba = page.locator(".riel img.logo-app");
   await expect.poll(() => arriba.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  await abrir("Datos de la página");
   await page.mouse.move(0, 0);
   await expect(page.getByRole("button", { name: "Guardar página" })).toHaveCSS("background-color", "rgb(242, 193, 78)");
   await expect(page.getByRole("button", { name: "Guardar página" })).toHaveCSS("color", "rgb(0, 0, 0)");
@@ -88,6 +91,7 @@ test("la dueña la arma, la ve antes, la publica con su logo y la vuelve a ocult
   await page.getByRole("link", { name: "Ver la página" }).click();
   await expect(page.getByText("solo la ves vos")).toBeVisible();
   await page.getByRole("link", { name: "Editar" }).click();
+  await abrir("Datos de la página");
   await page.getByLabel("WhatsApp del estudio").fill("11 0000 8888");
   await page.getByLabel(/Publicar/).check();
   await page.getByRole("button", { name: "Guardar página" }).click();
@@ -121,6 +125,7 @@ test("la dueña ofrece la clase de prueba, sube fotos y contesta preguntas", asy
   const visita = await (await browser.newContext()).newPage();
   const seccion = (n: string) => page.getByRole("region", { name: n, exact: true });
 
+  for (const n of ["Clase de prueba", "Fotos", "Preguntas frecuentes"]) await seccion(n).locator(".ajuste").first().click();
   // Sin permitirla, no se ofrece.
   await seccion("Clase de prueba").getByLabel("Ofrecer una clase de prueba").uncheck();
   await seccion("Clase de prueba").getByRole("button", { name: "Guardar clase de prueba" }).click();
@@ -177,7 +182,7 @@ test("la dueña ofrece la clase de prueba, sube fotos y contesta preguntas", asy
   await visita.getByText("¿Hay <b>ducha</b>?").click();
   await expect(visita.getByText("Sí, dos.")).toBeVisible();
   await page.locator("summary", { hasText: "ducha" }).click();
-  await page.locator("details[open] .confirmar > summary").click();
+  await page.locator(".interna details[open] .confirmar > summary").click();
   await page.getByRole("button", { name: "Sí, quitar la pregunta" }).filter({ visible: true }).click();
   await expect(page.getByText("Quitamos la pregunta.")).toBeVisible();
   await visita.context().close();

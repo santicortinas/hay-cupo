@@ -224,7 +224,9 @@ test("la dueña cancela un día entero y lo vuelve a abrir", async ({ page }) =>
   await expect(panel.getByText(/Día cancelado\. Dimos \d+ clases para recuperar\./)).toBeVisible();
   // No queda otro día elegido, a un toque de cancelarlo sin querer.
   await expect(panel.getByLabel("Día").first()).toHaveValue("");
-  await expect(panel.getByRole("button", { name: "Volver a abrir el día" })).toBeVisible();
+  // Volver a abrir queda aparte y plegado, para no confundirlo con cancelar.
+  await expect(panel.getByRole("button", { name: "Volver a abrir el día" })).toBeHidden();
+  await panel.locator("summary", { hasText: "Volver a abrir" }).click();
   await panel.getByLabel("Día").last().selectOption({ index: 1 });
   await panel.getByRole("button", { name: "Volver a abrir el día" }).click();
   await expect(panel.getByText(/^Las clases de ese día están abiertas de nuevo\./)).toBeVisible();

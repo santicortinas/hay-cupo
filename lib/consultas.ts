@@ -308,7 +308,7 @@ export function leerCuotas(usuarioId: string, mes: number) {
       [mes],
     );
     const { rows } = await db.query<Cuota>(
-      `select q.id, a.id as alumna, a.nombre, a.activa, t.telefono, q.mes::text, q.monto, q.suelta, q.suelta and q.monto = 0 and not exists (select from recuperaciones r where r.cuota_id = q.id) as anulada, q.plan, q.vence::text, p.pagado,
+      `select q.id, a.id as alumna, a.nombre, a.activa, t.telefono, q.mes::text, q.monto, q.suelta, q.suelta and q.monto = 0 and not exists (select from recuperaciones r where r.cuota_id = q.id) as anulada, q.plan, q.vence::text, q.recordada::text, p.pagado,
               p.pagado < q.monto and q.vence < hoy() as vencida,
               coalesce((select json_agg(json_build_object('id', g.id, 'monto', g.monto, 'fecha', g.fecha, 'medio', g.medio, 'quien', c.nombre,
                   'anulado', case when g.anulado is not null then json_build_object('motivo', g.motivo, 'quien', n.nombre,

@@ -13,12 +13,15 @@ export const metadata: Metadata = { title: "Cuotas" };
 
 export default async function PaginaCuotas({ searchParams }: PageProps<"/panel/cuotas">) {
   const { usuarioId } = await exigirDuena();
-  const pedido = Number((await searchParams).mes ?? 0);
+  const { mes: cual, alumna } = await searchParams;
+  const pedido = Number(cual ?? 0);
   const n = Number.isInteger(pedido) && pedido >= -120 && pedido <= 1 ? pedido : 0;
   const [{ mes, hoy, faltan, sinPlan, cuotas, anteriores }, planes] = await Promise.all([leerCuotas(usuarioId, n), leerPlanes(usuarioId)]);
   // Las clases sueltas no crean cuota del mes.
   const conPlan = planes.some((p) => !p.sueltas);
   const deben = cuotas.filter((q) => q.pagado < q.monto);
+  // Desde la ficha de una alumna: se abre la más vieja que debe.
+  const abrir = alumna ? [...anteriores, ...deben].filter((q) => q.alumna === alumna).sort((a, b) => a.vence.localeCompare(b.vence))[0]?.id : undefined;
   const quienes = new Set(deben.map((q) => q.alumna)).size;
   const cobrado = cuotas.reduce((s, q) => s + q.pagado, 0);
   const falta = deben.reduce((s, q) => s + q.monto - q.pagado, 0);
@@ -87,8 +90,8 @@ export default async function PaginaCuotas({ searchParams }: PageProps<"/panel/c
               {n >= 0 && <p>Aparecen cuando una alumna tiene un plan.</p>}
             </div>
           )}
-          <Cuotas titulo="Deben de meses anteriores" cuotas={anteriores} hoy={hoy} conMes />
-          <Cuotas titulo="Deben" cuotas={deben} hoy={hoy} />
+          <Cuotas titulo="Deben de meses anteriores" cuotas={anteriores} hoy={hoy} conMes abrir={abrir} />
+          <Cuotas titulo="Deben" cuotas={deben} hoy={hoy} abrir={abrir} />
           <Cuotas titulo="Al día" cuotas={cuotas.filter((q) => q.pagado >= q.monto)} hoy={hoy} plegadas={deben.length > 0 || anteriores.length > 0} />
         </Avisos>
       </div>

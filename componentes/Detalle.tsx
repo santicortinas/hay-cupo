@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avisos } from "./Avisos";
 
 // Elemento compartido: lo que tocaste se convierte en su detalle, y al cerrar vuelve a su lugar.
@@ -22,6 +22,7 @@ export function Detalle({
   subtitulo,
   contenido,
   perezoso,
+  yaAbierto,
   children,
   ...props
 }: {
@@ -30,17 +31,32 @@ export function Detalle({
   subtitulo?: React.ReactNode;
   contenido: React.ReactNode;
   perezoso?: boolean;
+  /** Se abre solo al entrar, cuando se llega desde un enlace. */
+  yaAbierto?: boolean;
 } & React.ComponentProps<"button">) {
   const boton = useRef<HTMLButtonElement>(null);
   const dialogo = useRef<HTMLDialogElement>(null);
   const [abierto, setAbierto] = useState(false);
   const origen = () => boton.current!.closest<HTMLElement>("[data-clase]") ?? boton.current!;
-  const abrir = () =>
-    transformar(origen(), dialogo.current!, () => {
-      setAbierto(true);
-      dialogo.current!.showModal();
-    });
-  const cerrar = () => transformar(dialogo.current!, origen(), () => dialogo.current!.close());
+  const mostrar = () => {
+    if (dialogo.current!.open) return;
+    setAbierto(true);
+    dialogo.current!.showModal();
+    // Una entrada en el historial: «atrás» cierra la ventana en vez de salir de la pantalla.
+    history.pushState(null, "");
+  };
+  const abrir = () => transformar(origen(), dialogo.current!, mostrar);
+  const cerrar = () => history.back();
+  useEffect(() => {
+    if (yaAbierto) mostrar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!abierto) return;
+    const alVolver = () => transformar(dialogo.current!, origen(), () => dialogo.current?.close());
+    addEventListener("popstate", alVolver, { once: true });
+    return () => removeEventListener("popstate", alVolver);
+  }, [abierto]);
   return (
     <>
       <button type="button" {...props} ref={boton} onClick={abrir}>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment, ViewTransition } from "react";
 import { Accion } from "@/componentes/Accion";
+import { Ajuste } from "@/componentes/Ajuste";
 import { Avisos } from "@/componentes/Avisos";
 import { EditarFotos } from "@/componentes/EditarFotos";
 import { SubirLogo } from "@/componentes/SubirLogo";
@@ -31,7 +32,8 @@ export default async function EditarPagina() {
           )}
         </header>
         <Avisos>
-          <section className="seccion" aria-label="Datos de la página">
+          <div className="tarjeta-ajustes">
+          <Ajuste titulo="Datos de la página" detalle={`${p.publicada ? "Publicada" : "Sin publicar"}, ${p.conPrecios ? "con" : "sin"} precios`} abierto={!p.existe}>
             <Accion accion={guardarPagina} ocultos={{ antes }} boton="Guardar página">
               <p>El nombre y los horarios salen solos de tu estudio: si agregás o cambiás un horario, la página se actualiza. No se muestran alumnas, profes ni camas.</p>
               <Fragment key={antes}>
@@ -61,12 +63,11 @@ export default async function EditarPagina() {
               </label>
               </Fragment>
             </Accion>
-          </section>
-          <section className="seccion" aria-labelledby="t-prueba">
-            <h2 id="t-prueba">Clase de prueba</h2>
+          </Ajuste>
+          <Ajuste titulo="Clase de prueba" detalle={p.prueba ? "La ofrecés" : "No la ofrecés"}>
             <Accion accion={guardarPrueba} ocultos={{ antes: antesPrueba, ...(p.whatsapp ? {} : { sinWhatsapp: "si" }) }} boton="Guardar clase de prueba">
               <p>Quien visita tu página elige un horario y te escribe por WhatsApp. Vos le confirmás si hay lugar.</p>
-              {!p.whatsapp && <p>Para que aparezca, primero cargá arriba el WhatsApp del estudio y guardá la página.</p>}
+              {!p.whatsapp && <p>Para que aparezca, primero cargá el WhatsApp en «Datos de la página».</p>}
               <Fragment key={antesPrueba}>
               <label className="opcion">
                 <input type="checkbox" name="prueba" defaultChecked={p.prueba} />
@@ -78,21 +79,19 @@ export default async function EditarPagina() {
               </label>
               </Fragment>
             </Accion>
-          </section>
-          <section className="seccion" aria-labelledby="t-fotos">
-            <h2 id="t-fotos">Fotos</h2>
+          </Ajuste>
+          <Ajuste titulo="Fotos" detalle={p.fotos.length ? `${p.fotos.length} de 6` : "Sin fotos"}>
             <p>Hasta 6. Si se reconoce a una alumna, pedile permiso antes de subirla.</p>
             <EditarFotos slug={p.slug} fotos={p.fotos} />
-          </section>
-          <section className="seccion" aria-labelledby="t-preguntas">
-            <h2 id="t-preguntas">Preguntas frecuentes</h2>
+          </Ajuste>
+          <Ajuste titulo="Preguntas frecuentes" detalle={p.preguntas.length === 1 ? "1 cargada" : p.preguntas.length ? `${p.preguntas.length} cargadas` : "Ninguna"}>
             {p.preguntas.length > 0 && (
-              <div className="tarjeta-ajustes">
+              <div className="tarjeta-ajustes interna">
                 {p.preguntas.map((q) => (
                   <details key={q.id}>
                     <summary className="ajuste">
                       <span className="quien">
-                        <h3>{q.pregunta}</h3>
+                        <strong>{q.pregunta}</strong>
                       </span>
                     </summary>
                     <div className="ajuste-abierto">
@@ -124,12 +123,12 @@ export default async function EditarPagina() {
                 <textarea name="respuesta" rows={3} maxLength={600} required />
               </label>
             </Accion>
-          </section>
-          <section className="seccion" aria-labelledby="t-logo">
-            <h2 id="t-logo">Logo</h2>
+          </Ajuste>
+          <Ajuste titulo="Logo" detalle={p.logo ? "Cargado" : "Sin logo"}>
             <p>Lo ven vos, tus profes y tus alumnas arriba de cada pantalla, y quien entre a tu página.</p>
             <SubirLogo actual={p.logo ? `/${p.slug}/logo?v=${p.logo}` : null} />
-          </section>
+          </Ajuste>
+          </div>
         </Avisos>
       </div>
     </ViewTransition>

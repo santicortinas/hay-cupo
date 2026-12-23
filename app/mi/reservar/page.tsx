@@ -53,7 +53,7 @@ export default async function PaginaReservar({ searchParams }: PageProps<"/mi/re
                 <p>
                   <strong>{n === 1 ? "Tenés 1 clase para recuperar, hasta" : `Tenés ${n} clases para recuperar. La primera vence`} el {diaYMes(p.recuperar[0])}.</strong>
                 </p>
-                <p className="nota">Hay un máximo de recuperaciones por mes: al llegar, ese mes ya no podés reservar otra.</p>
+                <p className="nota">Podés recuperar hasta {p.max} por mes. Este mes {p.recuperadas === 0 ? "todavía no usaste ninguna" : `ya usaste o reservaste ${p.recuperadas}`}. No cuentan las de clases que canceló el estudio.</p>
               </>
             )}
             {s > 0 && (

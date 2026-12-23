@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
+import { BarraTema } from "@/componentes/Tema";
 import { MARCA } from "@/lib/marca";
 import "./globals.css";
 
@@ -21,7 +22,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("tema");if(t)document.documentElement.dataset.tema=t}catch(e){}` }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <BarraTema />
+        {children}
+      </body>
     </html>
   );
 }

@@ -38,6 +38,7 @@ test("en la demo no se cambian contraseñas, profes, página ni logo", async ({ 
   await page.goto("/panel/cuenta");
   await expect(page.getByRole("heading", { name: "Cambiar contraseña" })).toHaveCount(0);
   await page.goto("/panel/pagina");
+  await page.getByRole("region", { name: "Datos de la página" }).locator(".ajuste").click();
   await page.getByLabel("Descripción").fill("Texto de una visita");
   await page.getByRole("button", { name: "Guardar página" }).click();
   await expect(page.getByText("En la demo esto no se puede cambiar.")).toBeVisible();

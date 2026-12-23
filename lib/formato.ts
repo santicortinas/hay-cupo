@@ -52,7 +52,7 @@ export type Pago = {
 
 export type Cuota = {
   id: string; alumna: string; nombre: string; activa: boolean; telefono: string | null; mes: string; monto: number; pagado: number;
-  suelta: boolean; /** Una venta de clases sueltas que se anuló. */ anulada: boolean; plan: string | null; vence: string; vencida: boolean; pagos: Pago[];
+  suelta: boolean; /** Una venta de clases sueltas que se anuló. */ anulada: boolean; plan: string | null; vence: string; vencida: boolean; /** Cuándo se le mandó el último recordatorio. */ recordada: string | null; pagos: Pago[];
   cambios: { antes: number; despues: number; motivo: string; quien: string; cuando: string }[];
 };
 
@@ -121,6 +121,9 @@ export type PanelAlumna = {
   nombre: string;
   estudio: string;
   horas: number;
+  /** Cuántas puede recuperar por mes, y cuántas lleva este. */
+  max: number;
+  recuperadas: number;
   whatsapp: string | null;
   pausa: { desde: string; vuelve: string } | null;
   recuperar: string[];
@@ -133,7 +136,7 @@ export type PanelAlumna = {
   impago: { vencida: boolean; este: boolean; proximo: boolean; sueltas: number } | null;
   /** Cuándo pidió dejar el estudio. */
   baja: string | null;
-  clases: { lugar: string; fecha: string; hora: string; profe: string; recupera: boolean; suelta: boolean; cubierta: boolean; delPlan: boolean; cancelada: boolean; falta: boolean; aTiempo: boolean }[];
+  clases: { lugar: string; fecha: string; hora: string; profe: string; recupera: boolean; suelta: boolean; cubierta: boolean; delPlan: boolean; cancelada: boolean; falta: boolean; /** Avisó que no va, y todavía se puede arrepentir. */ puedeVolver: boolean; aTiempo: boolean }[];
   opciones: { clase: string; fecha: string; hora: string; profe: string; libre: boolean; alerta: boolean; /** Ya pasó el límite para arrepentirse. */ tarde: boolean }[];
 };
 

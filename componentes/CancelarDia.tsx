@@ -37,6 +37,8 @@ export function CancelarDia({ cancelables, cerrados }: { cancelables: string[]; 
           </Accion>
         )}
         {cerrados.length > 0 && (
+          <details className="plegable" open={!cancelables.length}>
+          <summary>{cerrados.length === 1 ? "Volver a abrir el día cancelado" : "Volver a abrir un día cancelado"}</summary>
           <Accion accion={reabrirDia} boton="Volver a abrir el día" limpiar>
             <p>Se abren todas las clases de ese día, también las que hayas cancelado por separado.</p>
             <label>
@@ -44,6 +46,7 @@ export function CancelarDia({ cancelables, cerrados }: { cancelables: string[]; 
               <Dias dias={cerrados} />
             </label>
           </Accion>
+          </details>
         )}
       </div>
     }>

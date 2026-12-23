@@ -88,8 +88,8 @@ function Avisales({ clase }: { clase: Clase }) {
   );
 }
 
-function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; profes?: Profe[] }) {
-  const [abierto, setAbierto] = useState<string | null>(null);
+function Contenido({ clase, duena, profes, inicial }: { clase: Clase; duena: boolean; profes?: Profe[]; inicial?: string }) {
+  const [abierto, setAbierto] = useState<string | null>(inicial ?? null);
   const alternar = (clave: string) => setAbierto(abierto === clave ? null : clave);
   const sinEmpezar = !clase.cancelada && !clase.empezo;
   const avisar = Boolean(clase.cancelada) && !clase.empezo && clase.avisar.length > 0;
@@ -287,13 +287,15 @@ export function VerClase({
   clase,
   duena,
   profes,
+  inicial,
   children,
   ...props
-}: { clase: Clase; duena: boolean; profes?: Profe[] } & React.ComponentProps<"button">) {
+}: { clase: Clase; duena: boolean; profes?: Profe[]; /** Lo que se ve desplegado al abrir. */ inicial?: string } & React.ComponentProps<"button">) {
   return (
     <Detalle
       {...props}
-      id={`detalle-${clase.id}`}
+      id={`detalle-${clase.id}-${inicial ?? ""}`}
+      perezoso
       titulo={
         <>
           {diaSemana(clase.fecha)} {fecha(clase.fecha, { day: "numeric" })}, {clase.hora}
@@ -305,7 +307,7 @@ export function VerClase({
           {clase.cancelada ? `Cancelada: ${clase.cancelada}` : comoEsta(clase)}
         </>
       }
-      contenido={<Contenido clase={clase} duena={duena} profes={profes} />}
+      contenido={<Contenido clase={clase} duena={duena} profes={profes} inicial={inicial} />}
     >
       {children}
     </Detalle>

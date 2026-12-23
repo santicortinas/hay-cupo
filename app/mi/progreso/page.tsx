@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Compartir } from "@/componentes/Compartir";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
-import { leerProgreso } from "@/lib/alumna";
+import { leerPanel, leerProgreso } from "@/lib/alumna";
 import { diaSemana, diaYMes, fecha } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Mi progreso", robots: { index: false } };
@@ -10,6 +10,8 @@ export const metadata: Metadata = { title: "Mi progreso", robots: { index: false
 export default async function MiProgreso() {
   const p = await leerProgreso();
   if (!p) return <NoEsAlumna />;
+  // En su lugar fijo ya va todas las semanas: ahí no hay nada para reservar.
+  const fijas = new Set((await leerPanel())?.clases.filter((c) => !c.recupera && !c.delPlan).map((c) => `${diaSemana(c.fecha)} ${c.hora}`));
   const proximo = [10, 25, 50, 100].find((n) => n > p.total) ?? (Math.floor(p.total / 100) + 1) * 100;
   const meses = Map.groupBy(p.historial, (c) => c.fecha.slice(0, 7));
   const fuiste = (c: (typeof p.historial)[number]) => !c.falta && !c.cancelada;
@@ -25,7 +27,7 @@ export default async function MiProgreso() {
   const horarios = new Set<string>();
   for (const c of [...meses.values()][0] ?? []) {
     const cual = `${diaSemana(c.fecha)} ${c.hora}`;
-    if (fuiste(c) && !horarios.has(cual)) repetibles.add(c.id);
+    if (fuiste(c) && !horarios.has(cual) && !fijas.has(cual)) repetibles.add(c.id);
     if (fuiste(c)) horarios.add(cual);
   }
   const dadas = p.historial.filter((c) => !c.cancelada).length;

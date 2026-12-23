@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment, type ReactNode, ViewTransition } from "react";
 import { Accion } from "@/componentes/Accion";
+import { Ajuste } from "@/componentes/Ajuste";
 import { Avisos } from "@/componentes/Avisos";
 import { CambiarClave } from "@/componentes/CambiarClave";
 import { FichaProfe } from "@/componentes/FichaProfe";
@@ -22,23 +23,6 @@ function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
     <section className="grupo-ajustes" aria-label={titulo}>
       <h2>{titulo}</h2>
       <div className="tarjeta-ajustes">{children}</div>
-    </section>
-  );
-}
-
-/** Un renglón: se ve cómo está hoy y se abre para cambiarlo. */
-function Ajuste({ titulo, detalle, abierto, children }: { titulo: string; detalle?: string; abierto?: boolean; children: ReactNode }) {
-  return (
-    <section aria-label={titulo}>
-      <details open={abierto}>
-        <summary className="ajuste">
-          <span className="quien">
-            <h3>{titulo}</h3>
-            {detalle && <small>{detalle}</small>}
-          </span>
-        </summary>
-        <div className="ajuste-abierto">{children}</div>
-      </details>
     </section>
   );
 }
