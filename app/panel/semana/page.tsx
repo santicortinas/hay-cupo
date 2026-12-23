@@ -23,7 +23,7 @@ export default async function PaginaSemana({ searchParams }: PageProps<"/panel/s
   ).filter((d, i) => i < 6 || clases.some((c) => c.fecha === d));
   const ultimo = dias.at(-1)!;
   const conClases = (cerrado: boolean) =>
-    dias.filter((d) => clases.some((c) => c.fecha === d && !c.empezo && !!c.cancelada === cerrado));
+    dias.filter((d) => clases.some((c) => c.fecha === d && !c.empezo && (cerrado ? c.reabrible : !c.cancelada)));
   const [cancelables, cerrados] = [conClases(false), conClases(true)];
 
   return (

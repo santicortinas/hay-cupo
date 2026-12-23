@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useState, ViewTransition } from "react";
-import { diaSemana, fecha, libres, textoLibres, type Clase, type Profe } from "@/lib/formato";
+import { comoEsta, diaSemana, fecha, libres, textoLibres, type Clase, type Profe } from "@/lib/formato";
 import { VerClase } from "./VerClase";
 
 export function Semana({ dias, hoy, clases, duena, profes }: { dias: string[]; hoy: string; clases: Clase[]; duena: boolean; profes?: Profe[] }) {
@@ -16,7 +16,7 @@ export function Semana({ dias, hoy, clases, duena, profes }: { dias: string[]; h
             <button key={d} type="button" aria-pressed={d === elegido} onClick={() => startTransition(() => setElegido(d))}>
               <span>{diaSemana(d).slice(0, 3)}</span>
               <strong>{fecha(d, { day: "numeric" })}</strong>
-              <small>{!suyas.length ? "Sin clases" : suyas.every((c) => c.cancelada) ? "Cerrado" : suyas.every((c) => c.cancelada || c.termino) ? "Terminó" : n ? textoLibres(n) : "Sin lugar"}</small>
+              <small>{!suyas.length ? "Sin clases" : suyas.every((c) => c.cancelada) ? "Cerrado" : suyas.every((c) => c.cancelada || c.termino) ? "Terminó" : suyas.every((c) => c.cancelada || c.empezo) ? "En curso" : n ? textoLibres(n) : "Sin lugar"}</small>
             </button>
           );
         })}
@@ -60,7 +60,7 @@ export function Semana({ dias, hoy, clases, duena, profes }: { dias: string[]; h
                           <strong>{c.hora}</strong> {c.profe}
                         </span>
                         <span className={n ? "hay" : "estado"}>
-                          {c.cancelada ? `Cancelada: ${c.cancelada}` : c.termino ? "Terminó" : textoLibres(n)}
+                          {c.cancelada ? `Cancelada: ${c.cancelada}` : comoEsta(c)}
                         </span>
                         {!c.cancelada && !c.termino && (
                           <span className="mini" aria-hidden="true">
@@ -85,7 +85,8 @@ export function Semana({ dias, hoy, clases, duena, profes }: { dias: string[]; h
       <ul className="referencias mini" aria-label="Referencias">
         <li><i className="libre" /> Libre</li>
         <li><i className="fija" /> Ocupada</li>
-        <li><i className="recupera" /> Recupera</li>
+        {/* La profe no ve quién recupera. */}
+        {duena && <li><i className="recupera" /> Recupera</li>}
       </ul>
     </>
   );

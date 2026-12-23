@@ -246,7 +246,8 @@ test("la dueña la invita, y la alumna crea su cuenta, avisa que falta, reserva 
   await expect(ella.getByText("Alerta puesta.", { exact: false })).toBeVisible();
   await expect(ella.getByRole("button", { name: /^Sacar alerta/ })).toHaveCount(1);
   await revisar(ella, "mis clases");
-  await ella.getByRole("button", { name: /con lugar para vos$/ }).first().click();
+  // Un día que no sea hoy: según la hora, primero pregunta.
+  await ella.getByRole("button", { name: /con lugar para vos$/ }).nth(2).click();
   await ella.getByRole("button", { name: /^Reservar/ }).first().click();
   await expect(ella.getByText(/Listo, el lugar es tuyo\. Te esperan el/)).toBeVisible();
   await expect(ella.getByText("Ya vas", { exact: false }).first()).toBeVisible();

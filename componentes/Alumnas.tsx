@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
+import { Fragment, useCallback, useRef, useState } from "react";
 import { borrarAlumna, cambiarVuelta, congelarAlumna, descartarBaja, guardarAlumna, pausarAlumna, ponerFija, ponerPlan, venderSueltas } from "@/lib/acciones";
 import { enDias, LIBRE, DIAS, diaSemana, diaYMes, enPesos, fecha, pesos, proporcional, quedaLibre, SEMANAS, type Alumna, type Horario, type PlanEstudio, type Semanas } from "@/lib/formato";
 import { Accion } from "./Accion";
@@ -103,7 +103,7 @@ function ElegirPlan({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[]; 
   const opciones = planes.filter((p) => !p.sueltas && (p.activo || p.id === a.plan?.id));
   if (!opciones.length) return <p>Todavía no armaste tus planes. Se cargan en Ajustes, Planes.</p>;
   return (
-    <Accion accion={ponerPlan} ocultos={{ alumna: a.id }} boton="Guardar plan" onHecho={(r) => r.aviso && alHacer()}>
+    <Accion accion={ponerPlan} ocultos={{ alumna: a.id, antes: a.plan?.id ?? "" }} boton="Guardar plan" onHecho={(r) => r.aviso && alHacer()}>
       <label>
         Plan
         <select name="plan" value={id} onChange={(e) => setId(e.target.value)}>
@@ -137,7 +137,13 @@ function ElegirPlan({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[]; 
           <p>{elegido.clases ? "Te sugerimos el mes completo, porque puede usar todas las clases." : venia ? "Es el mes completo." : "Te sugerimos la parte del mes que queda."} {Number(HOY().slice(8)) < 10 ? "Vence el 10." : "Vence hoy: si todavía no pagó, mañana figura vencida."} Si paga otra cosa, cambiala. Si la dejás vacía, la creás después en Cuotas, por el mes completo.</p>
         </>
       )}
-      {a.plan && <p>La cuota que ya está creada no cambia. Lo nuevo vale para las próximas.</p>}
+      {(a.plan || a.conCuota) && (
+        <p>
+          {!elegido
+            ? "No se le crean más cuotas. Las que ya están creadas siguen pendientes."
+            : "Vale para las próximas cuotas. Si es más caro, la diferencia se suma también a las que ya están creadas. Si es más barato, esas no cambian."}
+        </p>
+      )}
     </Accion>
   );
 }
@@ -146,7 +152,7 @@ function VenderSueltas({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[
   const paquetes = planes.filter((p) => p.sueltas && p.activo);
   if (!paquetes.length) return <p>Todavía no ofrecés clases sueltas. Se cargan en Ajustes, Planes.</p>;
   return (
-    <Accion accion={venderSueltas} ocultos={{ alumna: a.id }} boton="Vender" onHecho={(r) => r.aviso && alHacer()}>
+    <Accion accion={venderSueltas} ocultos={{ alumna: a.id, antes: String(a.sueltas.length) }} quieta boton="Vender" onHecho={(r) => r.aviso && alHacer()}>
       <label>
         Qué compra
         <select name="plan" required defaultValue={paquetes.length === 1 ? paquetes[0].id : ""}>
@@ -182,14 +188,17 @@ const PASOS = { pausar: "Pausar", editar: "Editar datos", fijo: "Dar lugar fijo"
 function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boolean; horarios: Horario[]; planes: PlanEstudio[] }) {
   const [paso, setPaso] = useState<"" | keyof typeof PASOS>("");
   const movido = useRef(false);
+  const ultimo = useRef("");
   const ir = (a: typeof paso) => {
     movido.current = true;
+    ultimo.current = a || ultimo.current;
     setPaso(a);
   };
   const volver = () => ir("");
   // Al cambiar de paso, el teclado y el lector de pantalla siguen en lo nuevo.
   const foco = useCallback((e: HTMLElement | null) => {
-    if (movido.current) e?.focus();
+    // Al volver, al botón de donde salió.
+    if (movido.current) (e?.querySelector<HTMLElement>(`[data-ir="${ultimo.current}"]`) ?? e)?.focus();
   }, []);
   if (paso)
     return (
@@ -198,7 +207,7 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
           {paso === "pausar" && a.pausa ? "Cambiar la vuelta" : paso === "congelar" && a.congelada ? "Descongelar reservas" : PASOS[paso]}
         </h3>
         {paso === "fijo" && <LugarFijo a={a} horarios={horarios} alHacer={volver} />}
-        {paso === "plan" && <ElegirPlan a={a} planes={planes} alHacer={volver} />}
+        {paso === "plan" && <ElegirPlan key={a.plan?.id} a={a} planes={planes} alHacer={volver} />}
         {paso === "lugar" && (a.recuperacion ? <BuscarLugar key={a.recuperacion} recuperacion={a.recuperacion} /> : <p>No le quedan clases para recuperar.</p>)}
         {paso === "usar" && (a.suelta ? <BuscarLugar key={a.suelta} recuperacion={a.suelta} /> : <p>No le quedan clases sueltas.</p>)}
         {paso === "sueltas" && <VenderSueltas a={a} planes={planes} alHacer={volver} />}
@@ -221,7 +230,8 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
           </Accion>
         )}
         {paso === "editar" && (
-          <Accion accion={guardarAlumna} ocultos={{ alumna: a.id }} boton="Guardar cambios" onHecho={(r) => r.aviso && volver()}>
+          <Accion accion={guardarAlumna} ocultos={{ alumna: a.id, antes: `${a.nombre}|${a.telefono ?? ""}` }} boton="Guardar cambios" onHecho={(r) => r.aviso && volver()}>
+            <Fragment key={`${a.nombre}|${a.telefono}`}>
             <label>
               Nombre
               <input name="nombre" defaultValue={a.nombre} required />
@@ -230,15 +240,17 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
               Teléfono
               <input name="telefono" type="tel" defaultValue={a.telefono ?? ""} autoComplete="off" />
             </label>
+            </Fragment>
           </Accion>
         )}
         {paso === "pausar" && !a.pausa && <Pausar a={a} cobraPausa={cobraPausa} alHacer={volver} />}
         {paso === "pausar" && a.pausa && (
-          <Accion accion={cambiarVuelta} ocultos={{ alumna: a.id }} boton="Guardar la vuelta" onHecho={(r) => r.aviso && volver()}>
+          <Accion accion={cambiarVuelta} ocultos={{ alumna: a.id, antes: a.pausa.vuelve }} boton="Guardar la vuelta" onHecho={(r) => r.aviso && volver()}>
             <p>Desde ese día vuelve a tener su lugar. Si vuelve antes, elegí la fecha nueva, que puede ser hoy.</p>
+            {!cobraPausa && <p>La cuota se ajusta a la fecha nueva, salvo que ya esté paga o le hayas cambiado el monto.</p>}
             <label>
               ¿Qué día vuelve?
-              <input name="vuelve" type="date" min={HOY()} defaultValue={a.pausa.vuelve} required />
+              <input key={a.pausa.vuelve} name="vuelve" type="date" min={HOY()} defaultValue={a.pausa.vuelve} required />
             </label>
           </Accion>
         )}
@@ -248,7 +260,7 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
       </section>
     );
   const borrar = (
-    <Accion accion={borrarAlumna} ocultos={{ alumna: a.id }} boton={a.baja ? "Confirmar la baja" : "Borrar alumna"} confirmar={a.baja ? "Sí, darla de baja" : "Sí, borrar"}>
+    <Accion accion={borrarAlumna} ocultos={{ alumna: a.id, antes: a.baja ?? "" }} boton={a.baja ? "Confirmar la baja" : "Borrar alumna"} confirmar={a.baja ? "Sí, darla de baja" : "Sí, borrar"}>
       <p>
         Se borran su teléfono, su horario y lo que tenía para recuperar. Su nombre queda en las clases a las que ya vino y en sus
         cuotas. Lo que ya debe sigue en Cuotas. Si pide que borres también su nombre, después se hace en Ajustes, Alumnas borradas.
@@ -271,7 +283,7 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
           <dt>Viene</dt>
           <dd>
             {textoHorarios(a)}
-            <button type="button" className="enlace" onClick={() => ir("fijo")}>
+            <button type="button" className="enlace" data-ir="fijo" onClick={() => ir("fijo")}>
               Dar lugar fijo
             </button>
           </dd>
@@ -293,7 +305,7 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
             ))}
             {a.reservas.length > 3 && <small>Y {a.reservas.length - 3} más.</small>}
             {a.recuperacion && (
-              <button type="button" className="enlace" onClick={() => ir("lugar")}>
+              <button type="button" className="enlace" data-ir="lugar" onClick={() => ir("lugar")}>
                 Buscar lugar
               </button>
             )}
@@ -303,12 +315,13 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
           <dt>Clases sueltas</dt>
           <dd>
             {a.sueltas.length === 0 ? "No tiene" : `Le ${a.sueltas.length === 1 ? "queda 1" : `quedan ${a.sueltas.length}`}, hasta el ${diaYMes(a.sueltas[0])}`}
+            {a.sinPagar > 0 && <small>{a.sinPagar === a.sueltas.length ? "Sin pagar" : `${a.sinPagar} sin pagar`}</small>}
             {a.suelta && (
-              <button type="button" className="enlace" onClick={() => ir("usar")}>
+              <button type="button" className="enlace" data-ir="usar" onClick={() => ir("usar")}>
                 Buscar lugar<span className="oculto"> para su clase suelta</span>
               </button>
             )}
-            <button type="button" className="enlace" onClick={() => ir("sueltas")}>
+            <button type="button" className="enlace" data-ir="sueltas" onClick={() => ir("sueltas")}>
               Vender
             </button>
           </dd>
@@ -319,7 +332,7 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
             {a.plan ? `${a.plan.nombre}, ${pesos(a.plan.precio)}` : "Sin plan: no se le crea la cuota"}
             {noCoincide(a) && <small>{noCoincide(a)}</small>}
             {a.plan?.clases && a.plan.clases !== LIBRE && <small>Usó o reservó {a.plan.usadas} de {a.plan.clases} {a.plan.clases === 1 ? "clase" : "clases"} este mes.</small>}
-            <button type="button" className="enlace" onClick={() => ir("plan")}>
+            <button type="button" className="enlace" data-ir="plan" onClick={() => ir("plan")}>
               {a.plan ? "Cambiar plan" : "Elegir plan"}
             </button>
           </dd>
@@ -328,14 +341,17 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
           <dt>Reservas</dt>
           <dd>
             {a.congelada ? "Congeladas: no puede reservar" : "Puede reservar desde su panel"}
-            <button type="button" className="enlace" onClick={() => ir("congelar")}>
+            <button type="button" className="enlace" data-ir="congelar" onClick={() => ir("congelar")}>
               {a.congelada ? "Descongelar" : "Congelar"}
             </button>
           </dd>
         </div>
         <div>
           <dt>Cuota</dt>
-          <dd className={a.debe ? "pronto" : undefined}>{a.debe ? `Debe ${pesos(a.debe)}` : "No debe nada"}</dd>
+          <dd>
+            <span className={a.debe ? "pronto" : undefined}>{a.debe ? `Debe ${pesos(a.debe)}` : "No debe nada"}</span>
+            {a.proxima && <small>Falta pagar la de {fecha(a.proxima.mes, { month: "long" })}: {pesos(a.proxima.falta)}</small>}
+          </dd>
         </div>
         <div>
           <dt>Teléfono</dt>
@@ -345,17 +361,17 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
           <dt>Su panel</dt>
           <dd>
             {a.cuenta ? "Tiene cuenta" : a.invitada ? `Invitada el ${diaYMes(a.invitada)}` : "Todavía no entra"}
-            <button type="button" className="enlace" onClick={() => ir("enlace")}>
+            <button type="button" className="enlace" data-ir="enlace" onClick={() => ir("enlace")}>
               {a.cuenta || a.invitada ? "Cambiar o quitar" : "Darle acceso"}
             </button>
           </dd>
         </div>
       </dl>
       <div className="botones">
-        <button type="button" className="boton" onClick={() => ir("pausar")}>
+        <button type="button" className="boton" data-ir="pausar" onClick={() => ir("pausar")}>
           {a.pausa ? "Cambiar la vuelta" : "Pausar"}
         </button>
-        <button type="button" className="boton suave" onClick={() => ir("editar")}>
+        <button type="button" className="boton suave" data-ir="editar" onClick={() => ir("editar")}>
           Editar datos
         </button>
         {!a.baja && borrar}
@@ -366,21 +382,21 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
 
 // Array.from no parte al medio un nombre que empieza con un emoji.
 const inicial = (a: Alumna) => Array.from(sinTildes(a.nombre))[0].toUpperCase();
-const FILTROS: { nombre: string; es: (a: Alumna) => boolean }[] = [
+const FILTROS: { nombre: string; ver?: string; es: (a: Alumna) => boolean }[] = [
   { nombre: "Todas", es: () => true },
   { nombre: "Para recuperar", es: (a) => a.recuperar.length > 0 },
   { nombre: "Deben", es: (a) => a.debe > 0 },
   { nombre: "En pausa", es: (a) => a.pausa !== null },
   { nombre: "Sin horario", es: (a) => a.horarios.length === 0 && !a.plan?.clases && !a.sueltas.length },
-  { nombre: "Piden la baja", es: (a) => a.baja !== null },
-  { nombre: "Sin plan", es: (a) => !a.plan && !a.sueltas.length },
+  { nombre: "Piden la baja", ver: "baja", es: (a) => a.baja !== null },
+  { nombre: "Sin plan", ver: "sin-plan", es: (a) => !a.plan && (a.horarios.length > 0 || !a.sueltas.length) },
 ];
 
 const POR_PAGINA = 10;
 
-export function Alumnas({ alumnas, cobraPausa, horarios, planes }: { alumnas: Alumna[]; cobraPausa: boolean; horarios: Horario[]; planes: PlanEstudio[] }) {
+export function Alumnas({ alumnas, cobraPausa, horarios, planes, ver }: { alumnas: Alumna[]; cobraPausa: boolean; horarios: Horario[]; planes: PlanEstudio[]; /** El filtro con que se abre, desde un enlace. */ ver?: string }) {
   const [buscar, setBuscar] = useState("");
-  const [filtro, setFiltro] = useState(0);
+  const [filtro, setFiltro] = useState(() => Math.max(0, FILTROS.findIndex((f) => ver && f.ver === ver)));
   const [pagina, setPagina] = useState(0);
   const arriba = useRef<HTMLDivElement>(null);
   const elegido = FILTROS[filtro];
@@ -393,7 +409,6 @@ export function Alumnas({ alumnas, cobraPausa, horarios, planes }: { alumnas: Al
     setPagina(n);
     arriba.current?.focus();
   };
-  const letras = [...new Set(enPagina.map(inicial))];
   return (
     <Avisos>
       <div className="titulo con-acciones">
@@ -445,12 +460,13 @@ export function Alumnas({ alumnas, cobraPausa, horarios, planes }: { alumnas: Al
         </div>
       )}
       <div ref={arriba} tabIndex={-1} className="lista-alumnas" role="group" aria-label={`Alumnas, página ${actual + 1} de ${paginas}`}>
-      {letras.map((letra) => (
-        <section key={letra} className="letra" aria-labelledby={`letra-${letra}`}>
-          <h2 id={`letra-${letra}`}>{letra}</h2>
-          <ul className="alumnas">
-            {enPagina.filter((a) => inicial(a) === letra).map((a) => (
-              <li key={a.id}>
+        {/* Una sola lista: si cambia de letra al corregir el nombre, la ficha abierta sigue abierta. */}
+        <ul className="alumnas">
+          {enPagina.map((a, i) => {
+            const primera = i === 0 || inicial(a) !== inicial(enPagina[i - 1]);
+            return (
+              <li key={a.id} className={primera ? "primera" : undefined}>
+                {primera && <h2>{inicial(a)}</h2>}
                 <Detalle id={`alumna-${a.id}`} titulo={a.nombre} perezoso className="fila" contenido={<Ficha a={a} cobraPausa={cobraPausa} horarios={horarios} planes={planes} />}>
                   <span className="quien">
                     <strong>{a.nombre}</strong>
@@ -465,10 +481,9 @@ export function Alumnas({ alumnas, cobraPausa, horarios, planes }: { alumnas: Al
                   </span>
                 </Detalle>
               </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+            );
+          })}
+        </ul>
       </div>
       {paginas > 1 && (
         <nav className="paginas" aria-label="Páginas de alumnas">

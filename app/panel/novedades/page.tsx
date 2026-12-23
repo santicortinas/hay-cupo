@@ -48,7 +48,7 @@ export default async function Novedades() {
           </section>
           <section className="seccion" aria-labelledby="t-llevar">
             <h2 id="t-llevar">Qué llevar a clase</h2>
-            <Accion accion={guardarQueLlevar} boton="Guardar">
+            <Accion accion={guardarQueLlevar} ocultos={{ antes: queLlevar ?? "" }} boton="Guardar">
               <label>
                 Lo ven en el detalle de cada clase
                 <textarea key={queLlevar} name="texto" rows={3} maxLength={300} defaultValue={queLlevar ?? ""} placeholder="Por ejemplo, medias antideslizantes y agua" />

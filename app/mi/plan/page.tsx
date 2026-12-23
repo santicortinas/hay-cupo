@@ -29,7 +29,7 @@ export default async function MiPlan() {
   const mes = (iso: string) => fecha(iso, { month: "long", year: "numeric" });
   const whatsapp = (await leerMarca())?.whatsapp;
   const conPlan = plan.planes.some((x) => x.suyo);
-  const cambio = whatsapp && `https://wa.me/${whatsapp.slice(1)}?text=${encodeURIComponent(`Hola! Soy ${p.nombre}. ${conPlan ? "Quiero cambiar de plan" : "Quiero elegir un plan"}.`)}`;
+  const cambio = whatsapp && `https://wa.me/${whatsapp.slice(1)}?text=${encodeURIComponent(`Hola! Soy ${p.nombre.replace(/\.$/, "")}. ${conPlan ? "Quiero cambiar de plan" : "Quiero elegir un plan"}.`)}`;
   return (
     <PantallaAlumna p={p} titulo="Mi plan">
       {quedan.length > 0 && (
@@ -110,7 +110,7 @@ export default async function MiPlan() {
                 </span>
                 <span className="marcas">
                   <strong>{pesos(q.monto)}</strong>
-                  <small>{q.monto === 0 ? (q.suelta ? "Sin cargo" : "No pagás este mes") : q.pagado >= q.monto ? "Paga" : q.vencida ? "Vencida" : "Pendiente"}</small>
+                  <small>{q.anulada ? "Anulada" : q.monto === 0 ? (q.suelta ? "Sin cargo" : "No pagás este mes") : q.pagado >= q.monto ? "Paga" : q.vencida ? "Vencida" : "Pendiente"}</small>
                 </span>
               </li>
             ))}

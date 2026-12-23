@@ -85,7 +85,12 @@ export default async function MiPerfil() {
             </Accion>
           )}
         </div>
-        {p.baja && <p>Ya pediste dejar el estudio. Si cambiaste de idea, está en Inicio.</p>}
+        {p.baja && (
+          <>
+            <p>Ya pediste dejar el estudio. Hasta que te lo confirmen, tu lugar y tu cuota siguen igual.</p>
+            <Accion accion={pedirBaja} ocultos={{ pedir: "no" }} boton="Al final me quedo" />
+          </>
+        )}
       </section>
     </PantallaAlumna>
   );

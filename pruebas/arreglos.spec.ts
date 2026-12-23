@@ -123,7 +123,12 @@ test("con tilde o minúscula, las alumnas van en su letra", async ({ page }) => 
   try {
     await ingresar(page);
     await page.goto("/panel/alumnas");
-    await expect(page.getByRole("region", { name: "A", exact: true }).getByText("ágata Prueba").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /^ágata Prueba/ })).toBeVisible();
+    const letra = await page.locator(".alumnas > li").evaluateAll((filas) => {
+      const suya = filas.findIndex((f) => f.textContent!.includes("ágata Prueba"));
+      return filas.slice(0, suya + 1).findLast((f) => f.querySelector(":scope > h2"))!.querySelector(":scope > h2")!.textContent;
+    });
+    expect(letra).toBe("A");
   } finally {
     await db.query("update alumnas set nombre = $2 where id = $1", [id, nombre]);
   }

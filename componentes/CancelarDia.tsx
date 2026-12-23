@@ -6,7 +6,8 @@ import { Accion } from "./Accion";
 import { Detalle } from "./Detalle";
 
 const Dias = ({ dias }: { dias: string[] }) => (
-  <select name="dia" required defaultValue="">
+  // Si los días cambian, se vuelve a elegir: el navegador pasaría solo al que sigue.
+  <select key={dias.join()} name="dia" required defaultValue="">
     <option value="" disabled>
       Elegí un día
     </option>

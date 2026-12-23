@@ -32,6 +32,7 @@ export function CambiarClave({ alumna, demo }: { alumna?: boolean; demo?: boolea
       return "";
     }
     if (r && r.status < 500) return "La contraseña actual no es esa.";
+    if (!r) return "No pudimos confirmar si se cambió. Revisá tu internet y, si la actual ya no sirve, probá con la nueva.";
     return "No pudimos conectarnos. Revisá tu internet y probá de nuevo.";
   }, "");
   return (

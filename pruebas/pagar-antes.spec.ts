@@ -193,7 +193,7 @@ test("la dueña prende y apaga el pago antes de reservar, y ella ve por qué no 
   await expect(llave).toHaveAttribute("aria-checked", "false");
   await ella.reload();
   await expect(ella.getByText(/todavía no está pago/)).toHaveCount(0);
-  await expect(ella.getByRole("button", { name: /^Reservar/ }).first()).toBeVisible();
+  await expect(ella.getByText("Hay lugar").first()).toBeVisible();
   await llave.click();
   await expect(page.getByText("Ahora reservan solo lo que ya pagaron.")).toBeVisible();
   await contexto.close();

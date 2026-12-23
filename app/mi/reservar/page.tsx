@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Agenda } from "@/componentes/Agenda";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
-import { leerAgenda, leerEstudio, leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
+import { leerAgenda, leerEstudio, leerMarca, leerPanel, leerPlan, leerProgreso } from "@/lib/alumna";
 import { DIAS, diaYMes, enSueltas, LIBRE, porPagar } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Reservar", robots: { index: false } };
@@ -11,24 +11,35 @@ export default async function PaginaReservar({ searchParams }: PageProps<"/mi/re
   const progreso = await leerProgreso();
   const p = progreso && (await leerPanel());
   if (!p) return <NoEsAlumna />;
-  const [agenda, estudio, marca, pedido] = await Promise.all([leerAgenda(), leerEstudio(), leerMarca(), searchParams]);
+  const [agenda, estudio, marca, pedido, plan] = await Promise.all([leerAgenda(), leerEstudio(), leerMarca(), searchParams, leerPlan()]);
   const horas = p.horas === 1 ? "1 hora" : `${p.horas} horas`;
   const n = p.recuperar.length;
   const s = p.sueltas.length;
   const falta = porPagar(p, progreso.hoy);
   const libre = p.plan?.clases === LIBRE;
+  const i = p.impago;
+  // Los meses de su plan que todavía no pagó, como "2027-01".
+  const [anio, mes] = progreso.hoy.split("-").map(Number);
+  const meses = [i?.este && progreso.hoy.slice(0, 7), i?.proximo && new Date(Date.UTC(anio, mes, 1)).toISOString().slice(0, 7)].filter((m) => !!m) as string[];
+  // Si el estudio no muestra los planes, no se sabe si tiene uno.
+  const sinPlan = plan !== null && !plan.planes.some((x) => x.suyo);
   const dia = DIAS.find((d) => d === pedido.dia);
   const repetir = dia && typeof pedido.hora === "string" && /^\d\d:\d\d$/.test(pedido.hora) ? { dia, hora: pedido.hora } : undefined;
   return (
     <PantallaAlumna p={progreso} titulo="Reservar">
       <div className="explica">
+        {p.pausa && (
+          <p className="que-pasa">
+            {p.pausa.desde > progreso.hoy ? "Vas a estar" : "Estás"} en pausa desde el {diaYMes(p.pausa.desde)}. Volvés el {diaYMes(p.pausa.vuelve)}: podés reservar para los días en que no estás en pausa.
+          </p>
+        )}
         {p.frenada ? (
           <p className="que-pasa">Tus reservas están congeladas. Para volver a reservar, hablá con tu estudio.</p>
         ) : (
           <>
             {falta.map((t) => <p key={t} className="que-pasa">{t}</p>)}
             {falta.length > 0 && progreso.vePlan && <Link className="enlace" href="/mi/plan">Ver cuánto debo y cómo pagar</Link>}
-            {libre && <p>Tenés pase libre: reservá todas las que quieras, de este mes y del que viene.</p>}
+            {libre && !i?.vencida && !i?.este && <p>Tenés pase libre: reservá todas las que quieras, de este mes{!i?.proximo && " y del que viene"}.</p>}
             {p.plan && !libre && (
               <p>
                 Tu plan es de {p.plan.clases === 1 ? "1 clase" : `${p.plan.clases} clases`} por mes. Este mes {p.plan.usadas === 0 ? "no usaste ninguna" : `usaste o reservaste ${p.plan.usadas}`}
@@ -51,12 +62,12 @@ export default async function PaginaReservar({ searchParams }: PageProps<"/mi/re
                 {(p.plan || n > 0) && " Se usan al final, después de lo demás."}
               </p>
             )}
-            {!p.plan && n + s === 0 && !falta.length && <p>Ahora no tenés clases para reservar, pero podés mirar los horarios. Si avisás con {horas} o más que no podés ir a una, la recuperás acá.</p>}
+            {!p.plan && n + s === 0 && !falta.length && (sinPlan ? <p>Todavía no tenés un plan. <Link href="/mi/plan">Pedilo en Mi plan</Link>. Mientras tanto, podés mirar los horarios.</p> : <p>Ahora no tenés clases para reservar, pero podés mirar los horarios. Si avisás con {horas} o más que no podés ir a una, la recuperás acá.</p>)}
           </>
         )}
       </div>
       {agenda?.length && estudio ? (
-        <Agenda agenda={agenda} opciones={p.opciones} estudio={estudio} horas={p.horas} direccion={marca?.direccion} repetir={repetir} />
+        <Agenda agenda={agenda} opciones={p.opciones} estudio={estudio} horas={p.horas} direccion={marca?.direccion} sinPagar={p.plan && !i?.vencida ? meses : []} repetir={repetir} />
       ) : (
         <p>Tu estudio todavía no cargó horarios.</p>
       )}

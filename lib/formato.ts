@@ -37,6 +37,8 @@ export type Clase = {
   avisar: { id: string; nombre: string; telefono: string | null }[];
   /** Se pueden cargar y corregir faltas: hasta una semana después. */
   cambiable: boolean;
+  /** Si está cancelada y su horario se sigue dando. */
+  reabrible: boolean;
 };
 
 export type Profe = { id: string; nombre: string; duena: boolean; provisoria: boolean; frase: string | null; foto: string | null };
@@ -50,7 +52,7 @@ export type Pago = {
 
 export type Cuota = {
   id: string; alumna: string; nombre: string; activa: boolean; telefono: string | null; mes: string; monto: number; pagado: number;
-  suelta: boolean; plan: string | null; vence: string; vencida: boolean; pagos: Pago[];
+  suelta: boolean; /** Una venta de clases sueltas que se anuló. */ anulada: boolean; plan: string | null; vence: string; vencida: boolean; pagos: Pago[];
   cambios: { antes: number; despues: number; motivo: string; quien: string; cuando: string }[];
 };
 
@@ -94,9 +96,13 @@ export type Alumna = {
   /** Lo mismo, para las clases sueltas que compró. */
   sueltas: string[];
   suelta: string | null;
+  /** Cuántas de esas no pagó. */
+  sinPagar: number;
   /** Las que ya eligió, además de su horario fijo. */
   reservas: { fecha: string; hora: string; con: "recupera" | "suelta" | "plan" }[];
   debe: number;
+  /** Lo que falta pagar de la cuota del mes que viene, si ya está creada. No cuenta como deuda. */
+  proxima: { mes: string; falta: number } | null;
   /** Por semana (veces) o por mes (clases); usadas es de este mes. */
   plan: { id: string; nombre: string; veces: number | null; clases: number | null; usadas: number; precio: number } | null;
   /** No puede reservar sola. */
@@ -184,7 +190,7 @@ export type Progreso = {
 export type Plan = {
   planes: (PlanPublico & { suyo: boolean })[];
   alias: string | null;
-  cuotas: { mes: string; suelta: boolean; plan: string | null; monto: number; pagado: number; vence: string; vencida: boolean; pagos: { monto: number; fecha: string; medio: string }[] }[];
+  cuotas: { mes: string; suelta: boolean; anulada: boolean; plan: string | null; monto: number; pagado: number; vence: string; vencida: boolean; pagos: { monto: number; fecha: string; medio: string }[] }[];
 };
 
 /** Un plan como lo ven las alumnas. Con `sueltas` es un paquete: se paga una vez y vence a los `dias`. */
@@ -250,9 +256,12 @@ export function enlaceRecordatorio(telefono: string, { nombre, mes, suelta, plan
 }
 
 export const libres = (c: Clase) =>
-  c.cancelada || c.termino ? 0 : c.camas.filter((k) => k.estado === "libre").length;
+  c.cancelada || c.empezo ? 0 : c.camas.filter((k) => k.estado === "libre").length;
 
 export const textoLibres = (n: number) => (n === 0 ? "Completa" : n === 1 ? "1 libre" : `${n} libres`);
+
+/** Cómo está una clase que no se canceló. En una que ya empezó no se ofrecen lugares. */
+export const comoEsta = (c: Clase) => (c.termino ? "Terminó" : c.empezo ? "En curso" : textoLibres(libres(c)));
 
 // Las fechas llegan de PostgreSQL ya en hora argentina, como "2026-12-21".
 export const fecha = (iso: string, opciones: Intl.DateTimeFormatOptions) =>
@@ -306,7 +315,7 @@ export function coloresDe(marca: MarcaEstudio) {
 
 type CosaAviso = { fecha: string | null; hora: string; dia: number | null; nuevoDia: number | null; nuevaHora: string | null; alumna: string | null; /** Solo en el resumen. */ datos?: ResumenDia | null };
 export type AvisoGuardado = {
-  tipo: "cancelada" | "reabierta" | "asignada" | "sacada" | "falta" | "falta_tarde" | "horario_nuevo" | "horario_sacado" | "horario_baja" | "horario_cambio" | "baja" | "resumen";
+  tipo: "cancelada" | "reabierta" | "asignada" | "sacada" | "falta" | "falta_tarde" | "horario_nuevo" | "horario_sacado" | "horario_baja" | "horario_cambio" | "horario_soltada" | "baja" | "resumen";
   creado: string;
   visto: boolean;
   /** Las clases o los horarios de un mismo cambio. */
@@ -317,12 +326,21 @@ export type AvisoGuardado = {
 export type ResumenDia = { vencidas: number; recuperan: number; libres: number; sinPlan: number; bajas: number };
 export const lineasResumen = (r: ResumenDia) =>
   ([
-    [r.bajas, "alumna pidió la baja", "alumnas pidieron la baja", "/panel/alumnas"],
+    [r.bajas, "alumna pidió la baja", "alumnas pidieron la baja", "/panel/alumnas?ver=baja"],
     [r.vencidas, "alumna tiene la cuota vencida", "alumnas tienen la cuota vencida", "/panel/cuotas"],
     [r.recuperan, "clase para recuperar vence esta semana", "clases para recuperar vencen esta semana", "/panel/hoy#recuperan"],
     [r.libres, "lugar libre mañana", "lugares libres mañana", "/panel/semana"],
-    [r.sinPlan, "alumna con horario fijo no tiene plan", "alumnas con horario fijo no tienen plan", "/panel/alumnas"],
+    [r.sinPlan, "alumna con horario fijo no tiene plan", "alumnas con horario fijo no tienen plan", "/panel/alumnas?ver=sin-plan"],
   ] as const).filter(([n]) => n > 0).map(([n, una, varias, ir]) => ({ texto: `${n} ${n === 1 ? una : varias}`, ir }));
+
+const lunesDe = (iso: string) => Math.floor((Date.parse(iso) / 86_400_000 + 3) / 7);
+/** Adónde lleva cada aviso de la campanita. */
+export function irDe({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas">, alumna: boolean, hoy: string): { ir: string; ver: string } {
+  if (alumna) return tipo === "cancelada" || tipo === "horario_soltada" ? { ir: "/mi/reservar", ver: "Elegir otra clase" } : { ir: "/mi", ver: "Ver mis clases" };
+  if (tipo === "baja") return { ir: "/panel/alumnas?ver=baja", ver: "Ver quién la pidió" };
+  const semana = cosas[0].fecha ? lunesDe(cosas[0].fecha) - lunesDe(hoy) : 0;
+  return { ir: semana ? `/panel/semana?semana=${semana}` : "/panel/semana", ver: "Ver la semana" };
+}
 
 /** Lo que dice un aviso, igual en la app y en el celular. Sin motivos ni montos: se ve con la pantalla bloqueada. */
 export function textoAviso({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas">, alumna: boolean): { titulo: string; texto: string } {
@@ -351,6 +369,8 @@ export function textoAviso({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas"
       return { titulo: "Ya no se da un horario tuyo", texto: cuales + (alumna ? " Hablá con tu estudio para elegir otro." : "") };
     case "horario_cambio":
       return { titulo: "Cambió un horario tuyo", texto: `Antes: ${cual(c)}. Ahora: ${cual({ ...c, dia: c.nuevoDia, hora: c.nuevaHora ?? c.hora })}.` };
+    case "horario_soltada":
+      return { titulo: "Se movió una clase que habías reservado", texto: `Era ${cuales.toLowerCase()} Ya no tenés ese lugar, pero la clase no la perdés: elegí otra en Reservar.` };
     case "baja":
       return { titulo: "Una alumna quiere dejar el estudio", texto: `${c.alumna} lo pidió desde su app. No cambia nada hasta que lo confirmes en su ficha.` };
     case "resumen":

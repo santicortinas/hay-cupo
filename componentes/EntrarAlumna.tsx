@@ -17,7 +17,7 @@ export function EntrarAlumna() {
   const [error, crear, creando] = useActionState(async (_: string, d: FormData) => {
     setEscrito((e) => ({ email: String(d.get("email") ?? ""), password: String(d.get("password")), vez: e.vez + 1 }));
     const r = await usarInvitacion(location.hash.slice(1), String(d.get("email") ?? ""), String(d.get("password"))).catch(() => null);
-    if (!r) return "No pudimos conectarnos. Probá de nuevo.";
+    if (!r) return "No pudimos confirmar si tu cuenta quedó lista. Probá de nuevo y, si la invitación ya no sirve, tocá «Ya tengo cuenta» y entrá con ese mail y esa contraseña.";
     if ("error" in r) return r.error;
     d.set("email", r.mail);
     const falla = await ingresar("", d);
@@ -65,6 +65,9 @@ export function EntrarAlumna() {
           {creando ? "Guardando" : inv.mail ? "Guardar y entrar" : "Crear mi cuenta"}
         </button>
       </form>
+      <a className="enlace" href="/ingresar">
+        Ya tengo cuenta
+      </a>
     </>
   );
 }

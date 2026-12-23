@@ -108,7 +108,7 @@ test("se entra como alumna y ve lo suyo", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Hola, Marta" })).toBeVisible();
   }
   await page.getByRole("link", { name: "Elegir horario" }).click();
-  await expect(page.getByRole("button", { name: /^Reservar/ }).first()).toBeVisible();
+  await expect(page.getByText("Hay lugar").first()).toBeVisible();
 });
 
 test("la alumna recorre su progreso y su plan, y la dueña lo puede apagar", async ({ page, browser }) => {

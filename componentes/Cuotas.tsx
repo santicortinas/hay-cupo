@@ -9,6 +9,7 @@ const cuando = (iso: string) => `${diaYMes(iso.slice(0, 10))} a las ${iso.slice(
 const nombreMes = (iso: string) => fecha(iso, { month: "long", year: "numeric" });
 
 function estado(q: Cuota) {
+  if (q.anulada) return "Venta anulada";
   if (q.monto === 0) return q.suelta ? "Sin cargo" : "No paga este mes";
   return q.pagado < q.monto ? `Debe ${pesos(q.monto - q.pagado)}` : `Pagó ${pesos(q.monto)}`;
 }
@@ -88,7 +89,7 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
           </ul>
         </section>
       )}
-      <details className="plegable">
+      {!q.anulada && <details className="plegable">
         <summary>{q.suelta ? "Cambiar el monto" : "Cambiar el monto de esta cuota"}</summary>
         <Accion key={`monto-${q.monto}`} accion={cambiarCuota} ocultos={{ cuota: q.id }} boton="Guardar monto">
           <p>{q.suelta ? "Cambia solo esta venta." : "Cambia solo este mes."} Con 0, no la paga.</p>
@@ -98,7 +99,7 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
           </label>
           <Motivo />
         </Accion>
-      </details>
+      </details>}
       {q.suelta && q.pagado === 0 && q.monto > 0 && (
         <Accion accion={anularSueltas} ocultos={{ cuota: q.id }} boton="Anular la venta" confirmar="Sí, anular la venta">
           <p>Le saca esas clases y no las debe más. Sirve si la cargaste por error y todavía no usó ninguna.</p>

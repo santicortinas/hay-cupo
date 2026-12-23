@@ -54,7 +54,11 @@ export function Profes({ profes }: { profes: Profe[] }) {
             </span>
             <div className="botones">
               <Accion
-                accion={claveNueva}
+                accion={(antes, d) => {
+                  // Si falla, no queda a la vista la de otra profe.
+                  setClave(null);
+                  return claveNueva(antes, d);
+                }}
                 ocultos={{ profe: p.id }}
                 boton={<>Darle una contraseña nueva<span className="oculto"> a {p.nombre}</span></>}
                 confirmar="Sí, darle una contraseña nueva"

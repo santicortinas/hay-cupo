@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ViewTransition } from "react";
+import { Fragment, ViewTransition } from "react";
 import { Accion } from "@/componentes/Accion";
 import { Avisos } from "@/componentes/Avisos";
 import { EditarFotos } from "@/componentes/EditarFotos";
@@ -14,6 +14,8 @@ export const metadata: Metadata = { title: "Página pública" };
 export default async function EditarPagina() {
   const { usuarioId } = await exigirDuena();
   const p = await leerMiPagina(usuarioId);
+  const antes = [p.publicada, p.descripcion ?? "", p.direccion ?? "", p.whatsapp ?? "", p.color, p.conPrecios].join("|");
+  const antesPrueba = `${p.prueba}|${p.detalle ?? ""}`;
   return (
     <ViewTransition>
       <div className="pagina-estrecha">
@@ -30,8 +32,9 @@ export default async function EditarPagina() {
         </header>
         <Avisos>
           <section className="seccion" aria-label="Datos de la página">
-            <Accion accion={guardarPagina} ocultos={{ antes: [p.publicada, p.descripcion ?? "", p.direccion ?? "", p.whatsapp ?? "", p.color, p.conPrecios].join("|") }} boton="Guardar página">
+            <Accion accion={guardarPagina} ocultos={{ antes }} boton="Guardar página">
               <p>El nombre y los horarios salen solos de tu estudio: si agregás o cambiás un horario, la página se actualiza. No se muestran alumnas, profes ni camas.</p>
+              <Fragment key={antes}>
               <label>
                 Descripción
                 <textarea name="descripcion" rows={4} maxLength={400} defaultValue={p.descripcion ?? ""} />
@@ -56,21 +59,24 @@ export default async function EditarPagina() {
                 <input type="checkbox" name="publicada" defaultChecked={p.publicada} />
                 Publicar: la puede ver cualquiera
               </label>
+              </Fragment>
             </Accion>
           </section>
           <section className="seccion" aria-labelledby="t-prueba">
             <h2 id="t-prueba">Clase de prueba</h2>
-            <Accion accion={guardarPrueba} ocultos={{ antes: `${p.prueba}|${p.detalle ?? ""}`, ...(p.whatsapp ? {} : { sinWhatsapp: "si" }) }} boton="Guardar clase de prueba">
+            <Accion accion={guardarPrueba} ocultos={{ antes: antesPrueba, ...(p.whatsapp ? {} : { sinWhatsapp: "si" }) }} boton="Guardar clase de prueba">
               <p>Quien visita tu página elige un horario y te escribe por WhatsApp. Vos le confirmás si hay lugar.</p>
               {!p.whatsapp && <p>Para que aparezca, primero cargá arriba el WhatsApp del estudio y guardá la página.</p>}
+              <Fragment key={antesPrueba}>
               <label className="opcion">
                 <input type="checkbox" name="prueba" defaultChecked={p.prueba} />
                 Ofrecer una clase de prueba
               </label>
               <label>
                 Detalle, si querés
-                <input name="detalle" maxLength={160} autoComplete="off" placeholder="Por ejemplo, cuánto sale y cuánto dura" defaultValue={p.detalle ?? ""} />
+                <textarea name="detalle" rows={2} maxLength={160} placeholder="Por ejemplo, cuánto sale y cuánto dura" defaultValue={p.detalle ?? ""} />
               </label>
+              </Fragment>
             </Accion>
           </section>
           <section className="seccion" aria-labelledby="t-fotos">
@@ -90,7 +96,8 @@ export default async function EditarPagina() {
                       </span>
                     </summary>
                     <div className="ajuste-abierto">
-                      <Accion accion={guardarPregunta} ocultos={{ id: q.id }} boton="Guardar cambios">
+                      <Accion accion={guardarPregunta} ocultos={{ id: q.id, antes: `${q.pregunta}|${q.respuesta}` }} boton="Guardar cambios">
+                        <Fragment key={`${q.pregunta}|${q.respuesta}`}>
                         <label>
                           Pregunta
                           <input name="pregunta" maxLength={120} autoComplete="off" required defaultValue={q.pregunta} />
@@ -99,6 +106,7 @@ export default async function EditarPagina() {
                           Respuesta
                           <textarea name="respuesta" rows={3} maxLength={600} required defaultValue={q.respuesta} />
                         </label>
+                        </Fragment>
                       </Accion>
                       <Accion accion={quitarPregunta} ocultos={{ id: q.id }} boton="Quitar" confirmar="Sí, quitar la pregunta" />
                     </div>

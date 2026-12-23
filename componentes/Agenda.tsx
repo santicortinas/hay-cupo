@@ -13,12 +13,14 @@ type Props = {
   estudio: EstudioAlumna;
   horas: number;
   direccion?: string | null;
+  /** Los meses de su plan sin pagar, como "2027-01". */
+  sinPagar: string[];
   /** Viene de "Reservar de nuevo": solo ese día de la semana, a esa hora. */
   repetir?: { dia: string; hora: string };
 };
 
 /** Todos los horarios del estudio. En cada uno, lo que ella puede hacer. */
-export function Agenda({ agenda, opciones, estudio, horas, direccion, repetir }: Props) {
+export function Agenda({ agenda, opciones, estudio, horas, direccion, sinPagar, repetir }: Props) {
   const [profe, setProfe] = useState("");
   const [elegido, setElegido] = useState("");
   const puede = new Map(opciones.map((o) => [o.clase, o]));
@@ -61,6 +63,7 @@ export function Agenda({ agenda, opciones, estudio, horas, direccion, repetir }:
           </div>
           <section className="por-dia" aria-labelledby="t-dia">
             <h2 id="t-dia">{diaSemana(dia[0])} {diaYMes(dia[0])}</h2>
+            {sinPagar.includes(dia[0].slice(0, 7)) && !conLugar(dia[1]) && <p className="nota">Las clases de tu plan de {escribir(dia[0], { month: "long" })} se habilitan cuando esté pago ese mes.</p>}
             <ul className="lista-camas">
               {dia[1].map((c) => {
                 const o = puede.get(c.clase);

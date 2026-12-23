@@ -25,7 +25,7 @@ export async function agregarProfe(_: Resultado, d: FormData): Promise<Resultado
   if (!nombre) return { error: "Escribí el nombre." };
   if (mail.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return { error: "Revisá el mail." };
   const { internalAdapter, password } = await auth.$context;
-  if (await internalAdapter.findUserByEmail(mail)) return { error: "Ese mail ya tiene una cuenta." };
+  if (await internalAdapter.findUserByEmail(mail)) return { error: "Ese mail ya tiene una cuenta. Si es una profe que ya está en tu lista, dale una contraseña nueva." };
   const clave = nuevaClave();
   let nueva: string | undefined;
   try {

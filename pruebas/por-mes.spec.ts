@@ -287,6 +287,8 @@ test("la dueña invita a una con plan por mes, ella reserva, y al congelarla no 
   await expect(ella.getByRole("heading", { name: "Hola, Renata", exact: true })).toBeVisible();
   await ella.goto("/mi/reservar");
   await expect(ella.getByText("Tu plan es de 8 clases por mes.", { exact: false })).toBeVisible();
+  // El último día: en uno de hoy, según la hora, primero pregunta.
+  await ella.getByRole("button", { name: /con lugar para vos$/ }).last().click();
   await ella.getByRole("button", { name: /^Reservar/ }).last().click();
   await expect(ella.getByText(/Listo, el lugar es tuyo\. Te esperan el/)).toBeVisible();
   await ella.goto("/mi");

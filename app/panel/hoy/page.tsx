@@ -8,7 +8,7 @@ import { BuscarLugar } from "@/componentes/BuscarLugar";
 import { Detalle } from "@/componentes/Detalle";
 import { VerClase } from "@/componentes/VerClase";
 import { contarDeudas, leerPrimerosPasos, leerProfes, leerRecuperaciones, leerSemana } from "@/lib/consultas";
-import { diaSemana, diaYMes, libres, textoLibres } from "@/lib/formato";
+import { diaSemana, diaYMes, libres, comoEsta } from "@/lib/formato";
 import { exigirMiembro } from "@/lib/ingreso";
 import cama from "./cama.jpg";
 
@@ -71,7 +71,7 @@ export default async function Hoy() {
                 <header>
                   <h2>{c.hora}</h2>
                   <p>{c.profe}</p>
-                  <span className={libres(c) ? "hay" : "estado"}>{c.cancelada ? "Cancelada" : textoLibres(libres(c))}</span>
+                  <span className={libres(c) ? "hay" : "estado"}>{c.cancelada ? "Cancelada" : comoEsta(c)}</span>
                   <VerClase clase={c} duena={duena} profes={profes} className="abrir" aria-label={`Ver clase de las ${c.hora}`}>
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="m9 6 6 6-6 6" />

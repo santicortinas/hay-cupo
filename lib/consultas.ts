@@ -29,6 +29,7 @@ export function leerSemana(usuarioId: string, semana: number) {
               to_char(c.inicio at time zone $1, 'HH24:MI') as hora,
               c.inicio <= now() as empezo, c.inicio + interval '1 hour' <= now() as termino,
               c.cancelada is null and c.inicio > now() - interval '7 days' as cambiable,
+              c.cancelada is not null and (select h.activo from horarios h where h.id = c.horario_id) as reabrible,
               case when (select soy_duena()) then to_char(c.inicio at time zone $1 - make_interval(hours => (select horas_aviso from estudios)), 'YYYY-MM-DD"T"HH24:MI') end as limite,
               case when c.cancelada is not null and (select soy_duena()) then coalesce((select json_agg(json_build_object('id', a.id, 'nombre', a.nombre, 'telefono', t.telefono) order by a.nombre collate castellano)
                 from alumnas a left join contactos t on t.alumna_id = a.id
@@ -184,12 +185,13 @@ export function leerAlumnas(usuarioId: string) {
                 from pausas p where p.alumna_id = a.id and p.vuelve > hoy()) as pausa,
               coalesce((select json_agg(v.vence order by v.vence) from recuperaciones r cross join lateral (select vence_real(r.estudio_id, r.vence) as vence) v
                 where r.alumna_id = a.id and r.usada_en is null and r.cuota_id is null and r.vence >= hoy() - 31 and v.vence >= hoy()), '[]') as recuperar,
-              s.sueltas, s.suelta,
+              s.sueltas, s.suelta, s."sinPagar",
               (select r.id from recuperaciones r where r.alumna_id = a.id and r.usada_en is null and r.cuota_id is null and r.vence >= hoy() - 31 and vence_real(r.estudio_id, r.vence) >= hoy()
                 order by vence_real(r.estudio_id, r.vence) limit 1) as recuperacion,
               coalesce((select json_agg(json_build_object('fecha', dia_de(c.inicio), 'hora', to_char(c.inicio at time zone 'America/Argentina/Buenos_Aires', 'HH24:MI'), 'con', case when (select r.cuota_id is not null from recuperaciones r where r.id = l.recuperacion_id) then 'suelta' else l.tipo end) order by c.inicio)
                 from lugares l join clases c on c.id = l.clase_id where l.alumna_id = a.id and l.tipo <> 'fija' and l.falta_avisada is null and c.cancelada is null and c.inicio > now()), '[]') as reservas,
               (select coalesce(sum(q.monto - pagado(q.id)), 0)::int from cuotas q where q.alumna_id = a.id and q.mes <= hoy() and pagado(q.id) < q.monto) as debe,
+              (select json_build_object('mes', q.mes, 'falta', q.monto - pagado(q.id)) from cuotas q where q.alumna_id = a.id and q.mes > hoy() and not q.suelta and pagado(q.id) < q.monto order by q.mes limit 1) as proxima,
               (select json_build_object('id', p.id, 'nombre', p.nombre, 'veces', p.veces, 'clases', p.clases, 'precio', p.precio,
                   'usadas', case when p.clases is null then 0 else clases_usadas(a.id, hoy()) end)
                 from planes_alumna x join planes p on p.id = x.plan_id where x.alumna_id = a.id) as plan,
@@ -199,7 +201,8 @@ export function leerAlumnas(usuarioId: string) {
               exists (select from cuentas_alumna x where x.alumna_id = a.id) as cuenta,
               (select dia_de(b.pedida)::text from bajas b where b.alumna_id = a.id) as baja
        from alumnas a left join contactos t on t.alumna_id = a.id
-       cross join lateral (select coalesce(json_agg(v.vence order by v.vence), '[]') as sueltas, (array_agg(r.id order by v.vence))[1] as suelta
+       cross join lateral (select coalesce(json_agg(v.vence order by v.vence), '[]') as sueltas, (array_agg(r.id order by v.vence))[1] as suelta,
+           (count(*) filter (where (select pagado(q.id) < q.monto from cuotas q where q.id = r.cuota_id)))::int as "sinPagar"
          from recuperaciones r cross join lateral (select vence_real(r.estudio_id, r.vence) as vence) v
          where r.alumna_id = a.id and r.usada_en is null and r.cuota_id is not null and r.vence >= hoy() - 31 and v.vence >= hoy()) s
        where a.activa
@@ -223,7 +226,7 @@ export function leerParaExportar(usuarioId: string, que: "alumnas" | "cuotas") {
     rowMode: "array",
     text: que === "cuotas"
       ? `select q.mes::text, a.nombre, q.plan, q.monto, c.pagado, q.monto - c.pagado, q.vence::text,
-                case when q.monto = 0 then 'No paga' when c.pagado >= q.monto then 'Paga' when q.vence < hoy() then 'Vencida' else 'Pendiente' end
+                case when q.suelta and q.monto = 0 and not exists (select from recuperaciones r where r.cuota_id = q.id) then 'Anulada' when q.monto = 0 then 'No paga' when c.pagado >= q.monto then 'Paga' when q.vence < hoy() then 'Vencida' else 'Pendiente' end
          from cuotas q join alumnas a on a.id = q.alumna_id cross join lateral (select pagado(q.id)::int as pagado) c
          order by q.mes desc, a.nombre collate castellano`
       : `select a.nombre, regexp_replace(t.telefono, '^\\+(..)', '\\1 '),
@@ -305,7 +308,7 @@ export function leerCuotas(usuarioId: string, mes: number) {
       [mes],
     );
     const { rows } = await db.query<Cuota>(
-      `select q.id, a.id as alumna, a.nombre, a.activa, t.telefono, q.mes::text, q.monto, q.suelta, q.plan, q.vence::text, p.pagado,
+      `select q.id, a.id as alumna, a.nombre, a.activa, t.telefono, q.mes::text, q.monto, q.suelta, q.suelta and q.monto = 0 and not exists (select from recuperaciones r where r.cuota_id = q.id) as anulada, q.plan, q.vence::text, p.pagado,
               p.pagado < q.monto and q.vence < hoy() as vencida,
               coalesce((select json_agg(json_build_object('id', g.id, 'monto', g.monto, 'fecha', g.fecha, 'medio', g.medio, 'quien', c.nombre,
                   'anulado', case when g.anulado is not null then json_build_object('motivo', g.motivo, 'quien', n.nombre,

@@ -110,7 +110,7 @@ test.describe("reglas", () => {
     for (const l of [vieja, falto, ajeno]) await falla("select alumna_opinar($1, 5, null)", [l], /No encontramos/);
     await falla("select alumna_opinar($1, 6, null)", [reciente], /Elegí/);
     await db.query("select alumna_opinar($1, 4, 'Muy bien')", [reciente]);
-    await db.query("select alumna_opinar($1, 1, 'Repetida')", [reciente]);
+    await falla("select alumna_opinar($1, 1, 'Repetida')", [reciente], /Ya opinaste/);
     expect((await uno("select alumna_estudio()")).opinar).toBeNull();
     // La leen por los permisos de la base: solo la dueña de ese estudio.
     const leen = async (u: string) => {

@@ -61,7 +61,7 @@ export default async function PaginaCuotas({ searchParams }: PageProps<"/panel/c
               {conPlan && sinPlan > 0 && (
                 <p>
                   {sinPlan === 1 ? "1 alumna tiene horario fijo y no tiene plan" : `${sinPlan} alumnas tienen horario fijo y no tienen plan`}, así que no se le
-                  {sinPlan === 1 ? "" : "s"} crea la cuota. Elegilo en <Link href="/panel/alumnas">Alumnas</Link>, con el filtro «Sin plan».
+                  {sinPlan === 1 ? "" : "s"} crea la cuota. Elegilo en <Link href="/panel/alumnas?ver=sin-plan">Alumnas, Sin plan</Link>.
                 </p>
               )}
               {conPlan ? faltan > 0 && (

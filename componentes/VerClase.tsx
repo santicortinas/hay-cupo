@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { cambiarProfe, cancelarClase, cargarFalta, quitarFalta, quitarRecuperacion, reabrirClase } from "@/lib/acciones";
-import { fecha, diaSemana, diaYMes, enlaceCancelada, libres, textoLibres, type Clase, type Falta, type Profe } from "@/lib/formato";
+import { fecha, diaSemana, diaYMes, comoEsta, enlaceCancelada, type Clase, type Falta, type Profe } from "@/lib/formato";
 import { Motivo } from "./Motivo";
 import { Accion } from "./Accion";
 import { BuscarLugar } from "./BuscarLugar";
@@ -23,6 +23,8 @@ function FormFalta({ clase, lugar, falta, nombre, alCargar }: { clase: Clase; lu
   const [avisada, setAvisada] = useState(falta?.avisada ?? "");
   const ya = new Date().toLocaleString("sv-SE", { timeZone: ZONA }).slice(0, 16).replace(" ", "T");
   const aviso = elegido === "no" ? null : elegido === "antes" ? avisada : ya;
+  // Si no se cambió la hora, vale lo que se decidió ese día, aunque la regla del estudio ya sea otra.
+  const aTiempo = aviso === falta?.avisada && falta.aTiempo !== null ? falta.aTiempo : aviso !== null && clase.limite !== null && aviso <= clase.limite;
   const opciones = [
     ...(clase.empezo ? [] : [["ahora", "Avisó ahora"]]),
     ["antes", "Avisó antes"],
@@ -54,7 +56,7 @@ function FormFalta({ clase, lugar, falta, nombre, alCargar }: { clase: Clase; lu
       )}
       {clase.limite && aviso !== "" && (
         <p role="status">
-          {aviso === null ? "No avisó: pierde la clase." : aviso <= clase.limite ? "Está a tiempo: no pierde la clase." : `Es tarde: pierde la clase. Tenía hasta el ${cuando(clase.limite)}.`}
+          {aviso === null ? "No avisó: pierde la clase." : aTiempo ? "Está a tiempo: no pierde la clase." : `Es tarde: pierde la clase. Tenía hasta el ${cuando(clase.limite)}.`}
         </p>
       )}
     </Accion>
@@ -231,10 +233,10 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
         <summary>Más opciones</summary>
         <div className="acciones-clase">
           {sinEmpezar && profes && (
-            <Accion key="profe" accion={cambiarProfe} ocultos={{ clase: clase.id }} boton="Guardar profe">
+            <Accion key="profe" accion={cambiarProfe} ocultos={{ clase: clase.id, antes: clase.profeId }} boton="Guardar profe">
               <label>
                 Cambiar la profe de esta fecha
-                <select name="profe" defaultValue={clase.profeId}>
+                <select key={clase.profeId} name="profe" defaultValue={clase.profeId}>
                   {profes.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.nombre}
@@ -251,7 +253,8 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
               <Motivo />
             </Accion>
           )}
-          {clase.cancelada && !clase.empezo && (
+          {clase.cancelada && !clase.empezo && !clase.reabrible && <p>Este horario se dio de baja, así que la clase no se puede volver a abrir.</p>}
+          {clase.reabrible && !clase.empezo && (
             <Accion key="abrir" accion={reabrirClase} ocultos={{ clase: clase.id }} boton="Volver a abrir la clase" />
           )}
           {clase.cambios.length > 0 && (
@@ -299,7 +302,7 @@ export function VerClase({
       subtitulo={
         <>
           Con {clase.profe}.{" "}
-          {clase.cancelada ? `Cancelada: ${clase.cancelada}` : clase.termino ? "Terminó" : textoLibres(libres(clase))}
+          {clase.cancelada ? `Cancelada: ${clase.cancelada}` : comoEsta(clase)}
         </>
       }
       contenido={<Contenido clase={clase} duena={duena} profes={profes} />}

@@ -144,7 +144,7 @@ export default async function Cuenta() {
               <Ajuste titulo="Profes" detalle={otras.length === 0 ? "Todavía no hay" : otras.map((p) => p.nombre).join(", ")}>
               <Profes profes={otras} />
               </Ajuste>
-              <Ajuste titulo="Cómo se presentan" detalle="La foto y la frase de cada profe, para las alumnas">
+              <Ajuste titulo="Cómo se presentan" detalle={`${profes.filter((p) => p.foto).length} de ${profes.length} con foto. Lo ven las alumnas`}>
               {profes.map((p) => (
                 <section key={p.id} aria-label={`Presentación de ${p.nombre}`}>
                   <h4>{p.nombre}</h4>

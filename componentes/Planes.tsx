@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { activarPlan, guardarPlan, mostrarPlan } from "@/lib/acciones";
-import { enDias, enPesos, pesos, tipoDe, type PlanEstudio, type TipoPlan } from "@/lib/formato";
+import { enDias, enPesos, nombrePlan, pesos, tipoDe, type PlanEstudio, type TipoPlan } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { Cantidad } from "./Cantidad";
 
@@ -60,12 +60,12 @@ function Fila({ t, p }: { t: (typeof TIPOS)[number]; p: PlanEstudio }) {
       </div>
       <details className="plegable">
         <summary>Editar<span className="oculto"> {p.nombre}</span></summary>
-        <Accion accion={guardarPlan} ocultos={{ plan: p.id, tipo: t.tipo, antes: antes(p) }} boton="Guardar plan">
+        <Accion accion={guardarPlan} ocultos={{ plan: p.id, tipo: t.tipo, antes: antes(p), automatico: nombrePlan(t.tipo, p.veces ?? p.clases ?? p.sueltas ?? 0) }} boton="Guardar plan">
           <Fragment key={antes(p)}>
             <Campos t={t} p={p} />
           </Fragment>
           {p.sueltas ? <p>Lo que ya vendiste queda igual.</p> : p.alumnas > 0 && (
-            <p>Si cambiás el precio, le cambia a {cuantas(p.alumnas)} en las cuotas que crees desde ahora. Las que ya están creadas quedan igual.</p>
+            <p>Si cambiás el precio, le cambia a {cuantas(p.alumnas)} en las cuotas que crees desde ahora. Las que ya están creadas quedan igual.{t.tipo === "mes" && " Si cambiás la cantidad, vale también para este mes."}</p>
           )}
         </Accion>
         {p.activo ? (

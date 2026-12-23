@@ -51,7 +51,8 @@ export function ElegirClave({ token }: { token: string }) {
   const { estado, onSubmit, enviando } = useEnvio(async (d) => {
     const r = await pedir("reset-password", { newPassword: d.get("nueva"), token });
     if (r?.ok) return { listo: true };
-    return { error: r?.status === 400 ? "El enlace venció o ya se usó. Pedí otro." : falla(r) };
+    if (!r) return { error: "No pudimos confirmar si se cambió. Revisá tu internet y probá ingresar con la contraseña nueva." };
+    return { error: r.status === 400 ? "El enlace venció o ya se usó. Pedí otro." : falla(r) };
   });
   if (estado.listo)
     return (

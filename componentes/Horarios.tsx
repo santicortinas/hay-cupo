@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { cambiarHorario, crearHorario, ponerFija, sacarFija, terminarHorario } from "@/lib/acciones";
 import { DIAS, quedaLibre, SEMANAS, type Alumna, type Horario, type Profe } from "@/lib/formato";
 import { Accion } from "./Accion";
@@ -14,6 +14,9 @@ const Profes = ({ profes, valor }: { profes: Profe[]; valor?: string }) => (
     ))}
   </select>
 );
+
+/** Lo que muestra la pantalla: si al guardar ya es otra cosa, la base no lo pisa (sin_cambios). */
+const antes = (h: Horario) => [h.dia, h.hora, h.profeId, h.camas.length].join("|");
 
 const queda = (k: Horario["camas"][number]) => {
   const q = quedaLibre(k);
@@ -173,7 +176,8 @@ export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; a
                   )}
                   <details className="plegable">
                     <summary>Editar este horario</summary>
-                    <Accion accion={cambiarHorario} ocultos={{ horario: h.id }} boton="Guardar cambios">
+                    <Accion accion={cambiarHorario} ocultos={{ horario: h.id, antes: antes(h) }} boton="Guardar cambios">
+                      <Fragment key={antes(h)}>
                       <label>
                         Día
                         <select name="dia" defaultValue={h.dia} required>
@@ -197,6 +201,8 @@ export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; a
                         <input name="camas" type="number" inputMode="numeric" min={1} max={30} defaultValue={h.camas.length} required />
                       </label>
                       <p>Si cambiás el día o la hora, las clases que vienen se mudan dentro de su semana. Si el día nuevo ya pasó, la de esta semana queda como estaba.</p>
+                      <p>Si lo pasás a un día que ya cancelaste, por ejemplo un feriado, cancelá también la clase de esa fecha.</p>
+                      </Fragment>
                     </Accion>
                     <Accion accion={terminarHorario} ocultos={{ horario: h.id }} boton="Dar de baja este horario" confirmar="Sí, dar de baja">
                       <p>

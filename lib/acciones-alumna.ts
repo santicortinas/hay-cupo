@@ -75,6 +75,7 @@ export async function avisarFalta(_: Resultado, d: FormData) {
   return comoAlumna("alumna_falta($1)", [d.get("lugar")], (bien) =>
     d.has("plan")
       ? bien ? `Listo, avisaste que no vas. ${d.get("plan") === "si" ? "La clase vuelve a tu plan." : "Hablá con tu estudio por esa clase."}` : "Listo, avisaste que no vas. Fue tarde: cuenta como usada."
+      : bien && d.has("suelta") ? "Listo, avisaste que no vas. La clase vuelve a tus clases sueltas."
       : bien ? "Listo, avisaste que no vas. Tenés una clase para recuperar." : "Listo, avisaste que no vas. Fue tarde para recuperarla.");
 }
 

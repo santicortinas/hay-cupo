@@ -35,9 +35,11 @@ export default async function MisClases() {
   const resto = p.clases.filter((c) => c !== proxima);
   const deQue = (c: (typeof p.clases)[number]) => (c.delPlan ? ". De tu plan del mes" : !c.recupera ? "" : c.suelta ? ". Clase suelta" : ". Recuperás una clase");
   const noPuedoIr = (c: (typeof p.clases)[number]) => (
+    // Con la clave, la confirmación abierta no queda para la clase que sigue.
     <Accion
+      key={c.lugar}
       accion={avisarFalta}
-      ocultos={c.delPlan ? { lugar: c.lugar, plan: p.plan ? "si" : "antes" } : { lugar: c.lugar }}
+      ocultos={{ lugar: c.lugar, ...(c.delPlan ? { plan: p.plan ? "si" : "antes" } : c.suelta && { suelta: "si" }) }}
       boton={<>No puedo ir<span className="oculto"> el {cuando(c)}</span></>}
       confirmar="Sí, avisar que no voy"
     >
@@ -49,8 +51,8 @@ export default async function MisClases() {
               : `Estás a tiempo: la clase vuelve a tu plan${puedeOtra(c.fecha) ? " y podés reservar otra del mismo mes" : ""}.`
             : `Falta menos de ${horas}, así que cuenta como usada. Igual avisá: otra puede usar tu lugar.`
           : c.aTiempo
-          ? `Estás a tiempo: ${p.frenada ? "la clase te queda para recuperar, pero tus reservas están congeladas. Para usarla, hablá con tu estudio." : "vas a poder recuperar esta clase otro día."} Tu lugar queda libre para otra.`
-          : `Falta menos de ${horas}, así que no la vas a poder recuperar. Igual avisá: otra puede usar tu lugar.`}
+          ? `Estás a tiempo: ${p.frenada ? "la clase te queda para recuperar, pero tus reservas están congeladas. Para usarla, hablá con tu estudio." : c.suelta ? "la clase vuelve a tus clases sueltas." : "vas a poder recuperar esta clase otro día."} Tu lugar queda libre para otra.`
+          : `Falta menos de ${horas}, así que ${c.suelta ? "la perdés" : "no la vas a poder recuperar"}. Igual avisá: otra puede usar tu lugar.`}
       </p>
       <p>Después no lo podés deshacer desde acá.</p>
     </Accion>

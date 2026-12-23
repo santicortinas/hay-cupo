@@ -22,10 +22,10 @@ export function FichaProfe({ p }: { p: Profe }) {
     <div className="ficha-profe-editar">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {p.foto && <img src={`/api/profe/${p.id}?v=${p.foto}`} alt={`Foto de ${p.nombre}`} />}
-      <Accion accion={subir} ocultos={{ profe: p.id }} boton="Guardar presentación">
+      <Accion accion={subir} ocultos={{ profe: p.id, antes: p.frase ?? "" }} boton="Guardar presentación">
         <label>
           Una frase (opcional)
-          <input name="frase" maxLength={160} autoComplete="off" placeholder="Por ejemplo, cómo son las clases" defaultValue={p.frase ?? ""} />
+          <textarea name="frase" rows={2} maxLength={160} placeholder="Por ejemplo, cómo son las clases" defaultValue={p.frase ?? ""} />
         </label>
         <label>
           {p.foto ? "Cambiar la foto" : "Foto"} (opcional)
