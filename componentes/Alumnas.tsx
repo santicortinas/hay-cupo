@@ -1,9 +1,10 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
 import { borrarAlumna, cambiarVuelta, congelarAlumna, guardarAlumna, pausarAlumna, ponerFija, ponerPlan } from "@/lib/acciones";
-import { DIAS, diaYMes, enPesos, fecha, pesos, proporcional, type Alumna, type Horario, type PlanEstudio } from "@/lib/formato";
+import { DIAS, diaSemana, diaYMes, enPesos, fecha, pesos, proporcional, type Alumna, type Horario, type PlanEstudio } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { Avisos } from "./Avisos";
+import { BuscarLugar } from "./BuscarLugar";
 import { Detalle } from "./Detalle";
 import { EnlaceAlumna } from "./EnlaceAlumna";
 
@@ -84,7 +85,9 @@ function LugarFijo({ a, horarios, alHacer }: { a: Alumna; horarios: Horario[]; a
 
 function ElegirPlan({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[]; alHacer: () => void }) {
   const [id, setId] = useState(a.plan?.id ?? "");
+  const [venia, setVenia] = useState(false);
   const elegido = planes.find((p) => p.id === id);
+  const completo = venia || Boolean(elegido?.clases);
   const opciones = planes.filter((p) => p.activo || p.id === a.plan?.id);
   if (!opciones.length) return <p>Todavía no armaste tus planes. Se cargan en Ajustes.</p>;
   return (
@@ -102,11 +105,24 @@ function ElegirPlan({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[]; 
       </label>
       {!a.plan && !a.conCuota && elegido && (
         <>
+          {!elegido.clases && (
+            <fieldset className="grupo">
+              <legend>¿Desde cuándo viene?</legend>
+              <label className="opcion">
+                <input type="radio" name="venia" value="no" checked={!venia} onChange={() => setVenia(false)} />
+                Empieza ahora
+              </label>
+              <label className="opcion">
+                <input type="radio" name="venia" value="si" checked={venia} onChange={() => setVenia(true)} />
+                Ya venía al estudio
+              </label>
+            </fieldset>
+          )}
           <label>
             Cuota de {fecha(HOY(), { month: "long" })}
-            <input key={id} name="monto" inputMode="numeric" autoComplete="off" defaultValue={enPesos(elegido.clases ? elegido.precio : proporcional(elegido.precio, HOY()))} />
+            <input key={`${id}-${venia}`} name="monto" inputMode="numeric" autoComplete="off" defaultValue={enPesos(completo ? elegido.precio : proporcional(elegido.precio, HOY()))} />
           </label>
-          <p>{elegido.clases ? "Te sugerimos el mes completo, porque puede usar todas las clases." : "Te sugerimos la parte del mes que queda."} Si paga otra cosa, cambiala. Si la dejás vacía, la creás después en Cuotas, por el mes completo.</p>
+          <p>{elegido.clases ? "Te sugerimos el mes completo, porque puede usar todas las clases." : venia ? "Es el mes completo." : "Te sugerimos la parte del mes que queda."} {Number(HOY().slice(8)) < 10 ? "Vence el 10." : "Vence hoy: si todavía no pagó, mañana figura vencida."} Si paga otra cosa, cambiala. Si la dejás vacía, la creás después en Cuotas, por el mes completo.</p>
         </>
       )}
       {a.plan && <p>La cuota que ya está creada no cambia. Lo nuevo vale para las próximas.</p>}
@@ -123,7 +139,7 @@ function noCoincide({ plan, horarios: { length: n } }: Alumna) {
   return `El plan es de ${plan.veces === 1 ? "1 vez" : `${plan.veces} veces`} por semana y tiene ${n === 0 ? "0 lugares fijos" : n === 1 ? "1 lugar fijo" : `${n} lugares fijos`}.`;
 }
 
-const PASOS = { pausar: "Pausar", editar: "Editar datos", fijo: "Dar lugar fijo", enlace: "Su panel", plan: "Plan", congelar: "Congelar reservas" };
+const PASOS = { pausar: "Pausar", editar: "Editar datos", fijo: "Dar lugar fijo", enlace: "Su panel", plan: "Plan", lugar: "Buscar lugar", congelar: "Congelar reservas" };
 
 function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boolean; horarios: Horario[]; planes: PlanEstudio[] }) {
   const [paso, setPaso] = useState<"" | keyof typeof PASOS>("");
@@ -145,6 +161,7 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
         </h3>
         {paso === "fijo" && <LugarFijo a={a} horarios={horarios} alHacer={volver} />}
         {paso === "plan" && <ElegirPlan a={a} planes={planes} alHacer={volver} />}
+        {paso === "lugar" && (a.recuperacion ? <BuscarLugar key={a.recuperacion} recuperacion={a.recuperacion} /> : <p>No le quedan clases para recuperar.</p>)}
         {paso === "enlace" && <EnlaceAlumna a={a} />}
         {paso === "congelar" && (
           <Accion
@@ -212,6 +229,17 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
           <dt>Para recuperar</dt>
           <dd>
             {a.recuperar.length === 0 ? "Nada" : `${a.recuperar.length === 1 ? "1 clase" : `${a.recuperar.length} clases`}, hasta el ${diaYMes(a.recuperar[0])}`}
+            {a.reservas.slice(0, 3).map((r) => (
+              <small key={r.fecha + r.hora}>
+                {r.recupera ? "Viene a recuperar" : "Reservó con su plan"} el {diaSemana(r.fecha).toLowerCase()} {diaYMes(r.fecha)}, {r.hora}
+              </small>
+            ))}
+            {a.reservas.length > 3 && <small>Y {a.reservas.length - 3} más.</small>}
+            {a.recuperacion && (
+              <button type="button" className="enlace" onClick={() => ir("lugar")}>
+                Buscar lugar
+              </button>
+            )}
           </dd>
         </div>
         <div>

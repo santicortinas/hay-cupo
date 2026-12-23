@@ -206,7 +206,7 @@ test("las fotos, la prueba y las preguntas son de cada estudio, y la profe no la
   await soy("duena@aljibe.test");
   await falla("select agregar_foto($1)", [Buffer.from("<svg onload=alert(1)>")], /tiene que ser una imagen/);
   await falla("select agregar_foto($1)", [Buffer.concat([jpg, Buffer.alloc(700 * 1024)])], /pesa demasiado/);
-  for (let i = 0; i < 6; i++) await db.query("select agregar_foto($1)", [jpg]);
+  for (let i = 0; i < 6; i++) await db.query("select agregar_foto($1)", [Buffer.concat([jpg, Buffer.from([i])])]);
   await falla("select agregar_foto($1)", [jpg], /hasta 6 fotos/);
   const foto = (await db.query("select id from fotos limit 1")).rows[0].id;
   const pregunta = (await db.query("select id from preguntas limit 1")).rows[0].id;

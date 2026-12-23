@@ -244,7 +244,7 @@ test("la dueña la invita, y la alumna crea su cuenta, avisa que falta, reserva 
   await expect(ella.getByRole("button", { name: /^Sacar alerta/ })).toHaveCount(1);
   await revisar(ella, "mis clases");
   await ella.getByRole("button", { name: /^Reservar/ }).first().click();
-  await expect(ella.getByText("Listo, el lugar es tuyo.")).toBeVisible();
+  await expect(ella.getByText(/Listo, el lugar es tuyo\. Te esperan el/)).toBeVisible();
   await expect(ella.getByText("Recuperás una clase", { exact: false })).toBeVisible();
 
   // Con la cuenta de alumna no se entra al panel del estudio.

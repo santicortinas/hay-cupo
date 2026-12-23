@@ -79,9 +79,10 @@ export async function quitarFalta(_: Resultado, d: FormData) {
 
 export async function asignar(_: Resultado, d: FormData) {
   const alumna = texto(d, "alumna");
-  if (alumna) return ejecutar("asignar_plan($1, $2, $3)", [alumna, texto(d, "clase"), texto(d, "cama")], (cama) => `Listo: tiene la cama ${cama}.`);
-  return ejecutar("asignar($1, $2, $3)", [texto(d, "recuperacion"), texto(d, "clase"), texto(d, "cama")],
-    (cama) => `Listo: tiene la cama ${cama}.`);
+  // El texto solo vuelve a quien lo mandó.
+  const listo = (cama: number) => `Listo: ${(texto(d, "para") ?? "viene").slice(0, 200)}, en la cama ${cama}. Si no era, abrí esa clase, tocala y sacala.`;
+  if (alumna) return ejecutar("asignar_plan($1, $2, $3)", [alumna, texto(d, "clase"), texto(d, "cama")], listo);
+  return ejecutar("asignar($1, $2, $3)", [texto(d, "recuperacion"), texto(d, "clase"), texto(d, "cama")], listo);
 }
 
 export async function quitarRecuperacion(_: Resultado, d: FormData) {
@@ -163,6 +164,9 @@ export async function cambiarCuota(_: Resultado, d: FormData) {
   return ejecutar("cambiar_cuota($1, $2, $3)", [texto(d, "cuota"), monto, texto(d, "motivo")], "Cambiamos el monto.");
 }
 
+// Lo que mostraba la pantalla. Al viajar, el navegador cambia los saltos de línea.
+const antes = (d: FormData) => (d.get("antes") as string | null)?.replace(/\r\n/g, "\n") ?? null;
+
 // La página y el logo se ven sin ingresar: en la demo nadie puede escribir ahí.
 export async function guardarPagina(_: Resultado, d: FormData) {
   if (DEMO) return EN_DEMO;
@@ -170,15 +174,16 @@ export async function guardarPagina(_: Resultado, d: FormData) {
   const whatsapp = escrito && normalizarTelefono(escrito);
   if (escrito && !whatsapp) return { error: "Revisá el WhatsApp: característica y número, sin 0 ni 15." };
   const publicada = d.has("publicada");
-  return ejecutar("guardar_pagina($1, $2, $3, $4, $5, $6)",
-    [publicada, texto(d, "descripcion")?.replace(/\r\n/g, "\n"), texto(d, "direccion"), whatsapp, texto(d, "color")?.toLowerCase(), d.has("precios")],
+  return ejecutar("case when sin_cambios('pagina', null, $7) then guardar_pagina($1, $2, $3, $4, $5, $6) end",
+    [publicada, texto(d, "descripcion")?.replace(/\r\n/g, "\n"), texto(d, "direccion"), whatsapp, texto(d, "color")?.toLowerCase(), d.has("precios"), antes(d)],
     publicada ? "Guardamos la página. Está publicada." : "Guardamos la página. Todavía no está publicada.");
 }
 
 export async function guardarPrueba(_: Resultado, d: FormData) {
   if (DEMO) return EN_DEMO;
   const ofrece = d.has("prueba");
-  return ejecutar("guardar_prueba($1, $2)", [ofrece, texto(d, "detalle")], ofrece ? "Tu página ofrece la clase de prueba." : "Tu página ya no ofrece la clase de prueba.");
+  return ejecutar("case when sin_cambios('prueba', null, $3) then guardar_prueba($1, $2) end", [ofrece, texto(d, "detalle"), antes(d)],
+    ofrece ? (d.has("sinWhatsapp") ? "Guardado. Para que aparezca en tu página, cargá el WhatsApp del estudio." : "Tu página ofrece la clase de prueba.") : "Tu página ya no ofrece la clase de prueba.");
 }
 
 export async function agregarFoto(_: Resultado, d: FormData) {
@@ -250,7 +255,8 @@ export async function sacarFija(_: Resultado, d: FormData) {
 
 export async function cancelarClase(_: Resultado, d: FormData) {
   return ejecutar("cancelar_clase($1, $2)", [texto(d, "clase"), texto(d, "motivo")], (n) =>
-    n === 0 ? "Clase cancelada." : `Clase cancelada. ${n === 1 ? "1 alumna tiene" : `${n} alumnas tienen`} una clase para recuperar.`);
+    [n === 0 ? "Clase cancelada." : `Clase cancelada. ${n === 1 ? "1 alumna tiene" : `${n} alumnas tienen`} una clase para recuperar.`,
+      ...(texto(d, "profe") ? [`A ${texto(d, "profe")} le queda en sus avisos.`] : [])].join(" "));
 }
 
 export async function reabrirClase(_: Resultado, d: FormData) {
@@ -258,7 +264,7 @@ export async function reabrirClase(_: Resultado, d: FormData) {
 }
 
 export async function cambiarProfe(_: Resultado, d: FormData) {
-  return ejecutar("cambiar_profe($1, $2)", [texto(d, "clase"), texto(d, "profe")], "Cambiamos la profe de esta fecha.");
+  return ejecutar("cambiar_profe($1, $2)", [texto(d, "clase"), texto(d, "profe")], "Cambiamos la profe de esta fecha. A las profes les queda en sus avisos.");
 }
 
 /** La invitación se muestra una sola vez: en la base queda su huella. */

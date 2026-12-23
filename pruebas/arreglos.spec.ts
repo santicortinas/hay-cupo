@@ -160,3 +160,109 @@ test("los motivos piden no escribir datos de salud", async ({ page }) => {
   await page.locator("summary", { hasText: "Cancelar el día" }).click();
   await expect(page.getByText("No escribas datos de salud", { exact: false }).filter({ visible: true })).toBeVisible();
 });
+
+test.describe("reglas de la auditoría como clienta", () => {
+  const uno = async (sql: string, datos: unknown[] = []) => Object.values((await db.query(sql, datos)).rows[0] ?? {})[0] as any;
+  const falla = async (sql: string, datos: unknown[], mensaje: RegExp) => {
+    await db.query("savepoint s");
+    await expect(db.query(sql, datos)).rejects.toThrow(mensaje);
+    await db.query("rollback to s");
+  };
+  test.beforeEach(async () => {
+    await db.query("begin");
+    await db.query(`select set_config('app.usuario', (select id from auth."user" where email = 'duena@aljibe.test'), true)`);
+    await db.query("select asegurar_clases()");
+  });
+  test.afterEach(() => db.query("rollback"));
+
+  test("un nombre igual sin tilde se rechaza, pero la ñ distingue", async () => {
+    await db.query("select guardar_alumna(null, 'Zoé Peña', null)");
+    await falla("select guardar_alumna(null, 'zoe peña', null)", [], /Ya hay una alumna con ese nombre/);
+    await db.query("select guardar_alumna(null, 'Zoe Pena', null)");
+  });
+
+  test("repetir una pregunta o una foto no la duplica", async () => {
+    await db.query("select guardar_pregunta(null, '¿Prueba repetida?', 'Sí')");
+    await falla("select guardar_pregunta(null, '¿Prueba repetida?', 'Sí')", [], /ya está en tu página/);
+    await db.query("delete from fotos");
+    const foto = Buffer.from("ffd8ff00010203", "hex");
+    await db.query("select agregar_foto($1)", [foto]);
+    await falla("select agregar_foto($1)", [foto], /ya está en tu página/);
+  });
+
+  test("una pestaña vieja no pisa la página pública ni la clase de prueba", async () => {
+    await db.query("select guardar_pagina(false, $1, null, null, '#2b4c8c', false)", ["Uno\ndos"]);
+    expect(await uno("select sin_cambios('pagina', null, $1)", ["false|Uno\ndos|||#2b4c8c|false"])).toBe(true);
+    await falla("select sin_cambios('pagina', null, $1)", ["false|Otra|||#2b4c8c|false"], /Esto cambió en otra pantalla/);
+    await falla("select sin_cambios('prueba', null, 'cualquiera')", [], /Esto cambió en otra pantalla/);
+    await db.query("delete from paginas where estudio_id = mi_estudio()");
+    expect(await uno("select sin_cambios('pagina', null, 'false||||#2b4c8c|false')")).toBe(true);
+    expect(await uno("select sin_cambios('prueba', null, 'false|')")).toBe(true);
+  });
+
+  test("si no se puede volver a abrir, dice por quién y dónde está", async () => {
+    const { clase, alumna, nombre } = (await db.query(`select c.id as clase, a.id as alumna, a.nombre from clases c join lugares l on l.clase_id = c.id join alumnas a on a.id = l.alumna_id
+      where c.estudio_id = mi_estudio() and c.cancelada is null and c.inicio > now() + interval '2 days' and l.tipo = 'fija' and l.falta_avisada is null and a.activa
+        and not exists (select from recuperaciones r where r.alumna_id = a.id) order by c.inicio limit 1`)).rows[0];
+    await db.query("select cancelar_clase($1, 'Prueba')", [clase]);
+    const otra = await uno(`insert into clases (estudio_id, horario_id, inicio, profe_id, cupo) select estudio_id, horario_id, inicio + interval '37 minutes', profe_id, 5 from clases where id = $1 returning id`, [clase]);
+    const r = await uno("select id from recuperaciones where alumna_id = $1 and usada_en is null", [alumna]);
+    const l = await uno(`insert into lugares (estudio_id, clase_id, alumna_id, cama, tipo, recuperacion_id) select estudio_id, id, $2, 1, 'recupera', $3 from clases where id = $1 returning id`, [otra, alumna, r]);
+    await db.query("update recuperaciones set usada_en = $2 where id = $1", [r, l]);
+    await falla("select reabrir_clase($1)", [clase], new RegExp(`No se puede volver a abrir la clase de las .+: ${nombre.replace(/\./g, "\\.")} ya reservó otra para recuperarla, el .+ Sacala de esa clase`));
+
+    // Al cancelar esa otra, queda anotado que ella venía: así aparece para avisarle.
+    await db.query("select cancelar_clase($1, 'Prueba')", [otra]);
+    expect(await uno("select count(*)::int from cambios where clase_id = $1 and alumna_id = $2 and que = 'Recuperación suelta por cancelar la clase'", [otra, alumna])).toBe(1);
+  });
+});
+
+test("una clase cancelada no ofrece camas y deja escribirle a cada alumna; la profe no ve teléfonos", async ({ page }) => {
+  await ingresar(page);
+  await page.goto("/panel/semana?semana=3");
+  const { id, hora, profe } = (await db.query(`select c.id, to_char(c.inicio at time zone 'America/Argentina/Buenos_Aires', 'HH24:MI') as hora, u.email as profe
+    from clases c join miembros m on m.id = c.profe_id join auth."user" u on u.id = m.usuario_id join estudios e on e.id = c.estudio_id
+    where e.slug = 'estudio-aljibe' and u.email = 'belen@aljibe.test' and c.cancelada is null
+      and c.inicio >= (date_trunc('week', hoy()::timestamp) + interval '21 days') at time zone 'America/Argentina/Buenos_Aires' and c.inicio < (date_trunc('week', hoy()::timestamp) + interval '26 days') at time zone 'America/Argentina/Buenos_Aires'
+      and exists (select from lugares l join contactos t on t.alumna_id = l.alumna_id where l.clase_id = c.id)
+      and (select count(*) from lugares l where l.clase_id = c.id) < c.cupo order by c.inicio limit 1`)).rows[0];
+  expect(profe).toBe("belen@aljibe.test");
+  await db.query("update clases set cancelada = 'Feriado' where id = $1", [id]);
+  try {
+    await page.reload();
+    const boton = page.getByRole("button", { name: new RegExp(`${hora} .*Cancelada: Feriado`) }).first();
+    await boton.click();
+    const panel = page.getByRole("dialog");
+    await expect(panel.getByRole("heading", { name: "Avisales que se canceló" })).toBeVisible();
+    await expect(panel.getByRole("link", { name: /Escribirle a .+ por WhatsApp/ }).first()).toHaveAttribute("href", /^https:\/\/wa\.me\/\d+\?text=Hola/);
+    await expect(panel.getByText("Libre", { exact: true })).toHaveCount(0);
+
+    await page.context().clearCookies();
+    await ingresar(page, "belen@aljibe.test");
+    const respuesta = await page.goto("/panel/semana?semana=3");
+    expect(await respuesta!.text()).not.toMatch(/wa\.me|\+549/);
+    await page.getByRole("button", { name: new RegExp(`${hora} .*Cancelada: Feriado`) }).first().click();
+    await expect(page.getByRole("dialog").getByText("Libre", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("dialog").getByText("Avisales que se canceló")).toHaveCount(0);
+  } finally {
+    await db.query("update clases set cancelada = null where id = $1", [id]);
+  }
+});
+
+test("las cuotas se leen con la letra al doble", async ({ page }) => {
+  await ingresar(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/panel/cuotas");
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // Un nombre partido letra por letra queda angostísimo.
+  expect((await page.locator(".cuotas .fila > *").filter({ visible: true }).first().boundingBox())!.width).toBeGreaterThan(110);
+});
+
+test("un mes viejo sin cuotas lo dice, y el ingreso explica qué hacer sin contraseña", async ({ page }) => {
+  await page.goto("/ingresar");
+  await expect(page.getByText(/¿Olvidaste la contraseña\?/)).toBeVisible();
+  await ingresar(page);
+  await page.goto("/panel/cuotas?mes=-30");
+  await expect(page.locator(".vacio")).toBeVisible();
+});

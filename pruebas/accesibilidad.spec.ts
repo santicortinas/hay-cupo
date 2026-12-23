@@ -28,7 +28,7 @@ for (const [equipo, viewport, colorScheme] of [
     await page.getByLabel("Contraseña").fill(process.env.CLAVE_INVENTADA!);
     await page.getByRole("button", { name: "Ingresar" }).click();
     await expect(page).toHaveURL(/panel\/hoy/);
-    for (const ruta of ["hoy", "semana", "horarios", "alumnas", "cuotas", "resumen", "cuenta", "pagina"]) {
+    for (const ruta of ["hoy", "semana", "horarios", "alumnas", "cuotas", "resumen", "avisos", "cuenta", "pagina"]) {
       await page.goto(`/panel/${ruta}`);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await revisar(ruta);

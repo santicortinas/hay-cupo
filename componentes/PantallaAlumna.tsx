@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
 import { DEMO } from "@/lib/demo";
-import { leerMarca } from "@/lib/alumna";
+import { leerMarca, leerSinVer } from "@/lib/alumna";
 import { coloresDe, type Progreso } from "@/lib/formato";
 import { Avisos } from "./Avisos";
+import { Campana } from "./Campana";
 import { PestanasAlumna } from "./PestanasAlumna";
 import { Salir } from "./Salir";
 
 /** El marco de las tres pestañas de la alumna. */
 export async function PantallaAlumna({ p, titulo, children }: { p: Progreso; titulo: string; children: ReactNode }) {
-  const marca = await leerMarca();
+  const [marca, sinVer] = await Promise.all([leerMarca(), leerSinVer()]);
   return (
     <main className="mi" style={coloresDe(marca)}>
       <header className="mi-arriba">
@@ -16,7 +17,10 @@ export async function PantallaAlumna({ p, titulo, children }: { p: Progreso; tit
           {marca?.logo && <img className="logo-app" src={marca.logo} alt="" />}
           <strong>{p.estudio}</strong>
         </p>
-        <Salir />
+        <div className="cuenta">
+          <Campana sinVer={sinVer} href="/mi/avisos" />
+          <Salir />
+        </div>
       </header>
       <PestanasAlumna plan={p.vePlan} />
       {DEMO && <p className="provisoria">Es una demo con datos inventados. Se borra cada día y la comparten todas las visitas.</p>}

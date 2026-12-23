@@ -56,7 +56,7 @@ export function BuscarLugar({ recuperacion }: { recuperacion: string }) {
               <span className="hay">{o.libres === 1 ? "1 libre" : `${o.libres} libres`}</span>
               <Accion
                 accion={asignar}
-                ocultos={{ recuperacion, clase: o.clase }}
+                ocultos={{ recuperacion, clase: o.clase, para: `${nombre} viene el ${diaSemana(o.fecha).toLowerCase()} ${diaYMes(o.fecha)} a las ${o.hora}` }}
                 boton={
                   <>
                     Asignar<span className="oculto"> {diaSemana(o.fecha)} {o.hora}</span>

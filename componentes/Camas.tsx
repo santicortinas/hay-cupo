@@ -1,4 +1,4 @@
-import { diaSemana, type Clase } from "@/lib/formato";
+import { diaSemana, diaYMes, type Clase } from "@/lib/formato";
 import { Detalle } from "./Detalle";
 import { OcuparLugar } from "./OcuparLugar";
 
@@ -14,7 +14,7 @@ export function Camas({ clase, duena }: { clase: Clase; duena: boolean }) {
               subtitulo={`${diaSemana(clase.fecha)} a las ${clase.hora}, con ${clase.profe}`}
               perezoso
               className="cama libre"
-              contenido={<OcuparLugar clase={clase.id} cama={i + 1} />}
+              contenido={<OcuparLugar clase={clase.id} cuando={`${diaSemana(clase.fecha).toLowerCase()} ${diaYMes(clase.fecha)} a las ${clase.hora}`} cama={i + 1} />}
             >
               <strong>Libre</strong>
               {k.falta && <small>Falta {k.falta}</small>}

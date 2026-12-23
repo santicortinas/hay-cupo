@@ -1,10 +1,11 @@
 "use client";
-import { useState } from "react";
-import { cambiarAlerta, reservarClase } from "@/lib/acciones-alumna";
-import { diaSemana, diaYMes, type PanelAlumna } from "@/lib/formato";
+import { Fragment, useState } from "react";
+import { cambiarAlerta } from "@/lib/acciones-alumna";
+import { diaSemana, diaYMes, fecha as escribir, type PanelAlumna } from "@/lib/formato";
 import { Accion } from "./Accion";
+import { Reservar } from "./Reservar";
 
-export function LugaresParaRecuperar({ opciones }: { opciones: PanelAlumna["opciones"] }) {
+export function LugaresParaRecuperar({ opciones, hoy }: { opciones: PanelAlumna["opciones"]; hoy: string }) {
   const [dia, setDia] = useState("");
   const [cuantas, setCuantas] = useState(6);
   const orden = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
@@ -20,8 +21,11 @@ export function LugaresParaRecuperar({ opciones }: { opciones: PanelAlumna["opci
           </button>
         ))}
       </div>
-      {[...Map.groupBy(vistas.slice(0, cuantas), (o) => o.fecha)].map(([fecha, delDia]) => (
-      <section key={fecha} className="por-dia" aria-labelledby={`dia-${fecha}`}>
+      {[...Map.groupBy(vistas.slice(0, cuantas), (o) => o.fecha)].map(([fecha, delDia], i, dias) => (
+      <Fragment key={fecha}>
+      {/* Lo del mes que viene se anuncia: con un plan por mes, sale de otra cuenta. */}
+      {fecha.slice(0, 7) !== (dias[i - 1]?.[0] ?? hoy).slice(0, 7) && <p className="otro-mes">Clases de {escribir(fecha, { month: "long" })}</p>}
+      <section className="por-dia" aria-labelledby={`dia-${fecha}`}>
       <h3 id={`dia-${fecha}`}>{diaSemana(fecha)} {diaYMes(fecha)}</h3>
       <ul className="lista-camas">
         {delDia.map((o) => {
@@ -35,7 +39,7 @@ export function LugaresParaRecuperar({ opciones }: { opciones: PanelAlumna["opci
                 </small>
               </span>
               {o.libre ? (
-                <Accion key="reservar" accion={reservarClase} ocultos={{ clase: o.clase }} boton={<>Reservar<span className="oculto"> {cuando}</span></>} />
+                <Reservar key="reservar" o={o} />
               ) : (
                 <div className="secundaria">
                   <Accion
@@ -51,6 +55,7 @@ export function LugaresParaRecuperar({ opciones }: { opciones: PanelAlumna["opci
         })}
       </ul>
       </section>
+      </Fragment>
       ))}
       {vistas.length > cuantas && (
         <button type="button" className="boton suave" onClick={() => setCuantas(cuantas + 6)}>

@@ -4,18 +4,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import imagen from "@/app/ingresar/estudio.jpg";
 import { PedirPrueba } from "@/componentes/PedirPrueba";
-import { DIAS, letraSobre, pesos } from "@/lib/formato";
+import { bordeDe, DIAS, letraSobre, pesos } from "@/lib/formato";
 import { MARCA } from "@/lib/marca";
 import { leerPagina } from "@/lib/pagina";
 
 export async function generateMetadata({ params }: PageProps<"/[estudio]">): Promise<Metadata> {
-  const p = await leerPagina((await params).estudio);
+  const { estudio } = await params;
+  const p = await leerPagina(estudio);
   if (!p) return { title: "No encontrada" };
   const description = p.descripcion ?? `Horarios y contacto de ${p.nombre}.`;
   return {
     title: { absolute: p.nombre },
     description,
-    openGraph: { title: p.nombre, description, locale: "es_AR", type: "website" },
+    metadataBase: new URL(process.env.BETTER_AUTH_URL!),
+    openGraph: { title: p.nombre, description, locale: "es_AR", type: "website", images: p.fotos[0] && `/${estudio}/foto/${p.fotos[0]}` },
     robots: p.publicada ? undefined : { index: false },
   };
 }
@@ -28,7 +30,7 @@ export default async function PaginaPublica({ params }: PageProps<"/[estudio]">)
     `https://wa.me/${p.whatsapp.slice(1)}?text=${encodeURIComponent(`Hola! Vi la página de ${p.nombre} y quiero consultar por las clases.`)}`;
   const planes = p.planes ?? [];
   return (
-    <div className="publica" style={{ "--color": p.color, "--letra": letraSobre(p.color) } as React.CSSProperties}>
+    <div className="publica" style={{ "--color": p.color, "--letra": letraSobre(p.color), "--borde-color": bordeDe(p.color) } as React.CSSProperties}>
       {!p.publicada && (
         <p className="sin-publicar">
           Todavía no está publicada: solo la ves vos. <Link href="/panel/pagina">Editar</Link>

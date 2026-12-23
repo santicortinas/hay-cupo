@@ -1,8 +1,8 @@
 "use client";
-import { unstable_rethrow } from "next/navigation";
-import { startTransition, use, useActionState, useRef } from "react";
+import { unstable_rethrow, useRouter } from "next/navigation";
+import { startTransition, use, useActionState, useEffect, useRef } from "react";
 import type { Resultado } from "@/lib/formato";
-import { Avisar } from "./Avisos";
+import { Avisar, Turno } from "./Avisos";
 
 // Formulario de una acción del servidor. Se envía a mano para que, si hay un error, lo escrito no se borre.
 // Con `confirmar`, el botón `boton` solo abre el paso de confirmación: ahí va lo que va a pasar (en children).
@@ -11,6 +11,8 @@ export function Accion({
   ocultos,
   boton,
   confirmar,
+  tranquilo,
+  quieta,
   limpiar,
   onHecho,
   children,
@@ -19,6 +21,10 @@ export function Accion({
   ocultos?: Record<string, string>;
   boton: React.ReactNode;
   confirmar?: string;
+  /** Pide confirmar, pero no borra ni cancela nada: sin rojo. */
+  tranquilo?: boolean;
+  /** Tras un corte no actualiza la pantalla: lo que mostraba es lo que frena un pago repetido. */
+  quieta?: boolean;
   /** Para los formularios de alta: vacía los campos cuando se guardó. */
   limpiar?: boolean;
   /** Se llama con cada resultado, con aviso o con error. */
@@ -26,8 +32,14 @@ export function Accion({
   children?: React.ReactNode;
 }) {
   const avisar = use(Avisar);
+  const router = useRouter();
+  const turno = use(Turno);
+  const ahora = useRef(turno);
+  useEffect(() => {
+    ahora.current = turno;
+  }, [turno]);
   const form = useRef<HTMLFormElement>(null);
-  const [resultado, enviar, enviando] = useActionState(async (antes: Resultado, datos: FormData) => {
+  const [resultado, enviar, enviando] = useActionState(async (antes: (Resultado & { en?: number }) | null, datos: FormData) => {
     avisar("");
     let r: Resultado;
     try {
@@ -35,14 +47,18 @@ export function Accion({
     } catch (error) {
       unstable_rethrow(error);
       // Sin conexión no se sabe si llegó a guardarse. Lo escrito queda.
-      return { error: "No pudimos confirmar si se guardó. Revisá tu conexión y fijate si el cambio está antes de repetirlo." };
+      if (quieta) return { error: "No pudimos confirmar si se guardó. Revisá tu conexión. Si lo repetís y ya estaba, no se carga dos veces.", en: ahora.current };
+      // Primero se prueba la conexión: sin internet, actualizar sacaría a la persona de la app.
+      const actualizar = () => fetch("/icon.svg", { cache: "no-store" }).then(() => router.refresh(), () => addEventListener("online", actualizar, { once: true }));
+      void actualizar();
+      return { error: "No pudimos confirmar si se guardó. Cuando vuelva la conexión, la pantalla se actualiza: fijate si el cambio está antes de repetirlo.", en: ahora.current };
     }
     if (r?.aviso) {
       avisar(r.aviso);
       if (limpiar) form.current?.reset();
     }
     if (r) onHecho?.(r);
-    return r;
+    return r && { ...r, en: ahora.current };
   }, null);
   const formulario = (
     <form
@@ -59,9 +75,9 @@ export function Accion({
         <input key={nombre} type="hidden" name={nombre} value={valor} />
       ))}
       {children}
-      <p role="alert">{resultado?.error}</p>
+      <p role="alert">{resultado?.en === turno && resultado.error}</p>
       {/* Sin disabled: un botón deshabilitado pierde el foco y el teclado vuelve al principio. */}
-      <button className={confirmar ? "boton peligro" : "boton"} aria-disabled={enviando}>
+      <button className={confirmar && !tranquilo ? "boton peligro" : "boton"} aria-disabled={enviando}>
         {enviando ? "Guardando" : (confirmar ?? boton)}
       </button>
     </form>
@@ -69,7 +85,7 @@ export function Accion({
   if (!confirmar) return formulario;
   return (
     <details className="confirmar">
-      <summary className="boton peligro">{boton}</summary>
+      <summary className={tranquilo ? "boton" : "boton peligro"}>{boton}</summary>
       {formulario}
     </details>
   );

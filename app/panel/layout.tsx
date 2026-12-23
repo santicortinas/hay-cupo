@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Campana } from "@/componentes/Campana";
 import { Navegacion } from "@/componentes/Navegacion";
 import { Salir } from "@/componentes/Salir";
 import { DEMO } from "@/lib/demo";
@@ -20,6 +21,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <Navegacion duena={yo.rol === "duena"} />
         <p className="cuenta">
           <span>{yo.nombre}</span>
+          <Campana sinVer={yo.sinVer} href="/panel/avisos" />
           <Link href="/panel/cuenta" className="salir">
             {yo.rol === "duena" ? "Ajustes" : "Mi cuenta"}
           </Link>

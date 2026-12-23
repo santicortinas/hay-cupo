@@ -1,7 +1,7 @@
 import "server-only";
 import { refresh } from "next/cache";
 import { after } from "next/server";
-import { avisarLiberadas } from "./avisos";
+import { mandarAvisos } from "./avisos";
 import { comoUsuario } from "./base";
 import type { Resultado } from "./formato";
 
@@ -25,7 +25,7 @@ export async function ejecutarComo(usuarioId: string, sql: string, datos: unknow
     return { error: "No pudimos guardar el cambio. Probá de nuevo." };
   }
   refresh();
-  // Casi cualquier cambio puede liberar un lugar: se mira siempre, y la base dice si hay a quién avisar.
-  after(() => avisarLiberadas(usuarioId));
+  // Casi cualquier cambio puede liberar un lugar o tocar una clase: se mira siempre, y la base dice si hay a quién avisar.
+  after(() => mandarAvisos(usuarioId));
   return { aviso: typeof aviso === "string" ? aviso : aviso(r) };
 }

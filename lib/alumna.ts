@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { comoUsuario } from "./base";
 import { reiniciarDemo } from "./demo";
-import type { MarcaEstudio, PanelAlumna, Plan, Progreso } from "./formato";
+import type { AvisoGuardado, MarcaEstudio, PanelAlumna, Plan, Progreso } from "./formato";
 import { auth, pedirIngreso } from "./ingreso";
 
 /** En la base va la huella de la invitación: con una copia de la base no se puede usar. */
@@ -28,10 +28,19 @@ async function leer<T>(funcion: "alumna_panel" | "alumna_progreso" | "alumna_pla
   }
 }
 
-export const leerPanel = () => leer<PanelAlumna>("alumna_panel");
+export async function leerPanel() {
+  const p = await leer<PanelAlumna>("alumna_panel");
+  return p && { ...p, opciones: p.opciones.map((o) => ({ ...o, tarde: Date.parse(`${o.fecha}T${o.hora}-03:00`) - Date.now() < p.horas * 3_600_000 })) };
+}
 export const leerProgreso = () => leer<Progreso>("alumna_progreso");
 /** null también si el estudio eligió no mostrar cuotas ni precios. */
 export const leerPlan = () => leer<Plan>("alumna_plan");
 
 export const leerMarca = cache(async () =>
   comoUsuario(await exigirSesion(), async (db) => (await db.query<{ m: MarcaEstudio }>("select mi_marca() as m")).rows[0].m));
+
+/** La campanita, también para la dueña y las profes. */
+export const leerAvisos = async () =>
+  comoUsuario(await exigirSesion(), async (db) => (await db.query<{ a: AvisoGuardado[] }>("select mis_avisos() as a")).rows[0].a);
+export const leerSinVer = async () =>
+  comoUsuario(await exigirSesion(), async (db) => (await db.query<{ n: number }>("select avisos_sin_ver() as n")).rows[0].n);

@@ -51,7 +51,10 @@ export default async function Ingresar({ searchParams }: PageProps<"/ingresar">)
             </Link>
           </form>
         ) : (
-          <FormularioIngreso />
+          <>
+            <FormularioIngreso />
+            <p>¿Olvidaste la contraseña? Si sos alumna o profe, pedile a tu estudio que te dé el acceso de nuevo.</p>
+          </>
         )}
       </div>
     </main>

@@ -30,7 +30,7 @@ export default async function EditarPagina() {
         </header>
         <Avisos>
           <section className="seccion" aria-label="Datos de la página">
-            <Accion accion={guardarPagina} boton="Guardar página">
+            <Accion accion={guardarPagina} ocultos={{ antes: [p.publicada, p.descripcion ?? "", p.direccion ?? "", p.whatsapp ?? "", p.color, p.conPrecios].join("|") }} boton="Guardar página">
               <p>El nombre y los horarios salen solos de tu estudio: si agregás o cambiás un horario, la página se actualiza. No se muestran alumnas, profes ni camas.</p>
               <label>
                 Descripción
@@ -60,8 +60,9 @@ export default async function EditarPagina() {
           </section>
           <section className="seccion" aria-labelledby="t-prueba">
             <h2 id="t-prueba">Clase de prueba</h2>
-            <Accion accion={guardarPrueba} boton="Guardar clase de prueba">
+            <Accion accion={guardarPrueba} ocultos={{ antes: `${p.prueba}|${p.detalle ?? ""}`, ...(p.whatsapp ? {} : { sinWhatsapp: "si" }) }} boton="Guardar clase de prueba">
               <p>Quien visita tu página elige un horario y te escribe por WhatsApp. Vos le confirmás si hay lugar.</p>
+              {!p.whatsapp && <p>Para que aparezca, primero cargá arriba el WhatsApp del estudio y guardá la página.</p>}
               <label className="opcion">
                 <input type="checkbox" name="prueba" defaultChecked={p.prueba} />
                 Ofrecer una clase de prueba

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { cambiarProfe, cancelarClase, cargarFalta, quitarFalta, quitarRecuperacion, reabrirClase } from "@/lib/acciones";
-import { fecha, diaSemana, diaYMes, libres, textoLibres, type Clase, type Falta, type Profe } from "@/lib/formato";
+import { fecha, diaSemana, diaYMes, enlaceCancelada, libres, textoLibres, type Clase, type Falta, type Profe } from "@/lib/formato";
 import { Motivo } from "./Motivo";
 import { Accion } from "./Accion";
 import { BuscarLugar } from "./BuscarLugar";
@@ -20,6 +20,9 @@ const Flecha = () => (
 
 function FormFalta({ clase, lugar, falta, nombre, alCargar }: { clase: Clase; lugar: string; falta?: Falta; nombre: string; alCargar: () => void }) {
   const [elegido, setElegido] = useState(falta ? (falta.avisada ? "antes" : "no") : clase.empezo ? "no" : "ahora");
+  const [avisada, setAvisada] = useState(falta?.avisada ?? "");
+  const ya = new Date().toLocaleString("sv-SE", { timeZone: ZONA }).slice(0, 16).replace(" ", "T");
+  const aviso = elegido === "no" ? null : elegido === "antes" ? avisada : ya;
   const opciones = [
     ...(clase.empezo ? [] : [["ahora", "Avisó ahora"]]),
     ["antes", "Avisó antes"],
@@ -43,12 +46,43 @@ function FormFalta({ clase, lugar, falta, nombre, alCargar }: { clase: Clase; lu
             type="datetime-local"
             name="avisada"
             required
-            defaultValue={falta?.avisada ?? ""}
-            max={new Date().toLocaleString("sv-SE", { timeZone: ZONA }).slice(0, 16).replace(" ", "T")}
+            value={avisada}
+            onChange={(e) => setAvisada(e.target.value)}
+            max={ya}
           />
         </label>
       )}
+      {clase.limite && aviso !== "" && (
+        <p role="status">
+          {aviso === null ? "No avisó: pierde la clase." : aviso <= clase.limite ? "Está a tiempo: no pierde la clase." : `Es tarde: pierde la clase. Tenía hasta el ${cuando(clase.limite)}.`}
+        </p>
+      )}
     </Accion>
+  );
+}
+
+/** Después de cancelar: a quiénes hay que escribirles. La marca dura mientras la pantalla está abierta. */
+function Avisales({ clase }: { clase: Clase }) {
+  const [escritas, setEscritas] = useState<string[]>([]);
+  return (
+    <section aria-labelledby={`avisar-${clase.id}`}>
+      <h3 id={`avisar-${clase.id}`}>Avisales que se canceló</h3>
+      <ul className="lista-camas">
+        {clase.avisar.map((a) => (
+          <li key={a.id}>
+            <span className="quien">
+              <strong>{a.nombre}</strong>
+              {!a.telefono && <small>Sin teléfono cargado</small>}
+            </span>
+            {a.telefono && (
+              <a className="boton suave" href={enlaceCancelada(a.telefono, a.nombre, clase)} target="_blank" rel="noopener noreferrer" onClick={() => setEscritas([...escritas, a.id])}>
+                {escritas.includes(a.id) ? "Escribirle de nuevo" : "Escribirle"}<span className="oculto"> a {a.nombre} por WhatsApp</span>
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -56,14 +90,20 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
   const [abierto, setAbierto] = useState<string | null>(null);
   const alternar = (clave: string) => setAbierto(abierto === clave ? null : clave);
   const sinEmpezar = !clase.cancelada && !clase.empezo;
+  const avisar = Boolean(clase.cancelada) && !clase.empezo && clase.avisar.length > 0;
+  const anotadas = clase.camas.filter((k) => k.estado !== "libre").length;
+  const suya = profes?.find((p) => p.id === clase.profeId)?.duena;
   // Al cargar una falta que da recuperación, queda abierto el panel de esa falta.
   const trasFalta = (lugar: string) => () => setAbierto(duena ? `buscar-${lugar}` : null);
   return (
     <>
       {clase.cambiable && <p className="ayuda">Tocá a una alumna para cargar su falta{duena && sinEmpezar && ", o un lugar libre para ocuparlo"}.</p>}
+      {avisar && <Avisales clase={clase} />}
       <ul className="lista-camas">
-        {clase.camas.map((k, i) => {
+        {!avisar && clase.camas.map((k, i) => {
           const libre = k.estado === "libre";
+          // Una clase cancelada no tiene lugares para ofrecer.
+          if (libre && clase.cancelada) return null;
           const clave = libre ? `ocupar-${i}` : `falta-${k.lugar}`;
           const quien = (
             <>
@@ -72,7 +112,7 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
                 <strong>{libre ? "Libre" : k.nombre}</strong>
                 {k.estado === "recupera" && <small>Recupera una clase</small>}
                 {k.estado === "plan" && <small>Reservó con su plan del mes</small>}
-                {libre && k.falta && <small>{k.falta} avisó que falta</small>}
+                {libre && k.falta && <small>Falta {k.falta}</small>}
               </span>
             </>
           );
@@ -90,7 +130,7 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
               {abierto === clave && (
                 <div className="panel-cama">
                   {libre ? (
-                    <OcuparLugar clase={clase.id} cama={i + 1} alHacer={() => setAbierto(null)} />
+                    <OcuparLugar clase={clase.id} cuando={`${diaSemana(clase.fecha).toLowerCase()} ${diaYMes(clase.fecha)} a las ${clase.hora}`} cama={i + 1} alHacer={() => setAbierto(null)} />
                   ) : (
                     <>
                       <FormFalta clase={clase} lugar={k.lugar} nombre={k.nombre} alCargar={trasFalta(k.lugar)} />
@@ -204,8 +244,9 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
             </Accion>
           )}
           {sinEmpezar && (
-            <Accion key="cancelar" accion={cancelarClase} ocultos={{ clase: clase.id }} boton="Cancelar esta clase" confirmar="Sí, cancelar la clase">
+            <Accion key="cancelar" accion={cancelarClase} ocultos={{ clase: clase.id, ...(suya ? {} : { profe: clase.profe }) }} boton="Cancelar esta clase" confirmar="Sí, cancelar la clase">
               <p>Cada alumna fija gana una clase para recuperar, y quien venía a recuperar no la pierde. A quien reservó con su plan del mes, no se le cuenta.</p>
+              {anotadas > 0 && <p>{anotadas === 1 ? "Hay 1 alumna anotada. Si tiene cuenta, le queda en sus avisos. Después te damos el mensaje para escribirle." : `Hay ${anotadas} alumnas anotadas. A las que tienen cuenta les queda en sus avisos. Después te damos el mensaje para escribirle a cada una.`}</p>}
               <Motivo />
             </Accion>
           )}

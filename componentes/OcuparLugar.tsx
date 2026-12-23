@@ -6,7 +6,7 @@ import { diaYMes, type Candidata } from "@/lib/formato";
 import { Accion } from "./Accion";
 
 /** Quién puede ocupar este lugar: se elige con un toque. */
-export function OcuparLugar({ clase, cama, alHacer }: { clase: string; cama: number; alHacer?: () => void }) {
+export function OcuparLugar({ clase, cuando, cama, alHacer }: { clase: string; cuando: string; cama: number; alHacer?: () => void }) {
   const [candidatas, setCandidatas] = useState<Candidata[] | undefined>();
   const [fallo, setFallo] = useState(false);
   useEffect(() => {
@@ -36,7 +36,7 @@ export function OcuparLugar({ clase, cama, alHacer }: { clase: string; cama: num
                 </span>
                 <Accion
                   accion={asignar}
-                  ocultos={{ clase, cama: String(cama), ...(c.recuperacion !== null ? { recuperacion: c.recuperacion } : { alumna: c.alumna }) }}
+                  ocultos={{ clase, cama: String(cama), para: `${c.nombre} viene el ${cuando}`, ...(c.recuperacion !== null ? { recuperacion: c.recuperacion } : { alumna: c.alumna }) }}
                   boton={<>Elegir<span className="oculto"> a {c.nombre}</span></>}
                   onHecho={(r) => r.aviso && alHacer?.()}
                 />

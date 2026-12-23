@@ -29,6 +29,10 @@ export type Clase = {
   cancelada: string | null;
   empezo: boolean;
   termino: boolean;
+  /** Hasta cuándo se puede avisar sin perder la clase, "2026-12-21T06:00". Solo para la dueña. */
+  limite: string | null;
+  /** Si está cancelada, las que iban a venir. Vacío para la profe. */
+  avisar: { id: string; nombre: string; telefono: string | null }[];
   /** Se pueden cargar y corregir faltas: hasta una semana después. */
   cambiable: boolean;
 };
@@ -76,6 +80,10 @@ export type Alumna = {
   pausa: { desde: string; vuelve: string; empezo: boolean } | null;
   /** Hasta cuándo puede usar cada clase que tiene para recuperar. */
   recuperar: string[];
+  /** La que vence primero. */
+  recuperacion: string | null;
+  /** Las que ya eligió, además de su horario fijo. */
+  reservas: { fecha: string; hora: string; recupera: boolean }[];
   debe: number;
   /** Por semana (veces) o por mes (clases); usadas es de este mes. */
   plan: { id: string; nombre: string; veces: number | null; clases: number | null; usadas: number; precio: number } | null;
@@ -100,7 +108,7 @@ export type PanelAlumna = {
   plan: { clases: number; usadas: number; proximo: number } | null;
   frenada: boolean;
   clases: { lugar: string; fecha: string; hora: string; profe: string; recupera: boolean; delPlan: boolean; cancelada: boolean; falta: boolean; aTiempo: boolean }[];
-  opciones: { clase: string; fecha: string; hora: string; profe: string; libre: boolean; alerta: boolean }[];
+  opciones: { clase: string; fecha: string; hora: string; profe: string; libre: boolean; alerta: boolean; /** Ya pasó el límite para arrepentirse. */ tarde: boolean }[];
 };
 
 /** Lo que comparten las tres pestañas de la alumna. */
@@ -165,6 +173,10 @@ export function enlaceWhatsApp(
   return `https://wa.me/${telefono.replace(/\D/g, "")}?text=${encodeURIComponent(texto)}`;
 }
 
+/** Aviso de una clase cancelada. No lleva el motivo: puede nombrar a alguien. */
+export const enlaceCancelada = (telefono: string, nombre: string, c: Pick<Clase, "fecha" | "hora">) =>
+  `https://wa.me/${telefono.replace(/\D/g, "")}?text=${encodeURIComponent(`Hola ${nombre.split(" ")[0]}! Se canceló la clase del ${diaSemana(c.fecha).toLowerCase()} ${diaYMes(c.fecha)}, ${c.hora}. No la perdés: la podés tomar otro día.`)}`;
+
 /** Recordatorio de una cuota sin pagar. También lo manda la dueña. */
 export function enlaceRecordatorio(telefono: string, { nombre, mes, monto, pagado, vence, vencida }: Cuota) {
   const texto = `Hola ${nombre.split(" ")[0]}! Te recuerdo que ${pagado ? "falta pagar una parte de" : "está pendiente"} la cuota de ${fecha(mes, { month: "long" })}: ${pesos(monto - pagado)}. ${vencida ? "Venció" : "Vence"} el ${diaYMes(vence)}. Si ya la pagaste, avisame. Gracias!`;
@@ -188,12 +200,18 @@ export const diaSemana = (iso: string) => {
 };
 
 /** Negro o blanco, el que más contraste sobre ese color. Siempre pasa el mínimo de lectura. */
-export function letraSobre(color: string) {
+export const letraSobre = (color: string) => (luz(color) > 0.179 ? "#000000" : "#ffffff");
+
+/** Un color que casi no se distingue del fondo lleva borde gris, para que el botón se vea como botón. */
+export const bordeDe = (color: string) =>
+  `light-dark(${luz(color) > 0.3 ? "var(--campo)" : color}, ${luz(color) < 0.136 ? "var(--campo)" : color})`;
+
+function luz(color: string) {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const c = parseInt(color.slice(i, i + 2), 16) / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#000000" : "#ffffff";
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 /** "48.000" o "$ 48000" a 48000. null si no es un monto en pesos enteros: "48.5" no se adivina. */
@@ -215,7 +233,46 @@ export function coloresDe(marca: MarcaEstudio) {
   if (!marca) return undefined;
   const letra = letraSobre(marca.color);
   return {
-    "--acento": marca.color, "--acento-letra": letra,
+    "--acento": marca.color, "--acento-borde": bordeDe(marca.color), "--acento-letra": letra,
     "--acento-encima": `color-mix(in srgb, ${marca.color} 85%, ${letra === "#ffffff" ? "#000000" : "#ffffff"})`,
   } as React.CSSProperties;
+}
+
+type CosaAviso = { fecha: string | null; hora: string; dia: number | null; nuevoDia: number | null; nuevaHora: string | null; alumna: string | null };
+export type AvisoGuardado = {
+  tipo: "cancelada" | "reabierta" | "asignada" | "sacada" | "falta" | "falta_tarde" | "horario_nuevo" | "horario_sacado" | "horario_baja" | "horario_cambio";
+  creado: string;
+  visto: boolean;
+  /** Las clases o los horarios de un mismo cambio. */
+  cosas: CosaAviso[];
+};
+
+/** Lo que dice un aviso, igual en la app y en el celular. Sin motivos ni montos: se ve con la pantalla bloqueada. */
+export function textoAviso({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas">, alumna: boolean): { titulo: string; texto: string } {
+  const [c] = cosas;
+  const n = cosas.length;
+  const cual = (x: CosaAviso) => (x.fecha ? `${diaSemana(x.fecha)} ${diaYMes(x.fecha)}, ${x.hora}` : `${x.dia ? DIAS[x.dia - 1] : ""} a las ${x.hora}`);
+  const cuales = cosas.slice(0, 3).map(cual).join("; ") + (n > 3 ? ` y ${n - 3} más.` : ".");
+  switch (tipo) {
+    case "cancelada":
+      return { titulo: n === 1 ? "Se canceló tu clase" : `Se cancelaron ${n} clases tuyas`, texto: cuales + (alumna ? " No la perdés: la podés tomar otro día." : "") };
+    case "reabierta":
+      return { titulo: n === 1 ? "Al final hay clase" : `Al final se dan ${n} clases`, texto: cuales + (alumna ? " Entrá a ver si seguís anotada." : "") };
+    case "asignada":
+      return { titulo: n === 1 ? "Te asignaron una clase" : `Te asignaron ${n} clases`, texto: cuales };
+    case "sacada":
+      return { titulo: n === 1 ? "Una clase tuya la da otra profe" : `${n} clases tuyas las da otra profe`, texto: cuales };
+    case "falta":
+      return { titulo: "Hoy falta una alumna", texto: `${c.alumna} no va a la clase de las ${c.hora}.` };
+    case "falta_tarde":
+      return { titulo: "Una falta sobre la hora", texto: `${c.alumna} no va a la clase del ${cual(c).toLowerCase()}.` };
+    case "horario_nuevo":
+      return { titulo: "Tenés un horario nuevo", texto: `Todas las semanas: ${cuales}` };
+    case "horario_sacado":
+      return { titulo: "Un horario tuyo pasó a otra profe", texto: cuales };
+    case "horario_baja":
+      return { titulo: "Ya no se da un horario tuyo", texto: cuales + (alumna ? " Hablá con tu estudio para elegir otro." : "") };
+    case "horario_cambio":
+      return { titulo: "Cambió un horario tuyo", texto: `Antes: ${cual(c)}. Ahora: ${cual({ ...c, dia: c.nuevoDia, hora: c.nuevaHora ?? c.hora })}.` };
+  }
 }

@@ -23,7 +23,7 @@ export const auth = betterAuth({
   plugins: DEMO ? [nextCookies()] : [],
 });
 
-export type Miembro = { usuarioId: string; rol: "duena" | "profe"; nombre: string; estudio: string; claveProvisoria: boolean; marca: MarcaEstudio };
+export type Miembro = { usuarioId: string; rol: "duena" | "profe"; nombre: string; estudio: string; claveProvisoria: boolean; marca: MarcaEstudio; sinVer: number };
 
 /** Si se cortó al guardar algo, la entrada explica por qué aparece. */
 export async function pedirIngreso(): Promise<never> {
@@ -37,7 +37,7 @@ export const exigirMiembro = cache(async (): Promise<Miembro> => {
   await reiniciarDemo();
   const { rows } = await comoUsuario(usuarioId, (db) =>
     db.query(
-      `select m.rol, m.nombre, e.nombre as estudio, m.clave_provisoria as "claveProvisoria", mi_marca() as marca
+      `select m.rol, m.nombre, e.nombre as estudio, m.clave_provisoria as "claveProvisoria", mi_marca() as marca, avisos_sin_ver() as "sinVer"
        from miembros m join estudios e on e.id = m.estudio_id where m.id = mi_id()`,
     ),
   );

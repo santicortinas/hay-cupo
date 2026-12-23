@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
-import { activarAvisos, desactivarAvisos } from "@/lib/acciones-alumna";
+import { useEffect, useState, type ReactNode } from "react";
+import { activarAvisos, desactivarAvisos } from "@/lib/acciones-avisos";
 
 type Estado = "viendo" | "instalar" | "no" | "bloqueado" | "apagado" | "prendido";
 
-export function AvisosCelular({ clave }: { clave: string }) {
+export function AvisosCelular({ clave, children }: { clave: string; children: ReactNode }) {
   const [estado, setEstado] = useState<Estado>("viendo");
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState(false);
@@ -63,7 +63,7 @@ export function AvisosCelular({ clave }: { clave: string }) {
       {estado === "bloqueado" && <p>Los avisos están bloqueados. Permitilos en los ajustes del celular o del navegador, y volvé a entrar.</p>}
       {estado === "apagado" && (
         <>
-          <p>Te recordamos tu clase el día antes, y te avisamos cuando se libera un lugar en una clase con alerta.</p>
+          <p>{children}</p>
           <button type="button" className="boton" disabled={ocupado} onClick={activar}>
             {ocupado ? "Activando" : "Activar avisos"}
           </button>

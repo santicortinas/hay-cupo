@@ -1,7 +1,7 @@
 import "server-only";
 import * as webpush from "web-push";
 import { comoUsuario } from "./base";
-import { diaSemana, diaYMes } from "./formato";
+import { diaSemana, diaYMes, textoAviso, type AvisoGuardado } from "./formato";
 
 const { AVISOS_PUBLICA, AVISOS_PRIVADA, BETTER_AUTH_URL } = process.env;
 /** Sin claves, la app funciona igual y no ofrece los avisos. */
@@ -21,10 +21,10 @@ export const esServicio = (endpoint: string) => {
 type Dispositivo = { endpoint: string; p256dh: string; auth: string };
 type Aviso = { endpoint: string; p256dh: string; auth: string; fecha: string; hora: string };
 
-async function mandar(a: Dispositivo, titulo: string, texto: string) {
+async function mandar(a: Dispositivo, titulo: string, texto: string, ir = "/mi") {
   if (!esServicio(a.endpoint)) return false;
   try {
-    await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, JSON.stringify({ titulo, texto }), {
+    await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, JSON.stringify({ titulo, texto, ir }), {
       vapidDetails: { subject: BETTER_AUTH_URL!.startsWith("https:") ? BETTER_AUTH_URL! : "https://hay-cupo.invalid", publicKey: AVISOS_PUBLICA!, privateKey: AVISOS_PRIVADA! },
       TTL: 12 * 60 * 60, urgency: "high", timeout: 5000,
     });
@@ -56,12 +56,20 @@ export async function mandarRecordatorios() {
 }
 
 /** Corre después de cada cambio, ya respondido: si algo falla, el cambio no se pierde. */
-export async function avisarLiberadas(usuarioId: string) {
+export async function mandarAvisos(usuarioId: string) {
   if (!CLAVE_AVISOS) return;
   try {
-    const avisos = await comoUsuario(usuarioId, async (db) =>
-      (await db.query<Aviso>("select endpoint, p256dh, auth, fecha::text, hora from avisos_pendientes()")).rows);
-    await Promise.all(avisos.map((a) => mandar(a, "Se liberó un lugar", `${diaSemana(a.fecha)} ${diaYMes(a.fecha)}, ${a.hora}. Entrá a reservarlo antes que otra.`)));
+    const [liberadas, avisos] = await comoUsuario(usuarioId, async (db) => [
+      (await db.query<Aviso>("select endpoint, p256dh, auth, fecha::text, hora from avisos_pendientes()")).rows,
+      (await db.query<Dispositivo & { alumna: boolean } & Pick<AvisoGuardado, "tipo" | "cosas">>("select * from avisos_sin_mandar()")).rows,
+    ] as const);
+    await Promise.all([
+      ...liberadas.map((a) => mandar(a, "Se liberó un lugar", `${diaSemana(a.fecha)} ${diaYMes(a.fecha)}, ${a.hora}. Entrá a reservarlo antes que otra.`)),
+      ...avisos.map((a) => {
+        const { titulo, texto } = textoAviso(a, a.alumna);
+        return mandar(a, titulo, texto, a.alumna ? "/mi/avisos" : "/panel/avisos");
+      }),
+    ]);
   } catch (error) {
     console.error("No se pudieron buscar los avisos:", (error as Error).message);
   }

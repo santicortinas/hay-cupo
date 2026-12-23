@@ -77,7 +77,7 @@ export default async function PaginaCuotas({ searchParams }: PageProps<"/panel/c
               )}
             </section>
           )}
-          {cuotas.length === 0 && faltan === 0 && sinPlan === 0 && (
+          {cuotas.length === 0 && (n < 0 || (faltan === 0 && sinPlan === 0)) && (
             <div className="vacio">
               <h2>No hay cuotas de {nombre}</h2>
               {n >= 0 && <p>Aparecen cuando una alumna tiene un plan.</p>}

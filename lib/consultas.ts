@@ -29,6 +29,11 @@ export function leerSemana(usuarioId: string, semana: number) {
               to_char(c.inicio at time zone $1, 'HH24:MI') as hora,
               c.inicio <= now() as empezo, c.inicio + interval '1 hour' <= now() as termino,
               c.cancelada is null and c.inicio > now() - interval '7 days' as cambiable,
+              case when (select soy_duena()) then to_char(c.inicio at time zone $1 - make_interval(hours => (select horas_aviso from estudios)), 'YYYY-MM-DD"T"HH24:MI') end as limite,
+              case when c.cancelada is not null and (select soy_duena()) then coalesce((select json_agg(json_build_object('id', a.id, 'nombre', a.nombre, 'telefono', t.telefono) order by a.nombre collate castellano)
+                from alumnas a left join contactos t on t.alumna_id = a.id
+                where a.activa and (exists (select from lugares l where l.clase_id = c.id and l.alumna_id = a.id and l.falta_avisada is null)
+                  or exists (select from cambios k where k.clase_id = c.id and k.alumna_id = a.id and k.que = 'Recuperación suelta por cancelar la clase'))), '[]') else '[]' end as avisar,
               -- La profe no ve quién recupera ni qué ganó cada falta.
               coalesce((select json_agg(json_build_object(
                   'lugar', l.id, 'cama', l.cama, 'nombre', a.nombre, 'falta', l.falta_avisada is not null,
@@ -177,6 +182,10 @@ export function leerAlumnas(usuarioId: string) {
                 from pausas p where p.alumna_id = a.id and p.vuelve > hoy()) as pausa,
               coalesce((select json_agg(v.vence order by v.vence) from recuperaciones r cross join lateral (select vence_real(r.estudio_id, r.vence) as vence) v
                 where r.alumna_id = a.id and r.usada_en is null and r.vence >= hoy() - 31 and v.vence >= hoy()), '[]') as recuperar,
+              (select r.id from recuperaciones r where r.alumna_id = a.id and r.usada_en is null and r.vence >= hoy() - 31 and vence_real(r.estudio_id, r.vence) >= hoy()
+                order by vence_real(r.estudio_id, r.vence) limit 1) as recuperacion,
+              coalesce((select json_agg(json_build_object('fecha', dia_de(c.inicio), 'hora', to_char(c.inicio at time zone 'America/Argentina/Buenos_Aires', 'HH24:MI'), 'recupera', l.tipo = 'recupera') order by c.inicio)
+                from lugares l join clases c on c.id = l.clase_id where l.alumna_id = a.id and l.tipo <> 'fija' and l.falta_avisada is null and c.cancelada is null and c.inicio > now()), '[]') as reservas,
               (select coalesce(sum(q.monto - pagado(q.id)), 0)::int from cuotas q where q.alumna_id = a.id and q.mes <= hoy() and pagado(q.id) < q.monto) as debe,
               (select json_build_object('id', p.id, 'nombre', p.nombre, 'veces', p.veces, 'clases', p.clases, 'precio', p.precio,
                   'usadas', case when p.clases is null then 0 else clases_usadas(a.id, hoy()) end)
@@ -214,7 +223,8 @@ export function leerParaExportar(usuarioId: string, que: "alumnas" | "cuotas") {
                 (select string_agg((array['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'])[h.dia] || to_char(h.hora, ' HH24:MI'), ', ' order by h.dia, h.hora)
                  from fijas f join horarios h on h.id = f.horario_id where f.alumna_id = a.id),
                 (select p.nombre from planes_alumna x join planes p on p.id = x.plan_id where x.alumna_id = a.id),
-                case when exists (select from pausas p where p.alumna_id = a.id and p.desde <= hoy() and p.vuelve > hoy()) then 'En pausa' else 'Activa' end
+                case when exists (select from pausas p where p.alumna_id = a.id and p.desde <= hoy() and p.vuelve > hoy()) then 'En pausa'
+                  else coalesce((select 'Pausa desde el ' || to_char(p.desde, 'DD/MM') from pausas p where p.alumna_id = a.id and p.desde > hoy() order by p.desde limit 1), 'Activa') end
          from alumnas a left join contactos t on t.alumna_id = a.id where a.activa order by a.nombre collate castellano`,
   })).rows);
 }

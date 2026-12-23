@@ -3,8 +3,9 @@ import { Accion } from "@/componentes/Accion";
 import { AvisosCelular, PonerEnInicio } from "@/componentes/AvisosCelular";
 import { LugaresParaRecuperar } from "@/componentes/LugaresParaRecuperar";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
+import { Reservar } from "@/componentes/Reservar";
 import { Tema } from "@/componentes/Tema";
-import { avisarFalta, reservarClase } from "@/lib/acciones-alumna";
+import { avisarFalta } from "@/lib/acciones-alumna";
 import { leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
 import { CLAVE_AVISOS } from "@/lib/avisos";
 import { diaSemana, diaYMes, fecha } from "@/lib/formato";
@@ -77,7 +78,7 @@ export default async function MisClases() {
               <strong>Se liberó un lugar</strong>
               {cuando(o)}, con {o.profe}
             </p>
-            <Accion accion={reservarClase} ocultos={{ clase: o.clase }} boton={<>Reservar<span className="oculto"> {cuando(o)}</span></>} />
+            <Reservar o={o} />
           </section>
         ))}
         <section className="seccion" aria-labelledby="t-clases">
@@ -99,7 +100,10 @@ export default async function MisClases() {
                 {c.cancelada ? (
                   <span className="estado">Cancelada</span>
                 ) : c.falta ? (
-                  <span className="estado">Avisaste que no vas</span>
+                  <span className="estado">
+                    Avisaste que no vas
+                    <small>Si fue un error, escribile a tu estudio.</small>
+                  </span>
                 ) : (
                   <Accion
                     accion={avisarFalta}
@@ -115,9 +119,10 @@ export default async function MisClases() {
                             : `Estás a tiempo: la clase vuelve a tu plan${puedeOtra(c.fecha) ? " y podés reservar otra del mismo mes" : ""}.`
                           : `Falta menos de ${horas}, así que cuenta como usada. Igual avisá: otra puede usar tu lugar.`
                         : c.aTiempo
-                        ? "Estás a tiempo: vas a poder recuperar esta clase otro día. Tu lugar queda libre para otra."
+                        ? `Estás a tiempo: ${p.frenada ? "la clase te queda para recuperar, pero tus reservas están congeladas. Para usarla, hablá con tu estudio." : "vas a poder recuperar esta clase otro día."} Tu lugar queda libre para otra.`
                         : `Falta menos de ${horas}, así que no la vas a poder recuperar. Igual avisá: otra puede usar tu lugar.`}
                     </p>
+                    <p>Después no lo podés deshacer desde acá.</p>
                   </Accion>
                 )}
               </li>
@@ -141,8 +146,10 @@ export default async function MisClases() {
               {p.plan.proximo > 0 && `, y del próximo reservaste ${p.plan.proximo}`}. Las que no uses no pasan al mes siguiente.
             </p>
           )}
+          {p.plan && !p.frenada && p.plan.usadas >= p.plan.clases && <p className="nota">Ya usaste o reservaste todas las de este mes. Lo que reserves ahora sale de tu plan del mes que viene.</p>}
+          {p.frenada && <p>Tus reservas están congeladas. Para volver a reservar, hablá con tu estudio.</p>}
           {p.plan && n === 0 ? (
-            !p.frenada && <LugaresParaRecuperar opciones={p.opciones} />
+            !p.frenada && <LugaresParaRecuperar opciones={p.opciones} hoy={progreso.hoy} />
           ) : n === 0 ? (
             <p>No tenés clases para recuperar. Si avisás con {horas} o más que no podés ir, la clase aparece acá.</p>
           ) : (
@@ -151,7 +158,7 @@ export default async function MisClases() {
                 <strong>{n === 1 ? "Tenés 1 clase para recuperar, hasta" : `Tenés ${n} clases para recuperar. La primera vence`} el {diaYMes(p.recuperar[0])}.</strong>
               </p>
               <p className="nota">Hay un máximo de recuperaciones por mes: al llegar, ese mes ya no aparece.</p>
-              {!p.frenada && <LugaresParaRecuperar opciones={p.opciones} />}
+              {!p.frenada && <LugaresParaRecuperar opciones={p.opciones} hoy={progreso.hoy} />}
             </>
           )}
         </section>
@@ -178,7 +185,7 @@ export default async function MisClases() {
         <section className="seccion" aria-labelledby="t-pantalla">
           <h2 id="t-pantalla">Avisos y pantalla</h2>
           <div className="tarjeta-ajustes">
-            {CLAVE_AVISOS && <AvisosCelular clave={CLAVE_AVISOS} />}
+            {CLAVE_AVISOS && <AvisosCelular clave={CLAVE_AVISOS}>Te recordamos tu clase el día antes, y te avisamos si se cancela o si se libera un lugar en una clase con alerta.</AvisosCelular>}
             <PonerEnInicio />
             <details>
               <summary className="ajuste">

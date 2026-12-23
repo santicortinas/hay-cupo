@@ -149,7 +149,7 @@ test("la dueña carga una falta en el celular, ve los lugares, asigna uno y tien
   const whatsapp = clase.getByRole("link", { name: "Escribirle por WhatsApp" });
   await expect(whatsapp).toHaveAttribute("href", /^https:\/\/wa\.me\/549\d+\?text=Hola%20Celia/);
   await clase.getByRole("button", { name: /^Asignar (Lunes|Martes|Miércoles|Jueves|Viernes|Sábado)/ }).first().click();
-  await expect(clase.getByRole("status").filter({ hasText: "Listo: tiene la cama" })).toBeVisible();
+  await expect(clase.getByRole("status").filter({ hasText: /Listo: .+ viene el .+, en la cama \d/ })).toBeVisible();
   await expect(whatsapp).toHaveCount(0);
   await clase.getByText("Más opciones").click();
   await clase.getByText("Registro de cambios").click();
@@ -164,7 +164,7 @@ test("desde Hoy se busca lugar, y el aviso queda aunque la fila desaparezca", as
   await page.getByRole("button", { name: "Buscar lugar para Vera T." }).first().click();
   const asignar = page.getByRole("dialog").getByRole("button", { name: /^Asignar / }).first();
   await asignar.click();
-  await expect(page.getByText(/Listo: tiene la cama \d/).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(/Listo: .+ viene el .+, en la cama \d/).filter({ visible: true }).first()).toBeVisible();
 });
 
 test("la lista de alumnas se filtra por lo que hay para resolver", async ({ page }) => {
@@ -207,7 +207,7 @@ test("la dueña ocupa un lugar libre con dos toques desde la clase", async ({ pa
   const elegir = clase.getByRole("button", { name: /^Elegir a / }).first();
   const quien = (await elegir.textContent())!.replace(/^Elegir a /, "");
   await elegir.click();
-  await expect(clase.getByRole("status").filter({ hasText: "Listo: tiene la cama" })).toBeVisible();
+  await expect(clase.getByRole("status").filter({ hasText: /Listo: .+ viene el .+, en la cama \d/ })).toBeVisible();
   await expect(clase.getByRole("button", { name: new RegExp(`${quien.replace(".", "\\.")}\\s*Recupera una clase`) })).toBeVisible();
 });
 

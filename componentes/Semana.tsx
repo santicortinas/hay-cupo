@@ -60,7 +60,7 @@ export function Semana({ dias, hoy, clases, duena, profes }: { dias: string[]; h
                           <strong>{c.hora}</strong> {c.profe}
                         </span>
                         <span className={n ? "hay" : "estado"}>
-                          {c.cancelada ? c.cancelada : c.termino ? "Terminó" : textoLibres(n)}
+                          {c.cancelada ? `Cancelada: ${c.cancelada}` : c.termino ? "Terminó" : textoLibres(n)}
                         </span>
                         {!c.cancelada && !c.termino && (
                           <span className="mini" aria-hidden="true">

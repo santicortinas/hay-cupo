@@ -1,6 +1,5 @@
 "use server";
 import { exigirSesion, huella } from "./alumna";
-import { esServicio } from "./avisos";
 import { comoUsuario } from "./base";
 import { DEMO, EN_DEMO } from "./demo";
 import { ejecutarComo } from "./ejecutar";
@@ -80,20 +79,11 @@ export async function avisarFalta(_: Resultado, d: FormData) {
 }
 
 export async function reservarClase(_: Resultado, d: FormData) {
-  return comoAlumna("alumna_reservar($1)", [d.get("clase")], "Listo, el lugar es tuyo.");
+  return comoAlumna("alumna_reservar($1)", [d.get("clase")], `Listo, el lugar es tuyo.${d.has("cuando") ? ` Te esperan el ${String(d.get("cuando")).slice(0, 80)}.` : ""}`);
 }
 
 export async function cambiarAlerta(_: Resultado, d: FormData) {
   const poner = d.get("poner") === "si";
   return comoAlumna("alumna_alerta($1, $2)", [d.get("clase"), poner],
     poner ? "Alerta puesta. Si se libera un lugar, lo vas a ver acá arriba." : "Sacamos la alerta.");
-}
-
-export async function activarAvisos(endpoint: string, p256dh: string, clave: string): Promise<Resultado> {
-  if (![endpoint, p256dh, clave].every((x) => typeof x === "string") || !esServicio(endpoint)) return { error: "Este navegador no recibe avisos." };
-  return ejecutarComo(await exigirSesion(), "alumna_avisos($1, $2, $3)", [endpoint, p256dh, clave], "Avisos activados.");
-}
-
-export async function desactivarAvisos(endpoint: string): Promise<Resultado> {
-  return ejecutarComo(await exigirSesion(), "alumna_sin_avisos($1)", [String(endpoint)], "Avisos desactivados.");
 }
