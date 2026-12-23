@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { cambiarProfe, cancelarClase, cargarFalta, quitarFalta, quitarRecuperacion, reabrirClase } from "@/lib/acciones";
 import { fecha, diaSemana, diaYMes, libres, textoLibres, type Clase, type Falta, type Profe } from "@/lib/formato";
+import { Motivo } from "./Motivo";
 import { Accion } from "./Accion";
 import { BuscarLugar } from "./BuscarLugar";
 import { Detalle } from "./Detalle";
@@ -205,10 +206,7 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
           {sinEmpezar && (
             <Accion key="cancelar" accion={cancelarClase} ocultos={{ clase: clase.id }} boton="Cancelar esta clase" confirmar="Sí, cancelar la clase">
               <p>Cada alumna fija gana una clase para recuperar, y quien venía a recuperar no la pierde. A quien reservó con su plan del mes, no se le cuenta.</p>
-              <label>
-                Motivo
-                <input name="motivo" maxLength={80} required />
-              </label>
+              <Motivo />
             </Accion>
           )}
           {clase.cancelada && !clase.empezo && (

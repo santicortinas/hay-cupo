@@ -424,3 +424,37 @@ test("la parte del mes cuenta desde hoy", () => {
   expect(proporcional(28000, "2027-02-28")).toBe(1000);
   expect(proporcional(1000, "2026-12-31")).toBe(100);
 });
+
+test.describe("borrado definitivo", () => {
+  test.beforeEach(async () => {
+    await db.query("begin");
+    await soy("duena@aljibe.test");
+  });
+  test.afterEach(() => db.query("rollback"));
+
+  test("saca el nombre y los motivos del historial, sin tocar montos ni a otras alumnas", async () => {
+    const q = await cuota("Nora V.");
+    const nora = await uno("select alumna_id from cuotas where id = $1", [q]);
+    await db.query("select cargar_pago($1, 1000, hoy(), 'efectivo')", [q]);
+    await db.query("select anular_pago((select id from pagos where cuota_id = $1 and anulado is null limit 1), 'Nora pagó mal')", [q]);
+    await db.query("select cambiar_cuota($1, 60000, 'Arreglo con Nora')", [q]);
+    // Primero se borra: a una alumna activa no se le saca el nombre.
+    await falla("select olvidar_alumna($1)", [nora], /No encontramos/);
+    await db.query("select borrar_alumna($1)", [nora]);
+    const resto = "select md5(string_agg(a::text, '' order by id)) from alumnas a where id <> $1";
+    const cuentas = "select (select sum(monto) from cuotas) || ' ' || (select sum(monto) from pagos) || ' ' || (select count(*) from lugares)";
+    const [antes, plata] = [await uno(resto, [nora]), await uno(cuentas)];
+    for (const mail of ["belen@aljibe.test", "duena@zaguan.test"]) {
+      await soy(mail);
+      await falla("select olvidar_alumna($1)", [nora], /./);
+    }
+    await soy("duena@aljibe.test");
+    await db.query("select olvidar_alumna($1)", [nora]);
+    expect(await uno("select nombre from alumnas where id = $1", [nora])).toBe("Alumna borrada");
+    expect(await uno("select count(*)::int from pagos p join cuotas c on c.id = p.cuota_id where c.alumna_id = $1 and p.motivo like '%Nora%'", [nora])).toBe(0);
+    expect(await uno("select count(*)::int from cambios_cuota k join cuotas c on c.id = k.cuota_id where c.alumna_id = $1 and k.motivo like '%Nora%'", [nora])).toBe(0);
+    expect(await uno(resto, [nora])).toBe(antes);
+    expect(await uno(cuentas)).toBe(plata);
+    await falla("select olvidar_alumna($1)", [nora], /ya no está/);
+  });
+});

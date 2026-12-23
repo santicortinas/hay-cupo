@@ -138,3 +138,25 @@ test("con la letra al doble, la cabecera y Semana no se van de ancho", async ({ 
     if (ancho === 390) expect((await page.locator(".estudio strong").boundingBox())!.width).toBeGreaterThan(100);
   }
 });
+
+test("se borra para siempre el nombre de una alumna que ya no está", async ({ page }) => {
+  await db.query("insert into alumnas (estudio_id, nombre, activa) select id, 'Olvido Prueba', false from estudios where slug = 'estudio-aljibe'");
+  await ingresar(page);
+  await page.goto("/panel/cuenta");
+  const borradas = page.getByRole("region", { name: "Alumnas borradas" });
+  await borradas.locator(".ajuste").click();
+  const fila = borradas.locator("li", { hasText: "Olvido Prueba" });
+  await fila.locator("summary").click();
+  await expect(fila.getByText("No se puede deshacer", { exact: false })).toBeVisible();
+  await fila.getByRole("button", { name: "Sí, borrar para siempre" }).click();
+  await expect(page.getByText("Borramos su nombre del historial.").first()).toBeVisible();
+  await expect(page.getByText("Olvido Prueba")).toHaveCount(0);
+});
+
+test("los motivos piden no escribir datos de salud", async ({ page }) => {
+  await ingresar(page);
+  await page.goto("/panel/semana");
+  await page.getByRole("button", { name: "Cancelar un día" }).click();
+  await page.locator("summary", { hasText: "Cancelar el día" }).click();
+  await expect(page.getByText("No escribas datos de salud", { exact: false }).filter({ visible: true })).toBeVisible();
+});

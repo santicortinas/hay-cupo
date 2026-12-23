@@ -257,3 +257,7 @@ export async function quitarAcceso(_: Resultado, d: FormData) {
 export async function borrarAlumna(_: Resultado, d: FormData) {
   return sinCuenta(d, "borrar_alumna($1)", "Alumna borrada.");
 }
+
+export async function olvidarAlumna(_: Resultado, d: FormData) {
+  return ejecutar("olvidar_alumna($1)", [texto(d, "alumna")], "Borramos su nombre del historial.");
+}

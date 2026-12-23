@@ -1,6 +1,7 @@
 "use client";
 import { anularPago, cambiarCuota, cargarPago } from "@/lib/acciones";
 import { diaYMes, enlaceRecordatorio, enPesos, fecha, pesos, type Cuota } from "@/lib/formato";
+import { Motivo } from "./Motivo";
 import { Accion } from "./Accion";
 import { Detalle } from "./Detalle";
 
@@ -78,10 +79,7 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
                       confirmar="Sí, anular el pago"
                     >
                       <p>Deja de contar, pero queda en el registro. Si estaba mal cargado, después cargalo de nuevo.</p>
-                      <label>
-                        Motivo
-                        <input name="motivo" maxLength={80} required />
-                      </label>
+                      <Motivo />
                     </Accion>
                   </div>
                 )}
@@ -98,10 +96,7 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
             Monto
             <input name="monto" inputMode="numeric" defaultValue={enPesos(q.monto)} autoComplete="off" required />
           </label>
-          <label>
-            Motivo
-            <input name="motivo" maxLength={80} required />
-          </label>
+          <Motivo />
         </Accion>
       </details>
       {q.cambios.length > 0 && (

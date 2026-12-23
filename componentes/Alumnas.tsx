@@ -262,7 +262,7 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
         <Accion accion={borrarAlumna} ocultos={{ alumna: a.id }} boton="Borrar alumna" confirmar="Sí, borrar">
           <p>
             Se borran su teléfono, su horario y lo que tenía para recuperar. Su nombre queda en las clases a las que ya vino y en sus
-            cuotas. Lo que ya debe sigue en Cuotas.
+            cuotas. Lo que ya debe sigue en Cuotas. Si pide que borres también su nombre, después se hace en Ajustes, Alumnas borradas.
           </p>
         </Accion>
       </div>

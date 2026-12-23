@@ -193,6 +193,14 @@ export function leerAlumnas(usuarioId: string) {
   });
 }
 
+/** Las que ya se borraron y siguen con nombre en el historial. */
+export function leerBorradas(usuarioId: string) {
+  return comoUsuario(usuarioId, async (db) => (await db.query<{ id: string; nombre: string; debe: number }>(
+    `select a.id, a.nombre, (select coalesce(sum(q.monto - pagado(q.id)), 0)::int from cuotas q where q.alumna_id = a.id and pagado(q.id) < q.monto) as debe
+     from alumnas a where not a.activa and a.nombre <> 'Alumna borrada' order by a.nombre collate castellano`,
+  )).rows);
+}
+
 /** Filas listas para una planilla. Las alumnas borradas no salen, pero sus cuotas sí. */
 export function leerParaExportar(usuarioId: string, que: "alumnas" | "cuotas") {
   return comoUsuario(usuarioId, async (db) => (await db.query<(string | number | null)[]>({

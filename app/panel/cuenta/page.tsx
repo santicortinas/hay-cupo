@@ -7,10 +7,10 @@ import { CambiarClave } from "@/componentes/CambiarClave";
 import { Planes } from "@/componentes/Planes";
 import { Profes } from "@/componentes/Profes";
 import { Tema } from "@/componentes/Tema";
-import { cobrarPausa, guardarPlanAlumna, guardarReglas } from "@/lib/acciones";
-import { leerCobros, leerPlanes, leerProfes, leerReglas } from "@/lib/consultas";
+import { cobrarPausa, guardarPlanAlumna, guardarReglas, olvidarAlumna } from "@/lib/acciones";
+import { leerBorradas, leerCobros, leerPlanes, leerProfes, leerReglas } from "@/lib/consultas";
 import { DEMO } from "@/lib/demo";
-import { enPesos } from "@/lib/formato";
+import { enPesos, pesos } from "@/lib/formato";
 import { exigirMiembro } from "@/lib/ingreso";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -46,9 +46,9 @@ function Ajuste({ titulo, detalle, abierto, children }: { titulo: string; detall
 export default async function Cuenta() {
   const { usuarioId, rol } = await exigirMiembro();
   const duena = rol === "duena";
-  const [reglas, profes, cobros, planes] = duena
-    ? await Promise.all([leerReglas(usuarioId), leerProfes(usuarioId), leerCobros(usuarioId), leerPlanes(usuarioId)])
-    : [undefined, [], undefined, undefined];
+  const [reglas, profes, cobros, planes, borradas] = duena
+    ? await Promise.all([leerReglas(usuarioId), leerProfes(usuarioId), leerCobros(usuarioId), leerPlanes(usuarioId), leerBorradas(usuarioId)])
+    : [undefined, [], undefined, undefined, []];
   const otras = profes.filter((p) => !p.duena);
   // Lo que muestra cada formulario: si al guardar ya es otra cosa, la base no lo pisa (sin_cambios).
   const deReglas = reglas && [reglas.horas, reglas.dias, reglas.max].join("|");
@@ -140,6 +140,35 @@ export default async function Cuenta() {
                 </a>
               </div>
               </Ajuste>
+              {borradas.length > 0 && (
+              <Ajuste titulo="Alumnas borradas" detalle={`${borradas.length} con su nombre en el historial`}>
+              <p>Ya no tienen teléfono ni cuenta, pero su nombre sigue en clases y cuotas. Si alguna pide que lo saques, borralo acá.</p>
+              <ul className="lista-camas">
+                {borradas.map((a) => (
+                  <li key={a.id}>
+                    <span className="quien">
+                      <strong>{a.nombre}</strong>
+                      {a.debe > 0 && <small>Debe {pesos(a.debe)}</small>}
+                    </span>
+                    <div className="panel-cama">
+                      <Accion
+                        accion={olvidarAlumna}
+                        ocultos={{ alumna: a.id }}
+                        boton={<>Borrar su nombre<span className="oculto">: {a.nombre}</span></>}
+                        confirmar="Sí, borrar para siempre"
+                      >
+                        <p>
+                          No se puede deshacer. Las clases y los montos quedan como «Alumna borrada», sin los motivos escritos.
+                          {a.debe > 0 && " No vas a poder saber quién debía esa plata."} Antes, revisá si tenés que guardar sus pagos.
+                          Las planillas que ya descargaste no cambian.
+                        </p>
+                      </Accion>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              </Ajuste>
+              )}
             </Grupo>
             </>
           )}

@@ -1,6 +1,7 @@
 "use client";
 import { cancelarDia, reabrirDia } from "@/lib/acciones";
 import { diaSemana, diaYMes } from "@/lib/formato";
+import { Motivo } from "./Motivo";
 import { Accion } from "./Accion";
 import { Detalle } from "./Detalle";
 
@@ -30,10 +31,7 @@ export function CancelarDia({ cancelables, cerrados }: { cancelables: string[]; 
               Día
               <Dias dias={cancelables} />
             </label>
-            <label>
-              Motivo
-              <input name="motivo" maxLength={80} required />
-            </label>
+            <Motivo />
           </Accion>
         )}
         {cerrados.length > 0 && (

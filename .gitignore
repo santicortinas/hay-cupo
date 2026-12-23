@@ -10,3 +10,7 @@ test-results
 .neon
 .vercel
 copias
+
+# Borradores legales: no van al repositorio público
+REVISION-LEGAL.md
+POLITICA-DE-PRIVACIDAD.md
