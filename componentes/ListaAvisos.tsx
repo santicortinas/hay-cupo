@@ -1,4 +1,5 @@
-import { textoAviso, type AvisoGuardado } from "@/lib/formato";
+import Link from "next/link";
+import { lineasResumen, textoAviso, type AvisoGuardado } from "@/lib/formato";
 import { AvisosVistos, Nuevo } from "./AvisosVistos";
 
 const cuando = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Argentina/Buenos_Aires" });
@@ -20,7 +21,17 @@ export function ListaAvisos({ avisos, alumna = false }: { avisos: AvisoGuardado[
             <li key={a.creado + a.tipo}>
               <strong>{titulo}</strong>
               <Nuevo si={!a.visto} />
-              <p>{texto}</p>
+              {a.tipo === "resumen" ? (
+                <ul>
+                  {lineasResumen(a.cosas[0].datos!).map((l) => (
+                    <li key={l.texto}>
+                      <Link href={l.ir}>{l.texto}</Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{texto}</p>
+              )}
               <small>{cuando.format(new Date(a.creado))}</small>
             </li>
           );

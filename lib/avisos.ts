@@ -1,7 +1,7 @@
 import "server-only";
 import * as webpush from "web-push";
 import { comoUsuario } from "./base";
-import { diaSemana, diaYMes, textoAviso, type AvisoGuardado } from "./formato";
+import { diaSemana, diaYMes, textoAviso, type AvisoGuardado, type ResumenDia } from "./formato";
 
 const { AVISOS_PUBLICA, AVISOS_PRIVADA, BETTER_AUTH_URL } = process.env;
 /** Sin claves, la app funciona igual y no ofrece los avisos. */
@@ -52,6 +52,19 @@ export async function mandarRecordatorios() {
   // De a 20, para no abrir cientos de conexiones juntas.
   for (let i = 0; i < lista.length; i += 20)
     enviados += (await Promise.all(lista.slice(i, i + 20).map((r) => mandar(r, "Mañana tenés clase", textoRecordatorio(r))))).filter(Boolean).length;
+  return enviados;
+}
+
+/** El resumen de la mañana de cada dueña. Queda en la campanita aunque no tenga los avisos del celular. */
+export async function mandarResumenes() {
+  const lista = await comoUsuario("", async (db) => (await db.query<Dispositivo & { datos: ResumenDia }>("select * from resumenes_pendientes()")).rows);
+  if (!CLAVE_AVISOS) return 0;
+  let enviados = 0;
+  for (let i = 0; i < lista.length; i += 20)
+    enviados += (await Promise.all(lista.slice(i, i + 20).map((r) => {
+      const { titulo, texto } = textoAviso({ tipo: "resumen", cosas: [{ datos: r.datos } as AvisoGuardado["cosas"][number]] }, false);
+      return mandar(r, titulo, texto, "/panel/avisos");
+    }))).filter(Boolean).length;
   return enviados;
 }
 

@@ -40,6 +40,7 @@ test.describe("a quién le llega cada aviso", () => {
     await db.query(`insert into auth."user" (id, name, email, "emailVerified") values ('u-carla', 'Carla', 'carla@prueba.test', false)`);
     await db.query("select dar_acceso($1, $2)", [carla, huella("c")]);
     await db.query("select aceptar_invitacion($1, 'u-carla')", [huella("c")]);
+    await db.query("select asegurar_clases()");
     horario = await uno("select crear_horario(7, '05:15', $1, 4)", [belen]);
     await db.query("select poner_fija($1, 1, $2)", [horario, carla]);
     clases = (await db.query("select id from clases where horario_id = $1 and inicio > now() + interval '1 day' order by inicio", [horario])).rows.map((r) => r.id);
@@ -134,6 +135,71 @@ test.describe("a quién le llega cada aviso", () => {
     await db.query("set local role hc_app");
     await expect(db.query("select * from avisos")).rejects.toThrow(/permission denied/);
   });
+
+  test("pedir la baja avisa una vez a la dueña, no cambia nada, y se puede arrepentir", async () => {
+    await db.query("delete from avisos");
+    const fijas = () => uno("select count(*)::int from fijas where alumna_id = $1", [carla]);
+    await soy("u-carla");
+    await db.query("select alumna_baja(true)");
+    await db.query("select alumna_baja(true)");
+    expect((await uno("select alumna_panel()")).baja).toBe(await uno("select hoy()::text"));
+    expect(await celulares()).toEqual(["duena baja"]);
+    expect(await tipos(ids.duena)).toEqual(["baja 1"]);
+    expect(await tipos(ids.belen)).toEqual([]);
+    expect(await fijas()).toBe(1);
+    await soy("u-carla");
+    await db.query("select alumna_baja(false)");
+    expect((await uno("select alumna_panel()")).baja).toBeNull();
+    expect(await tipos(ids.duena)).toEqual([]);
+    // La dueña de otro estudio no lo puede descartar, y al confirmarla se va el pedido.
+    await soy("u-carla");
+    await db.query("select alumna_baja(true)");
+    await soy(ids["duena-zaguan"]);
+    await db.query("savepoint s");
+    await expect(db.query("select descartar_baja($1)", [carla])).rejects.toThrow(/ya no está/);
+    await db.query("rollback to s");
+    await soy(ids.duena);
+    await db.query("select borrar_alumna($1)", [carla]);
+    expect(await uno("select count(*)::int from bajas")).toBe(0);
+    expect(await fijas()).toBe(0);
+  });
+
+  test("el resumen sale una vez por día, cuenta solo lo de su estudio y reemplaza al anterior", async () => {
+    const e = await uno("select mi_estudio()");
+    const resumen = async (quien: string) => {
+      await soy(quien);
+      const r = ((await uno("select mis_avisos()")) as { tipo: string; cosas: { datos: any }[] }[]).filter((a) => a.tipo === "resumen");
+      return r.map((a) => a.cosas[0].datos);
+    };
+    await soy("u-carla");
+    await db.query("select alumna_baja(true)");
+    await soy(ids["duena-zaguan"]);
+    await db.query("update cuotas set vence = hoy() + 5 where estudio_id = $1", [e]);
+    await db.query("update cuotas set vence = hoy() - 1 where id in (select q.id from cuotas q where q.estudio_id = $1 and pagado(q.id) < q.monto and q.monto > 0 order by q.alumna_id, q.id limit 1)", [e]);
+    await db.query("delete from recuperaciones where estudio_id = $1 and usada_en is null", [e]);
+    await db.query("insert into recuperaciones (estudio_id, alumna_id, vence) values ($1, $2, hoy() + 2), ($1, $2, hoy() + 60)", [e, carla]);
+    // Mañana, una sola clase de 4 camas con 1 ocupada.
+    await db.query("update clases set cancelada = 'Feriado' where estudio_id = $1 and dia_de(inicio) = hoy() + 1", [e]);
+    const manana = await uno(`insert into clases (estudio_id, horario_id, inicio, profe_id, cupo) select estudio_id, id,
+      (hoy() + 1 + time '23:45') at time zone 'America/Argentina/Buenos_Aires', profe_id, 4 from horarios where id = $1 returning id`, [horario]);
+    await db.query("insert into lugares (estudio_id, clase_id, alumna_id, cama, tipo) values ($1, $2, $3, 1, 'fija')", [e, manana, carla]);
+    const mandar = async () => (await db.query("select endpoint, datos from resumenes_pendientes()")).rows;
+    const [r, ...mas] = await mandar();
+    expect(mas).toEqual([]);
+    expect(r.endpoint).toBe("https://fcm.googleapis.com/duena");
+    expect(r.datos).toMatchObject({ vencidas: 1, recuperan: 1, libres: 3, bajas: 1 });
+    // Carla tiene lugar fijo y no tiene plan.
+    expect(r.datos.sinPlan).toBeGreaterThanOrEqual(1);
+    expect(await mandar()).toEqual([]);
+    expect(await resumen(ids.duena)).toEqual([r.datos]);
+    expect((await resumen(ids["duena-zaguan"]))[0]?.bajas ?? 0).toBe(0);
+    expect(await resumen(ids.belen)).toEqual([]);
+    await db.query("update avisos set creado = creado - interval '1 day' where tipo = 'resumen'");
+    expect(await mandar()).toHaveLength(1);
+    expect(await resumen(ids.duena)).toHaveLength(1);
+    expect(textoAviso({ tipo: "resumen", cosas: [{ datos: { vencidas: 1, recuperan: 2, libres: 0, sinPlan: 0, bajas: 0 } } as any] }, false).texto)
+      .toBe("1 alumna tiene la cuota vencida. 2 clases para recuperar vencen esta semana.");
+  });
 });
 
 test("los textos juntan las clases de un mismo cambio", () => {
@@ -171,4 +237,62 @@ test("la profe ve el número en la campanita, abre sus avisos y quedan vistos", 
   } finally {
     await db.query("delete from avisos where miembro_id = $1", [m]);
   }
+});
+
+test("la alumna pide la baja desde su app y la dueña la confirma en la ficha", async ({ page, browser, request }) => {
+  const fotos = async (p: Page, n: string) => { if (process.env.FOTOS) await p.screenshot({ path: `${process.env.FOTOS}/${n}.png`, fullPage: true }); };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await db.query('delete from auth."rateLimit"');
+  await page.goto("/ingresar");
+  await page.getByLabel("Mail").fill("duena@aljibe.test");
+  await page.getByLabel("Contraseña").fill(process.env.CLAVE_INVENTADA!);
+  await page.getByRole("button", { name: "Ingresar" }).click();
+  await page.waitForURL(/panel\/hoy/);
+  const abrir = async () => {
+    await page.goto("/panel/alumnas");
+    await page.getByLabel(/Buscar/).first().fill("Olivia X.");
+    await page.getByRole("button", { name: /^Olivia X\./ }).click();
+    return page.getByRole("dialog", { name: "Olivia X." });
+  };
+  let ficha = await abrir();
+  await ficha.getByRole("button", { name: "Darle acceso" }).click();
+  await ficha.getByRole("button", { name: /Crear/ }).first().click();
+  const enlace = await ficha.getByLabel(/^Invitación/).inputValue();
+  const contexto = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ella = await contexto.newPage();
+  await ella.goto(enlace);
+  await ella.getByLabel("Mail").fill("olivia@prueba.test");
+  await ella.getByLabel(/ontraseña/).first().fill("clave-de-olivia");
+  await ella.getByRole("button", { name: "Crear mi cuenta" }).click();
+  const pedir = async () => {
+    await ella.locator("summary", { hasText: "Quiero dejar el estudio" }).click();
+    await fotos(ella, "pedir");
+    await ella.getByRole("button", { name: "Sí, pedir la baja" }).click();
+    await expect(ella.getByText(/Pediste dejar el estudio el/)).toBeVisible();
+  };
+  await pedir();
+  // Los colores de la barra del mes, explicados.
+  await expect(ella.locator(".colores li").first()).toBeVisible();
+  await fotos(ella, "pedida");
+  await ella.getByRole("button", { name: "Al final me quedo" }).click();
+  await expect(ella.getByText(/Pediste dejar el estudio el/)).toHaveCount(0);
+  await pedir();
+
+  const r = await request.get("/api/recordatorios", { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
+  expect(r.status()).toBe(200);
+  await page.goto("/panel/avisos");
+  await expect(page.getByText("Olivia X. lo pidió desde su app.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("link", { name: "1 alumna pidió la baja" })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await fotos(page, "resumen");
+  ficha = await abrir();
+  await expect(ficha.getByText(/Pidió dejar el estudio el/)).toBeVisible();
+  await page.waitForTimeout(400);
+  if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/baja.png` });
+  await ficha.locator("summary", { hasText: "Confirmar la baja" }).click();
+  await ficha.getByRole("button", { name: "Sí, darla de baja" }).click();
+  await expect(page.getByText("Alumna borrada.").filter({ visible: true }).first()).toBeVisible();
+  await expect.poll(() => uno("select activa from alumnas where nombre = 'Olivia X.' limit 1")).toBe(false);
+  await contexto.close();
 });

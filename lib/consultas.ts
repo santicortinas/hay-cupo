@@ -196,7 +196,8 @@ export function leerAlumnas(usuarioId: string) {
               exists (select from reservas_frenadas f where f.alumna_id = a.id) as congelada,
               exists (select from cuotas q where q.alumna_id = a.id and q.mes = date_trunc('month', hoy()::timestamp)::date and not q.suelta) as "conCuota"
               , (select dia_de(x.creado)::text from accesos x where x.alumna_id = a.id and x.creado > now() - interval '30 days') as invitada,
-              exists (select from cuentas_alumna x where x.alumna_id = a.id) as cuenta
+              exists (select from cuentas_alumna x where x.alumna_id = a.id) as cuenta,
+              (select dia_de(b.pedida)::text from bajas b where b.alumna_id = a.id) as baja
        from alumnas a left join contactos t on t.alumna_id = a.id
        cross join lateral (select coalesce(json_agg(v.vence order by v.vence), '[]') as sueltas, (array_agg(r.id order by v.vence))[1] as suelta
          from recuperaciones r cross join lateral (select vence_real(r.estudio_id, r.vence) as vence) v

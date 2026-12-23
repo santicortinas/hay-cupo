@@ -5,7 +5,7 @@ import { LugaresParaRecuperar } from "@/componentes/LugaresParaRecuperar";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { Reservar } from "@/componentes/Reservar";
 import { Tema } from "@/componentes/Tema";
-import { avisarFalta } from "@/lib/acciones-alumna";
+import { avisarFalta, pedirBaja } from "@/lib/acciones-alumna";
 import { leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
 import { CLAVE_AVISOS } from "@/lib/avisos";
 import { diaSemana, diaYMes, enSueltas, fecha, LIBRE } from "@/lib/formato";
@@ -57,11 +57,23 @@ export default async function MisClases() {
                 <div className="barra" aria-hidden="true">
                   {Array.from({ length: total }, (_, i) => <i key={i} className={i < hechas ? "hecha" : i < anotadas ? "anotada" : undefined} />)}
                 </div>
-                <small>
-                  {hechas === 0 ? "Todavía no fuiste a ninguna" : `Ya fuiste a ${hechas}`}
-                  {!p.plan && quedan > 0 && (quedan === 1 ? ". Te queda 1" : `. Te quedan ${quedan}`)}.
-                  {p.plan && !libre && (total <= anotadas ? " Ya reservaste todas." : puedeEsteMes && ` Podés reservar ${total - anotadas} más.`)}
-                </small>
+                {/* Qué es cada color. Solo los que están en la barra. */}
+                <ul className="colores">
+                  {([
+                    ["hecha", "Ya fuiste", hechas],
+                    // En un plan por mes, la que avisó tarde cuenta como usada.
+                    ["anotada", p.plan ? "Reservadas o usadas" : "Te quedan", quedan],
+                    ["", p.plan ? "Sin reservar" : "Faltaste o no vas", total - anotadas],
+                  ] as const).filter(([, , n]) => n > 0).map(([color, nombre, n]) => (
+                    <li key={nombre}>
+                      <i className={color} aria-hidden="true" />
+                      {nombre}: {n}
+                    </li>
+                  ))}
+                </ul>
+                {p.plan && !libre && (total <= anotadas || puedeEsteMes) && (
+                  <small>{total <= anotadas ? "Ya reservaste todas." : `Podés reservar ${total - anotadas} más.`}</small>
+                )}
               </div>
             )}
           </section>
@@ -70,6 +82,12 @@ export default async function MisClases() {
           <p className="que-pasa">
             {p.pausa.desde > progreso.hoy ? "Vas a estar" : "Estás"} en pausa desde el {diaYMes(p.pausa.desde)}. Volvés el {diaYMes(p.pausa.vuelve)}.
           </p>
+        )}
+        {p.baja && (
+          <section className="que-pasa" aria-label="Pediste la baja">
+            <p>Pediste dejar el estudio el {diaYMes(p.baja)}. Hasta que te lo confirmen, tu lugar y tu cuota siguen igual.</p>
+            <Accion accion={pedirBaja} ocultos={{ pedir: "no" }} boton="Al final me quedo" />
+          </section>
         )}
         {p.frenada && (
           <p className="que-pasa">Tu estudio congeló tus reservas. Escribiles para resolverlo. Las clases que ya tenés siguen igual.</p>
@@ -209,6 +227,14 @@ export default async function MisClases() {
             </details>
           </div>
         </section>
+        {!p.baja && (
+          <section className="seccion" aria-label="Dejar el estudio">
+            <Accion accion={pedirBaja} ocultos={{ pedir: "si" }} boton="Quiero dejar el estudio" confirmar="Sí, pedir la baja">
+              <p>Le avisamos a tu estudio y ellos la confirman. Hasta entonces seguís teniendo tu lugar y tu cuota.</p>
+              <p>Si es por un tiempo, pediles una pausa.</p>
+            </Accion>
+          </section>
+        )}
     </PantallaAlumna>
   );
 }

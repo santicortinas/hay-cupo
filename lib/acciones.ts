@@ -310,6 +310,10 @@ export async function borrarAlumna(_: Resultado, d: FormData) {
   return sinCuenta(d, "borrar_alumna($1)", "Alumna borrada.");
 }
 
+export async function descartarBaja(_: Resultado, d: FormData) {
+  return ejecutar("descartar_baja($1)", [texto(d, "alumna")], "Listo, se queda. Sacamos el pedido.");
+}
+
 export async function olvidarAlumna(_: Resultado, d: FormData) {
   return ejecutar("olvidar_alumna($1)", [texto(d, "alumna")], "Borramos su nombre del historial.");
 }

@@ -3,7 +3,7 @@ import { Client } from "pg";
 
 const TABLAS = [
   "estudios", "miembros", "alumnas", "contactos", "horarios", "fijas",
-  "clases", "lugares", "recuperaciones", "pausas", "cambios", "cuotas", "pagos", "cobros", "cambios_cuota", "paginas", "planes", "planes_alumna",
+  "clases", "lugares", "recuperaciones", "pausas", "cambios", "cuotas", "pagos", "cobros", "cambios_cuota", "paginas", "planes", "planes_alumna", "bajas",
 ];
 
 let admin: Client;
@@ -82,10 +82,14 @@ test.describe("en la base", () => {
   });
 
   test("la profe no ve cuotas, pagos, teléfonos, recuperaciones ni pausas", async () => {
-    for (const tabla of ["cuotas", "pagos", "cobros", "contactos", "recuperaciones", "pausas", "planes", "planes_alumna"]) {
+    // Una alumna de Belén: la ve a ella, pero no que pidió la baja.
+    const pide = (await admin.query(`insert into bajas (alumna_id, estudio_id) select a.id, a.estudio_id from alumnas a join estudios e on e.id = a.estudio_id
+      where e.slug = 'estudio-aljibe' and a.nombre = 'Flor A.' returning alumna_id`)).rows[0].alumna_id;
+    for (const tabla of ["cuotas", "pagos", "cobros", "contactos", "recuperaciones", "pausas", "planes", "planes_alumna", "bajas"]) {
       expect((await como("duena@aljibe.test", `select 1 from ${tabla}`)).length, tabla).toBeGreaterThan(0);
       expect(await como("belen@aljibe.test", `select 1 from ${tabla}`), tabla).toEqual([]);
     }
+    await admin.query("delete from bajas where alumna_id = $1", [pide]);
   });
 
   test("la profe ve sus clases y sus alumnas, no las de otra profe", async () => {

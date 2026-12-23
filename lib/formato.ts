@@ -106,6 +106,8 @@ export type Alumna = {
   /** Cuándo se creó la invitación que todavía no usó. */
   invitada: string | null;
   cuenta: boolean;
+  /** Cuándo pidió dejar el estudio. */
+  baja: string | null;
 };
 
 /** Lo que ve la alumna en /mi. */
@@ -121,6 +123,8 @@ export type PanelAlumna = {
   /** Solo si su plan es por mes. Las usadas incluyen las reservadas. */
   plan: { clases: number; usadas: number; proximo: number } | null;
   frenada: boolean;
+  /** Cuándo pidió dejar el estudio. */
+  baja: string | null;
   clases: { lugar: string; fecha: string; hora: string; profe: string; recupera: boolean; suelta: boolean; cubierta: boolean; delPlan: boolean; cancelada: boolean; falta: boolean; aTiempo: boolean }[];
   opciones: { clase: string; fecha: string; hora: string; profe: string; libre: boolean; alerta: boolean; /** Ya pasó el límite para arrepentirse. */ tarde: boolean }[];
 };
@@ -264,14 +268,25 @@ export function coloresDe(marca: MarcaEstudio) {
   } as React.CSSProperties;
 }
 
-type CosaAviso = { fecha: string | null; hora: string; dia: number | null; nuevoDia: number | null; nuevaHora: string | null; alumna: string | null };
+type CosaAviso = { fecha: string | null; hora: string; dia: number | null; nuevoDia: number | null; nuevaHora: string | null; alumna: string | null; /** Solo en el resumen. */ datos?: ResumenDia | null };
 export type AvisoGuardado = {
-  tipo: "cancelada" | "reabierta" | "asignada" | "sacada" | "falta" | "falta_tarde" | "horario_nuevo" | "horario_sacado" | "horario_baja" | "horario_cambio";
+  tipo: "cancelada" | "reabierta" | "asignada" | "sacada" | "falta" | "falta_tarde" | "horario_nuevo" | "horario_sacado" | "horario_baja" | "horario_cambio" | "baja" | "resumen";
   creado: string;
   visto: boolean;
   /** Las clases o los horarios de un mismo cambio. */
   cosas: CosaAviso[];
 };
+
+/** Lo que hay para resolver hoy. Solo cantidades: ni montos ni nombres. */
+export type ResumenDia = { vencidas: number; recuperan: number; libres: number; sinPlan: number; bajas: number };
+export const lineasResumen = (r: ResumenDia) =>
+  ([
+    [r.bajas, "alumna pidió la baja", "alumnas pidieron la baja", "/panel/alumnas"],
+    [r.vencidas, "alumna tiene la cuota vencida", "alumnas tienen la cuota vencida", "/panel/cuotas"],
+    [r.recuperan, "clase para recuperar vence esta semana", "clases para recuperar vencen esta semana", "/panel/hoy#recuperan"],
+    [r.libres, "lugar libre mañana", "lugares libres mañana", "/panel/semana"],
+    [r.sinPlan, "alumna con horario fijo no tiene plan", "alumnas con horario fijo no tienen plan", "/panel/alumnas"],
+  ] as const).filter(([n]) => n > 0).map(([n, una, varias, ir]) => ({ texto: `${n} ${n === 1 ? una : varias}`, ir }));
 
 /** Lo que dice un aviso, igual en la app y en el celular. Sin motivos ni montos: se ve con la pantalla bloqueada. */
 export function textoAviso({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas">, alumna: boolean): { titulo: string; texto: string } {
@@ -300,5 +315,9 @@ export function textoAviso({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas"
       return { titulo: "Ya no se da un horario tuyo", texto: cuales + (alumna ? " Hablá con tu estudio para elegir otro." : "") };
     case "horario_cambio":
       return { titulo: "Cambió un horario tuyo", texto: `Antes: ${cual(c)}. Ahora: ${cual({ ...c, dia: c.nuevoDia, hora: c.nuevaHora ?? c.hora })}.` };
+    case "baja":
+      return { titulo: "Una alumna quiere dejar el estudio", texto: `${c.alumna} lo pidió desde su app. No cambia nada hasta que lo confirmes en su ficha.` };
+    case "resumen":
+      return { titulo: "Tu resumen de hoy", texto: lineasResumen(c.datos!).map((l) => `${l.texto}.`).join(" ") };
   }
 }

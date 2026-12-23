@@ -24,7 +24,7 @@ export default async function PaginaAvisos() {
             {CLAVE_AVISOS && (
               <AvisosCelular clave={CLAVE_AVISOS}>
                 {yo.rol === "duena"
-                  ? "Te avisamos cuando una alumna falta sobre la hora. Si también das clases, cuando falta alguien en las tuyas de hoy."
+                  ? "Te mandamos un resumen cada mañana, y te avisamos cuando una alumna falta sobre la hora o pide la baja. Si también das clases, cuando falta alguien en las tuyas de hoy."
                   : "Te avisamos cuando te asignan, te cambian o te cancelan una clase, y cuando falta alguien en las tuyas de hoy."}
               </AvisosCelular>
             )}

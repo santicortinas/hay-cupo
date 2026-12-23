@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
-import { borrarAlumna, cambiarVuelta, congelarAlumna, guardarAlumna, pausarAlumna, ponerFija, ponerPlan, venderSueltas } from "@/lib/acciones";
+import { borrarAlumna, cambiarVuelta, congelarAlumna, descartarBaja, guardarAlumna, pausarAlumna, ponerFija, ponerPlan, venderSueltas } from "@/lib/acciones";
 import { enDias, LIBRE, DIAS, diaSemana, diaYMes, enPesos, fecha, pesos, proporcional, quedaLibre, SEMANAS, type Alumna, type Horario, type PlanEstudio, type Semanas } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { Avisos } from "./Avisos";
@@ -247,8 +247,25 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
         </button>
       </section>
     );
+  const borrar = (
+    <Accion accion={borrarAlumna} ocultos={{ alumna: a.id }} boton={a.baja ? "Confirmar la baja" : "Borrar alumna"} confirmar={a.baja ? "Sí, darla de baja" : "Sí, borrar"}>
+      <p>
+        Se borran su teléfono, su horario y lo que tenía para recuperar. Su nombre queda en las clases a las que ya vino y en sus
+        cuotas. Lo que ya debe sigue en Cuotas. Si pide que borres también su nombre, después se hace en Ajustes, Alumnas borradas.
+      </p>
+    </Accion>
+  );
   return (
     <div key="ficha" className="acciones-clase" tabIndex={-1} ref={foco}>
+      {a.baja && (
+        <section className="que-pasa" aria-label="Pidió la baja">
+          <p>
+            <strong>Pidió dejar el estudio el {diaYMes(a.baja)}.</strong> Hablá con ella antes de confirmar.
+          </p>
+          {borrar}
+          <Accion accion={descartarBaja} ocultos={{ alumna: a.id }} boton="Al final se queda" />
+        </section>
+      )}
       <dl className="ficha">
         <div>
           <dt>Viene</dt>
@@ -341,12 +358,7 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
         <button type="button" className="boton suave" onClick={() => ir("editar")}>
           Editar datos
         </button>
-        <Accion accion={borrarAlumna} ocultos={{ alumna: a.id }} boton="Borrar alumna" confirmar="Sí, borrar">
-          <p>
-            Se borran su teléfono, su horario y lo que tenía para recuperar. Su nombre queda en las clases a las que ya vino y en sus
-            cuotas. Lo que ya debe sigue en Cuotas. Si pide que borres también su nombre, después se hace en Ajustes, Alumnas borradas.
-          </p>
-        </Accion>
+        {!a.baja && borrar}
       </div>
     </div>
   );
@@ -360,6 +372,7 @@ const FILTROS: { nombre: string; es: (a: Alumna) => boolean }[] = [
   { nombre: "Deben", es: (a) => a.debe > 0 },
   { nombre: "En pausa", es: (a) => a.pausa !== null },
   { nombre: "Sin horario", es: (a) => a.horarios.length === 0 && !a.plan?.clases && !a.sueltas.length },
+  { nombre: "Piden la baja", es: (a) => a.baja !== null },
   { nombre: "Sin plan", es: (a) => !a.plan && !a.sueltas.length },
 ];
 
@@ -414,7 +427,7 @@ export function Alumnas({ alumnas, cobraPausa, horarios, planes }: { alumnas: Al
       </div>
       {alumnas.length > 0 && (
         <div className="filtros" role="group" aria-label="Mostrar">
-          {FILTROS.map((f, i) => (
+          {FILTROS.map((f, i) => (f.nombre !== "Piden la baja" || i === filtro || alumnas.some(f.es)) && (
             <button key={f.nombre} type="button" aria-pressed={i === filtro} onClick={() => (setFiltro(i), setPagina(0))}>
               {f.nombre} <span>{alumnas.filter(f.es).length}</span>
             </button>
@@ -444,6 +457,7 @@ export function Alumnas({ alumnas, cobraPausa, horarios, planes }: { alumnas: Al
                     <small>{a.plan?.clases && !a.horarios.length ? a.plan.nombre : textoHorarios(a)}</small>
                   </span>
                   <span className="marcas">
+                    {a.baja && <small className="pronto">Pidió la baja</small>}
                     {a.pausa && <small>{textoPausa(a.pausa)}</small>}
                     {a.congelada && <small>Congelada</small>}
                     {a.recuperar.length > 0 && <small>{a.recuperar.length} para recuperar</small>}

@@ -405,6 +405,7 @@ test("arma un plan, se lo da a una alumna nueva con la parte del mes y avisa que
   await page.getByRole("button", { name: "Agregar alumna" }).click();
   await page.getByLabel("Nombre", { exact: true }).fill("Zoe Prueba");
   await page.getByRole("button", { name: "Guardar alumna" }).click();
+  await expect(page.getByText("Alumna agregada.").filter({ visible: true }).first()).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^Sin plan/ }).click();
   await page.getByRole("button", { name: /^Zoe Prueba/ }).click();

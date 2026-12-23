@@ -82,6 +82,12 @@ export async function reservarClase(_: Resultado, d: FormData) {
   return comoAlumna("alumna_reservar($1)", [d.get("clase")], `Listo, el lugar es tuyo.${d.has("cuando") ? ` Te esperan el ${String(d.get("cuando")).slice(0, 80)}.` : ""}`);
 }
 
+export async function pedirBaja(_: Resultado, d: FormData) {
+  const pedir = d.get("pedir") === "si";
+  return ejecutarComo(await exigirSesion(), "alumna_baja($1)", [pedir],
+    pedir ? "Listo, le avisamos a tu estudio." : "Listo, seguís en el estudio.");
+}
+
 export async function cambiarAlerta(_: Resultado, d: FormData) {
   const poner = d.get("poner") === "si";
   return comoAlumna("alumna_alerta($1, $2)", [d.get("clase"), poner],
