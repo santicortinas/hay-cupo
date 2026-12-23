@@ -112,6 +112,7 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
                 <strong>{libre ? "Libre" : k.nombre}</strong>
                 {k.estado === "recupera" && <small>Recupera una clase</small>}
                 {k.estado === "plan" && <small>Reservó con su plan del mes</small>}
+                {k.estado === "suelta" && <small>Usa una clase suelta</small>}
                 {libre && k.falta && <small>Falta {k.falta}</small>}
               </span>
             </>
@@ -137,11 +138,11 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
                       {duena && sinEmpezar && k.estado !== "fija" && (
                         <Accion
                           accion={quitarRecuperacion}
-                          ocultos={k.estado === "plan" ? { lugar: k.lugar, plan: "si" } : { lugar: k.lugar }}
+                          ocultos={k.estado === "plan" || k.estado === "suelta" ? { lugar: k.lugar, [k.estado]: "si" } : { lugar: k.lugar }}
                           boton={<>Sacar de esta clase<span className="oculto"> a {k.nombre}</span></>}
                           confirmar="Sí, sacarla de esta clase"
                         >
-                          <p>{k.estado === "plan" ? "La clase vuelve a su plan del mes." : "Su recuperación sigue disponible."}</p>
+                          <p>{k.estado === "plan" ? "La clase vuelve a su plan del mes." : k.estado === "suelta" ? "Le queda para usar otro día." : "Su recuperación sigue disponible."}</p>
                         </Accion>
                       )}
                     </>
@@ -162,8 +163,8 @@ function Contenido({ clase, duena, profes }: { clase: Clase; duena: boolean; pro
                   <span className="numero">{f.cama}</span>
                   <span className="quien">
                     <strong>{f.nombre}</strong>
-                    <small>{f.avisada ? `Avisó el ${cuando(f.avisada)}` : "No avisó"}</small>
-                    {duena && f.aTiempo !== null && <small>{f.aTiempo ? "A tiempo" : clase.cancelada ? "Tarde" : "Tarde: no la recupera"}</small>}
+                    <small>{f.cubierta ? "Ese día otra ya tenía su lugar" : f.avisada ? `Avisó el ${cuando(f.avisada)}` : "No avisó"}</small>
+                    {duena && !f.cubierta && f.aTiempo !== null && <small>{f.aTiempo ? "A tiempo" : clase.cancelada ? "Tarde" : "Tarde: no la recupera"}</small>}
                   </span>
                 </>
               );

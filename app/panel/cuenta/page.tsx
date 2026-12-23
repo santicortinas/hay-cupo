@@ -4,7 +4,6 @@ import { Fragment, type ReactNode, ViewTransition } from "react";
 import { Accion } from "@/componentes/Accion";
 import { Avisos } from "@/componentes/Avisos";
 import { CambiarClave } from "@/componentes/CambiarClave";
-import { Planes } from "@/componentes/Planes";
 import { Profes } from "@/componentes/Profes";
 import { Tema } from "@/componentes/Tema";
 import { cobrarPausa, guardarPlanAlumna, guardarReglas, olvidarAlumna } from "@/lib/acciones";
@@ -82,9 +81,12 @@ export default async function Cuenta() {
                 </Fragment>
               </Accion>
               </Ajuste>
-              <Ajuste titulo="Planes" detalle={activos === 0 ? "Todavía no hay" : activos === 1 ? "1 plan" : `${activos} planes`}>
-              <Planes planes={planes} />
-              </Ajuste>
+              <Link className="ajuste" href="/panel/planes">
+                <span className="quien">
+                  <strong>Planes</strong>
+                  <small>{activos === 0 ? "Todavía no hay" : activos === 1 ? "1 plan" : `${activos} planes`}: precios y cuáles ven las alumnas</small>
+                </span>
+              </Link>
               <Ajuste titulo="Cuotas" detalle={cobros.cobraPausa ? "En pausa se paga completa" : "En pausa no se paga"}>
               <Accion accion={cobrarPausa} ocultos={{ antes: String(cobros.cobraPausa) }} boton="Guardar">
                 <p>Vencen el día 10 de cada mes.</p>

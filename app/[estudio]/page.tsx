@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import imagen from "@/app/ingresar/estudio.jpg";
 import { PedirPrueba } from "@/componentes/PedirPrueba";
-import { bordeDe, DIAS, letraSobre, pesos } from "@/lib/formato";
+import { bordeDe, DIAS, enDias, letraSobre, pesos } from "@/lib/formato";
 import { MARCA } from "@/lib/marca";
 import { leerPagina } from "@/lib/pagina";
 
@@ -92,12 +92,14 @@ export default async function PaginaPublica({ params }: PageProps<"/[estudio]">)
           <div>
           {planes.length > 0 && (
             <section aria-labelledby="t-precios">
-              <h2 id="t-precios">Precios por mes</h2>
+              <h2 id="t-precios">{planes.some((x) => x.sueltas) ? "Precios" : "Precios por mes"}</h2>
               <dl>
                 {planes.map((x) => (
                   <div key={x.nombre}>
                     <dt>
                       {x.nombre}
+                      {x.sueltas && x.dias && <small>Se paga una vez. Vence a los {enDias(x.dias)}</small>}
+                      {!x.sueltas && planes.some((y) => y.sueltas) && <small>Por mes</small>}
                       {x.descripcion && <small>{x.descripcion}</small>}
                     </dt>
                     <dd>{pesos(x.precio)}</dd>

@@ -43,6 +43,74 @@ test.describe("planes por mes y reservas congeladas", () => {
   });
   test.afterEach(() => db.query("rollback"));
 
+  test("las clases sueltas se cobran una vez, se usan al final y vuelven si avisa a tiempo", async () => {
+    const quedan = async () => (await uno("select alumna_panel()")).sueltas.length;
+    await soy(duena);
+    const paquete = await uno("select guardar_plan(null, 'Tres sueltas', null, null, 30000, null, 3, 90)");
+    await falla("select poner_plan($1, $2, null)", [id, paquete], /se venden aparte/);
+    const q = await uno("select vender_sueltas($1, $2)", [id, paquete]);
+    // El cobro va aparte: la cuota del mes se crea igual, y una sola vez.
+    await db.query("select crear_cuotas(date_trunc('month', hoy()::timestamp)::date)");
+    await db.query("select crear_cuotas(date_trunc('month', hoy()::timestamp)::date)");
+    expect((await db.query("select monto, suelta from cuotas where alumna_id = $1 order by monto", [id])).rows).toEqual([{ monto: 20000, suelta: false }, { monto: 30000, suelta: true }]);
+
+    await soy(ella);
+    expect(await quedan()).toBe(3);
+    // Primero las dos de su plan.
+    for (const d of [8, 9]) await db.query("select alumna_reservar($1)", [await clase(d)]);
+    expect([await usadas(), await quedan()]).toEqual([2, 3]);
+    const tercera = await clase(10);
+    await db.query("select alumna_reservar($1)", [tercera]);
+    expect([await usadas(), await quedan()]).toEqual([2, 2]);
+    expect((await uno("select alumna_panel()")).clases.filter((c: any) => c.suelta)).toHaveLength(1);
+    await db.query("select alumna_falta($1)", [await lugar(tercera)]);
+    expect(await quedan()).toBe(3);
+    // Las sueltas no tienen máximo por mes.
+    for (const d of [11, 12, 13]) await db.query("select alumna_reservar($1)", [await clase(d)]);
+    expect(await quedan()).toBe(0);
+    await falla("select alumna_reservar($1)", [await clase(14)], /./);
+    await soy(duena);
+    await falla("select anular_sueltas($1)", [q], /Ya usó o reservó/);
+  });
+
+  test("anular una venta le saca las clases, y la pausa le corre el vencimiento", async () => {
+    await soy(duena);
+    const paquete = await uno("select guardar_plan(null, 'Dos sueltas', null, null, 25000, null, 2, 30)");
+    const q = await uno("select vender_sueltas($1, $2)", [id, paquete]);
+    await db.query("select pausar_alumna($1, hoy() + 5, hoy() + 15)", [id]);
+    expect(await uno("select min(vence) - hoy() from recuperaciones where cuota_id = $1", [q])).toBeGreaterThanOrEqual(40);
+    expect(await uno("select monto from cuotas where id = $1", [q])).toBe(25000);
+    await db.query("select cargar_pago($1, 5000, hoy(), 'efectivo')", [q]);
+    await falla("select anular_sueltas($1)", [q], /Anulá primero el pago/);
+    await db.query("select anular_pago(id, 'Error') from pagos where cuota_id = $1", [q]);
+    await db.query("select anular_sueltas($1)", [q]);
+    expect(await uno("select monto from cuotas where id = $1", [q])).toBe(0);
+    expect(await uno("select count(*)::int from recuperaciones where cuota_id = $1", [q])).toBe(0);
+  });
+
+  test("el pase libre no tiene tope, y cada plan se ve solo si está prendido", async () => {
+    await soy(duena);
+    const libre = await uno("select guardar_plan(null, 'Todo', null, null, 90000, 999)");
+    await db.query("select poner_plan($1, $2, null)", [id, libre]);
+    const otro = await uno("select guardar_plan(null, 'Oculto', null, 5, 80000)");
+    await falla("select guardar_plan(null, 'Raro', null, 2, 100, 4)", [], /cuántas clases/);
+    await falla("select guardar_plan(null, 'Raro', null, null, 100, 100)", [], /de 1 a 60/);
+    await db.query("select guardar_pagina(true, null, null, '+5491100009999', '#2b4c8c', true)");
+    const publicos = async () => (await uno("select pagina_publica('estudio-aljibe')")).planes.map((p: any) => p.nombre);
+    const suyos = async () => (await uno("select alumna_plan()")).planes.map((p: any) => p.nombre);
+    expect(await publicos()).toContain("Oculto");
+    for (const p of [otro, libre]) await db.query("select mostrar_plan($1, false)", [p]);
+    expect(await publicos()).not.toContain("Oculto");
+    await soy(ella);
+    expect(await suyos()).not.toContain("Oculto");
+    // El suyo lo ve siempre.
+    expect(await suyos()).toContain("Todo");
+    for (const d of [8, 9, 10, 11, 12, 13]) await db.query("select alumna_reservar($1)", [await clase(d)]);
+    expect(await usadas()).toBe(6);
+    await falla("select mostrar_plan($1, true)", [otro], /Solo la dueña/);
+    await falla("select vender_sueltas($1, $2)", [id, otro], /Solo la dueña/);
+  });
+
   test("una clase reservada para dentro de más de 28 días se ve en su panel", async () => {
     const c = await clase(28);
     await db.query("update clases set inicio = now() + interval '40 days' where id = $1", [c]);
@@ -88,8 +156,8 @@ test.describe("planes por mes y reservas congeladas", () => {
 
   test("un plan es por semana o por mes, nunca las dos", async () => {
     await soy(duena);
-    await falla("select guardar_plan(null, 'x', null, 2, 1000, 8)", [], /por semana o cuántas clases por mes/);
-    await falla("select guardar_plan(null, 'x', null, null, 1000)", [], /por semana o cuántas clases por mes/);
+    await falla("select guardar_plan(null, 'x', null, 2, 1000, 8)", [], /cuántas clases tiene/);
+    await falla("select guardar_plan(null, 'x', null, null, 1000)", [], /cuántas clases tiene/);
     await falla("select guardar_plan(null, 'x', null, null, 1000, 61)", [], /de 1 a 60/);
   });
 
@@ -235,15 +303,40 @@ test("Ajustes: se arma un plan por mes y cada renglón muestra cómo está", asy
     await page.screenshot({ path: `${process.env.FOTOS}/ajustes.png`, fullPage: true });
   }
   await expect(page.getByRole("region", { name: "Reglas para recuperar" })).toContainText("Avisar 12 horas antes.");
-  const planes = page.getByRole("region", { name: "Planes" });
-  await planes.locator(".ajuste").click();
+  await page.goto("/panel/planes");
+  const planes = page.getByRole("region", { name: "Por mes" });
   if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/planes.png`, fullPage: true });
-  await planes.locator("summary", { hasText: "Agregar plan" }).click();
-  const campo = (n: string) => planes.getByLabel(n).filter({ visible: true });
-  await campo("Nombre").fill("4 clases por mes");
-  await campo("Cuántas clases").fill("4");
-  await campo("Cada cuánto").selectOption("mes");
-  await campo("Precio por mes").fill("45.000");
-  await planes.getByRole("button", { name: "Agregar", exact: true }).click();
-  await expect(planes.locator(".plan > summary", { hasText: "4 clases por mes" })).toContainText("45.000");
+  await planes.locator("summary", { hasText: "Agregar" }).click();
+  await planes.getByRole("button", { name: "4", exact: true }).click();
+  await planes.getByLabel("Precio por mes").filter({ visible: true }).fill("45.000");
+  await planes.getByRole("button", { name: "Agregar plan" }).click();
+  await expect(planes.locator(".planes > li", { hasText: "4 clases por mes" })).toContainText("45.000");
+});
+
+test("Planes: agrega clases sueltas, elige si las ven y se las vende a una alumna", async ({ page }) => {
+  await ingresar(page);
+  await page.goto("/panel/planes");
+  const sueltas = page.getByRole("region", { name: "Clases sueltas" });
+  await sueltas.locator("summary", { hasText: "Agregar" }).click();
+  await sueltas.getByRole("button", { name: "3", exact: true }).filter({ visible: true }).click();
+  await sueltas.getByLabel("Precio", { exact: true }).filter({ visible: true }).fill("39.000");
+  await sueltas.getByRole("button", { name: "Agregar plan" }).click();
+  const fila = sueltas.locator(".planes > li", { hasText: "3 clases sueltas" });
+  await expect(fila).toContainText("Vencen a los 30 días");
+  const ven = fila.getByRole("switch");
+  await expect(ven).toBeChecked();
+  await ven.click();
+  await expect(ven).not.toBeChecked();
+  if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/planes.png`, fullPage: true });
+  await page.goto("/panel/alumnas");
+  await page.getByLabel(/Buscar/).first().fill("Marta S.");
+  await page.getByRole("button", { name: /^Marta S\./ }).click();
+  const ficha = page.getByRole("dialog", { name: "Marta S." });
+  await ficha.getByRole("button", { name: "Vender" }).click();
+  await ficha.getByRole("combobox", { name: "Qué compra" }).selectOption({ label: "3 clases sueltas, $ 39.000, 30 días" });
+  await ficha.getByRole("button", { name: "Vender" }).click();
+  await expect(ficha).toContainText("Le quedan 3, hasta el");
+  if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/ficha.png` });
+  await page.goto("/panel/cuotas");
+  await expect(page.getByRole("region", { name: "Deben", exact: true })).toContainText("3 clases sueltas");
 });

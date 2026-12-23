@@ -1,17 +1,18 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
-import { borrarAlumna, cambiarVuelta, congelarAlumna, guardarAlumna, pausarAlumna, ponerFija, ponerPlan } from "@/lib/acciones";
-import { DIAS, diaSemana, diaYMes, enPesos, fecha, pesos, proporcional, type Alumna, type Horario, type PlanEstudio } from "@/lib/formato";
+import { borrarAlumna, cambiarVuelta, congelarAlumna, guardarAlumna, pausarAlumna, ponerFija, ponerPlan, venderSueltas } from "@/lib/acciones";
+import { enDias, LIBRE, DIAS, diaSemana, diaYMes, enPesos, fecha, pesos, proporcional, quedaLibre, SEMANAS, type Alumna, type Horario, type PlanEstudio, type Semanas } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { Avisos } from "./Avisos";
 import { BuscarLugar } from "./BuscarLugar";
 import { Detalle } from "./Detalle";
 import { EnlaceAlumna } from "./EnlaceAlumna";
+import { CuandoViene } from "./Horarios";
 
 const sinTildes = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 const textoHorarios = (a: Alumna) =>
-  a.horarios.length ? a.horarios.map((h) => `${DIAS[h.dia - 1].slice(0, 3)} ${h.hora}`).join(", ") : "Sin horario fijo";
+  a.horarios.length ? a.horarios.map((h) => `${DIAS[h.dia - 1].slice(0, 3)} ${h.hora}${h.semanas ? ` (${SEMANAS[h.semanas]})` : ""}`).join(", ") : "Sin horario fijo";
 
 const textoPausa = (p: NonNullable<Alumna["pausa"]>) =>
   p.empezo ? `En pausa hasta el ${diaYMes(p.vuelve)}` : `Para el ${diaYMes(p.desde)}, vuelve el ${diaYMes(p.vuelve)}`;
@@ -42,7 +43,8 @@ function Pausar({ a, cobraPausa, alHacer }: { a: Alumna; cobraPausa: boolean; al
             {a.horarios.length > 0 && (
               <li>
                 {a.horarios.length === 1 ? "Mientras tanto, su lugar queda libre" : "Mientras tanto, sus lugares quedan libres"}: {textoHorarios(a)}. Al volver,{" "}
-                {a.horarios.length === 1 ? "lo" : "los"} tiene de nuevo.
+                {a.horarios.length === 1 ? "lo" : "los"} tiene de nuevo. Si vuelve
+                antes, los días que ya cubrió otra no se le quitan.
               </li>
             )}
             <li>Si tenía una clase reservada en esos días, para recuperar o con su plan del mes, se suelta y puede elegir otra.</li>
@@ -56,11 +58,21 @@ function Pausar({ a, cobraPausa, alHacer }: { a: Alumna; cobraPausa: boolean; al
 }
 
 function LugarFijo({ a, horarios, alHacer }: { a: Alumna; horarios: Horario[]; alHacer: () => void }) {
-  const con = horarios.filter((h) => h.camas.includes(null) && !a.horarios.some((x) => x.id === h.id));
-  if (!con.length) return <p>No quedan lugares fijos libres. Podés sumar camas o un horario nuevo en Horarios.</p>;
+  const [semanas, setSemanas] = useState("");
+  // La quincenal completa primero una cama que ya comparte otra, y deja las enteras para quien viene siempre.
+  const cama = (h: Horario) => {
+    const quedan = h.camas.map(quedaLibre);
+    const media = semanas ? quedan.indexOf(Number(semanas) as Semanas) : -1;
+    return (media >= 0 ? media : quedan.indexOf(0)) + 1;
+  };
+  const con = horarios.filter((h) => cama(h) && !a.horarios.some((x) => x.id === h.id));
   return (
     <>
-      <p>Elegí el día y la hora. El lugar queda reservado para ella todas las semanas.</p>
+      <div className="formulario"><CuandoViene value={semanas} onChange={(e) => setSemanas(e.target.value)} /></div>
+      <p>
+        {!con.length ? "No quedan lugares fijos libres. Podés sumar camas o un horario nuevo en Horarios."
+          : `Elegí el día y la hora. El lugar queda reservado para ella ${semanas ? "esas dos semanas de cada mes. Si hay una quinta, ese día no viene" : "todas las semanas"}.`}
+      </p>
       <ul className="lista-camas candidatas">
         {con.map((h) => (
           <li key={h.id}>
@@ -72,7 +84,7 @@ function LugarFijo({ a, horarios, alHacer }: { a: Alumna; horarios: Horario[]; a
             </span>
             <Accion
               accion={ponerFija}
-              ocultos={{ alumna: a.id, horario: h.id, cama: String(h.camas.indexOf(null) + 1) }}
+              ocultos={{ alumna: a.id, horario: h.id, cama: String(cama(h)), semanas }}
               boton={<>Dar lugar<span className="oculto"> {DIAS[h.dia - 1]} {h.hora}</span></>}
               onHecho={(r) => r.aviso && alHacer()}
             />
@@ -88,8 +100,8 @@ function ElegirPlan({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[]; 
   const [venia, setVenia] = useState(false);
   const elegido = planes.find((p) => p.id === id);
   const completo = venia || Boolean(elegido?.clases);
-  const opciones = planes.filter((p) => p.activo || p.id === a.plan?.id);
-  if (!opciones.length) return <p>Todavía no armaste tus planes. Se cargan en Ajustes.</p>;
+  const opciones = planes.filter((p) => !p.sueltas && (p.activo || p.id === a.plan?.id));
+  if (!opciones.length) return <p>Todavía no armaste tus planes. Se cargan en Ajustes, Planes.</p>;
   return (
     <Accion accion={ponerPlan} ocultos={{ alumna: a.id }} boton="Guardar plan" onHecho={(r) => r.aviso && alHacer()}>
       <label>
@@ -130,16 +142,42 @@ function ElegirPlan({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[]; 
   );
 }
 
+function VenderSueltas({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[]; alHacer: () => void }) {
+  const paquetes = planes.filter((p) => p.sueltas && p.activo);
+  if (!paquetes.length) return <p>Todavía no ofrecés clases sueltas. Se cargan en Ajustes, Planes.</p>;
+  return (
+    <Accion accion={venderSueltas} ocultos={{ alumna: a.id }} boton="Vender" onHecho={(r) => r.aviso && alHacer()}>
+      <label>
+        Qué compra
+        <select name="plan" required defaultValue={paquetes.length === 1 ? paquetes[0].id : ""}>
+          <option value="" disabled>
+            Elegí una opción
+          </option>
+          {paquetes.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.nombre}, {pesos(p.precio)}, {enDias(p.dias!)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p>Se suman a lo que ya tenga, desde hoy. El cobro aparece en Cuotas y ahí cargás el pago.</p>
+    </Accion>
+  );
+}
+
 /** Avisa, pero no frena: a veces es a propósito. */
-function noCoincide({ plan, horarios: { length: n } }: Alumna) {
+function noCoincide({ plan, horarios }: Alumna) {
+  const n = horarios.length;
+  if (plan?.clases === LIBRE) return null;
   if (plan?.clases && n > 0) return `${n === 1 ? "Tiene 1 lugar fijo: esas clases cuentan" : `Tiene ${n} lugares fijos: esas clases cuentan`} dentro de su plan por mes.`;
   if (!plan?.veces) return null;
+  if (horarios.some((h) => h.semanas)) return "Tiene un turno de dos semanas por mes y su plan es por semana. Le va mejor un plan por mes.";
   // «3 veces por semana o más» también vale para quien viene 4.
   if (n === plan.veces || (n > plan.veces && /o más$/i.test(plan.nombre))) return null;
   return `El plan es de ${plan.veces === 1 ? "1 vez" : `${plan.veces} veces`} por semana y tiene ${n === 0 ? "0 lugares fijos" : n === 1 ? "1 lugar fijo" : `${n} lugares fijos`}.`;
 }
 
-const PASOS = { pausar: "Pausar", editar: "Editar datos", fijo: "Dar lugar fijo", enlace: "Su panel", plan: "Plan", lugar: "Buscar lugar", congelar: "Congelar reservas" };
+const PASOS = { pausar: "Pausar", editar: "Editar datos", fijo: "Dar lugar fijo", enlace: "Su panel", plan: "Plan", lugar: "Buscar lugar", usar: "Buscar lugar", sueltas: "Vender clases sueltas", congelar: "Congelar reservas" };
 
 function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boolean; horarios: Horario[]; planes: PlanEstudio[] }) {
   const [paso, setPaso] = useState<"" | keyof typeof PASOS>("");
@@ -162,6 +200,8 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
         {paso === "fijo" && <LugarFijo a={a} horarios={horarios} alHacer={volver} />}
         {paso === "plan" && <ElegirPlan a={a} planes={planes} alHacer={volver} />}
         {paso === "lugar" && (a.recuperacion ? <BuscarLugar key={a.recuperacion} recuperacion={a.recuperacion} /> : <p>No le quedan clases para recuperar.</p>)}
+        {paso === "usar" && (a.suelta ? <BuscarLugar key={a.suelta} recuperacion={a.suelta} /> : <p>No le quedan clases sueltas.</p>)}
+        {paso === "sueltas" && <VenderSueltas a={a} planes={planes} alHacer={volver} />}
         {paso === "enlace" && <EnlaceAlumna a={a} />}
         {paso === "congelar" && (
           <Accion
@@ -231,7 +271,7 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
             {a.recuperar.length === 0 ? "Nada" : `${a.recuperar.length === 1 ? "1 clase" : `${a.recuperar.length} clases`}, hasta el ${diaYMes(a.recuperar[0])}`}
             {a.reservas.slice(0, 3).map((r) => (
               <small key={r.fecha + r.hora}>
-                {r.recupera ? "Viene a recuperar" : "Reservó con su plan"} el {diaSemana(r.fecha).toLowerCase()} {diaYMes(r.fecha)}, {r.hora}
+                {r.con === "recupera" ? "Viene a recuperar" : r.con === "suelta" ? "Usa una clase suelta" : "Reservó con su plan"} el {diaSemana(r.fecha).toLowerCase()} {diaYMes(r.fecha)}, {r.hora}
               </small>
             ))}
             {a.reservas.length > 3 && <small>Y {a.reservas.length - 3} más.</small>}
@@ -243,11 +283,25 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
           </dd>
         </div>
         <div>
+          <dt>Clases sueltas</dt>
+          <dd>
+            {a.sueltas.length === 0 ? "No tiene" : `Le ${a.sueltas.length === 1 ? "queda 1" : `quedan ${a.sueltas.length}`}, hasta el ${diaYMes(a.sueltas[0])}`}
+            {a.suelta && (
+              <button type="button" className="enlace" onClick={() => ir("usar")}>
+                Buscar lugar<span className="oculto"> para su clase suelta</span>
+              </button>
+            )}
+            <button type="button" className="enlace" onClick={() => ir("sueltas")}>
+              Vender
+            </button>
+          </dd>
+        </div>
+        <div>
           <dt>Plan</dt>
           <dd>
             {a.plan ? `${a.plan.nombre}, ${pesos(a.plan.precio)}` : "Sin plan: no se le crea la cuota"}
             {noCoincide(a) && <small>{noCoincide(a)}</small>}
-            {a.plan?.clases && <small>Usó o reservó {a.plan.usadas} de {a.plan.clases} {a.plan.clases === 1 ? "clase" : "clases"} este mes.</small>}
+            {a.plan?.clases && a.plan.clases !== LIBRE && <small>Usó o reservó {a.plan.usadas} de {a.plan.clases} {a.plan.clases === 1 ? "clase" : "clases"} este mes.</small>}
             <button type="button" className="enlace" onClick={() => ir("plan")}>
               {a.plan ? "Cambiar plan" : "Elegir plan"}
             </button>
@@ -305,8 +359,8 @@ const FILTROS: { nombre: string; es: (a: Alumna) => boolean }[] = [
   { nombre: "Para recuperar", es: (a) => a.recuperar.length > 0 },
   { nombre: "Deben", es: (a) => a.debe > 0 },
   { nombre: "En pausa", es: (a) => a.pausa !== null },
-  { nombre: "Sin horario", es: (a) => a.horarios.length === 0 && !a.plan?.clases },
-  { nombre: "Sin plan", es: (a) => !a.plan },
+  { nombre: "Sin horario", es: (a) => a.horarios.length === 0 && !a.plan?.clases && !a.sueltas.length },
+  { nombre: "Sin plan", es: (a) => !a.plan && !a.sueltas.length },
 ];
 
 const POR_PAGINA = 10;

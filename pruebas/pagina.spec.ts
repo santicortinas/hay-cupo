@@ -25,7 +25,7 @@ test("cualquiera ve la página publicada, y nada de alumnas, profes ni camas", a
   await expect(page).toHaveTitle("Estudio Aljibe");
   await expect(page.getByRole("heading", { level: 1, name: "Estudio Aljibe" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Horarios" })).toContainText("08:00");
-  await expect(page.getByRole("region", { name: "Precios por mes" })).toContainText("2 veces por semana");
+  await expect(page.getByRole("region", { name: "Precios" })).toContainText("2 veces por semana");
   await expect(page.getByRole("link", { name: "Escribir por WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/5491100009999\?text=Hola/);
   const { rows } = await db.query(
     `select nombre from alumnas union select nombre from miembros union select telefono from contactos union select email from auth."user" union select id::text from estudios`);

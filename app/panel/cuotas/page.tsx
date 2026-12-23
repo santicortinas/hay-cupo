@@ -16,7 +16,10 @@ export default async function PaginaCuotas({ searchParams }: PageProps<"/panel/c
   const pedido = Number((await searchParams).mes ?? 0);
   const n = Number.isInteger(pedido) && pedido >= -120 && pedido <= 1 ? pedido : 0;
   const [{ mes, hoy, faltan, sinPlan, cuotas, anteriores }, planes] = await Promise.all([leerCuotas(usuarioId, n), leerPlanes(usuarioId)]);
+  // Las clases sueltas no crean cuota del mes.
+  const conPlan = planes.some((p) => !p.sueltas);
   const deben = cuotas.filter((q) => q.pagado < q.monto);
+  const quienes = new Set(deben.map((q) => q.alumna)).size;
   const cobrado = cuotas.reduce((s, q) => s + q.pagado, 0);
   const falta = deben.reduce((s, q) => s + q.monto - q.pagado, 0);
   const nombre = fecha(mes, { month: "long" });
@@ -28,11 +31,12 @@ export default async function PaginaCuotas({ searchParams }: PageProps<"/panel/c
             <h1>Cuotas de {fecha(mes, { month: "long", year: "numeric" })}</h1>
             {cuotas.length > 0 && (
               <p>
-                Cobraste {pesos(cobrado)}. {falta ? `Faltan ${pesos(falta)}, de ${deben.length === 1 ? "1 alumna" : `${deben.length} alumnas`}.` : "No falta nada."}
+                Cobraste {pesos(cobrado)}. {falta ? `Faltan ${pesos(falta)}, de ${quienes === 1 ? "1 alumna" : `${quienes} alumnas`}.` : "No falta nada."}
               </p>
             )}
             <p className="ir-resumen">
               <Link href={n < 0 ? `/panel/resumen?mes=${n}` : "/panel/resumen"}>Ver el resumen del mes</Link>
+              <Link href="/panel/planes">Planes y precios</Link>
             </p>
           </div>
           <nav aria-label="Cambiar de mes">
@@ -54,23 +58,23 @@ export default async function PaginaCuotas({ searchParams }: PageProps<"/panel/c
         <Avisos>
           {n >= 0 && (faltan > 0 || sinPlan > 0) && (
             <section className="seccion" aria-label="Crear cuotas">
-              {planes.length > 0 && sinPlan > 0 && (
+              {conPlan && sinPlan > 0 && (
                 <p>
                   {sinPlan === 1 ? "1 alumna tiene horario fijo y no tiene plan" : `${sinPlan} alumnas tienen horario fijo y no tienen plan`}, así que no se le
                   {sinPlan === 1 ? "" : "s"} crea la cuota. Elegilo en <Link href="/panel/alumnas">Alumnas</Link>, con el filtro «Sin plan».
                 </p>
               )}
-              {planes.length > 0 ? faltan > 0 && (
+              {conPlan ? faltan > 0 && (
                 <Accion accion={crearCuotas} ocultos={{ mes }} boton={`Crear cuotas de ${nombre}`}>
                   <p>
                     {faltan === 1 ? "1 alumna con plan todavía no tiene" : `${faltan} alumnas con plan todavía no tienen`} la
-                    cuota de {nombre}. Si aumentás, cambiá antes los precios en <Link href="/panel/cuenta">Ajustes</Link>.
+                    cuota de {nombre}. Si aumentás, cambiá antes los precios en <Link href="/panel/planes">Planes</Link>.
                   </p>
                 </Accion>
               ) : (
                 <div className="vacio">
                   <p>Para crear las cuotas de {nombre}, primero armá tus planes.</p>
-                  <Link className="boton" href="/panel/cuenta">
+                  <Link className="boton" href="/panel/planes">
                     Armar planes
                   </Link>
                 </div>

@@ -5,7 +5,7 @@ import { comoUsuario } from "./base";
 import { leerCandidatas, leerOpciones } from "./consultas";
 import { DEMO, EN_DEMO } from "./demo";
 import { ejecutarComo } from "./ejecutar";
-import { fecha, leerMonto, normalizarTelefono, pesos, type Resultado } from "./formato";
+import { fecha, leerMonto, LIBRE, nombrePlan, normalizarTelefono, pesos, type Resultado, type TipoPlan } from "./formato";
 import { auth, exigirMiembro } from "./ingreso";
 
 async function ejecutar(sql: string, datos: unknown[], aviso: string | ((r: any) => string)): Promise<Resultado> {
@@ -27,8 +27,6 @@ const conPasadas = (aviso: string | ((r: any) => string)) => ({ r, pasadas }: { 
       : `${p.nombre} tiene ${p.tiene === 1 ? "1 clase" : `${p.tiene} clases`} en ${fecha(p.mes, { month: "long" })} y su plan es de ${p.plan}.`),
     ...(pasadas.length > 3 ? [`Y ${pasadas.length - 3} más.`] : [])].join(" ");
 
-const conChoques = (hecho: string) => (n: number) =>
-  n === 0 ? hecho : `${hecho} En ${n === 1 ? "1 clase" : `${n} clases`} su cama ya la usa otra alumna que la reservó.`;
 
 export async function guardarAlumna(_: Resultado, d: FormData) {
   const escrito = texto(d, "telefono");
@@ -44,7 +42,8 @@ export async function pausarAlumna(_: Resultado, d: FormData) {
 }
 
 export async function cambiarVuelta(_: Resultado, d: FormData) {
-  return ejecutar("cambiar_vuelta($1, $2)", [texto(d, "alumna"), texto(d, "vuelve")], conChoques("Cambiamos la fecha de vuelta."));
+  return ejecutar("cambiar_vuelta($1, $2)", [texto(d, "alumna"), texto(d, "vuelve")], (dias: string | null) =>
+    `Cambiamos la fecha de vuelta.${dias ? ` Su lugar ya lo cubrió otra alumna el ${dias}. Avisale: le dimos una clase para recuperar por cada día. Para acomodarla en otro horario, tocá «Buscar lugar» en su ficha.` : ""}`);
 }
 
 export async function crearHorario(_: Resultado, d: FormData) {
@@ -86,7 +85,7 @@ export async function asignar(_: Resultado, d: FormData) {
 }
 
 export async function quitarRecuperacion(_: Resultado, d: FormData) {
-  return ejecutar("quitar_recuperacion($1)", [texto(d, "lugar")], d.has("plan") ? "La sacamos de esta clase. Vuelve a su plan del mes." : "La sacamos de esta clase. Su recuperación sigue disponible.");
+  return ejecutar("quitar_recuperacion($1)", [texto(d, "lugar")], d.has("plan") ? "La sacamos de esta clase. Vuelve a su plan del mes." : d.has("suelta") ? "La sacamos de esta clase. Le queda para usar otro día." : "La sacamos de esta clase. Su recuperación sigue disponible.");
 }
 
 export async function cancelarDia(_: Resultado, d: FormData) {
@@ -112,16 +111,31 @@ export async function cobrarPausa(_: Resultado, d: FormData) {
 export async function guardarPlan(_: Resultado, d: FormData) {
   const precio = leerMonto(texto(d, "precio") ?? "");
   if (precio === null) return MONTO;
-  const porMes = d.get("cada") === "mes";
-  const guardar = "guardar_plan($1, $2, $3, $4, $5, $6)";
-  return ejecutar(d.has("plan") ? `con_pasadas(case when sin_cambios('plan', $1, $7) then to_json(${guardar}) end, $1)` : guardar,
-    [texto(d, "plan"), texto(d, "nombre"), texto(d, "descripcion"), porMes ? null : texto(d, "cuantas"), precio, porMes ? texto(d, "cuantas") : null, ...(d.has("plan") ? [d.get("antes")] : [])],
-    d.has("plan") ? conPasadas("Guardamos el plan. El precio vale para las cuotas que crees desde ahora.") : "Agregamos el plan. Ya se lo podés dar a tus alumnas.");
+  const tipo = d.get("tipo") as TipoPlan;
+  const cuantas = tipo === "libre" ? String(LIBRE) : texto(d, "cuantas");
+  const guardar = "guardar_plan($1, $2, $3, $4, $5, $6, $7, $8)";
+  return ejecutar(d.has("plan") ? `con_pasadas(case when sin_cambios('plan', $1, $9) then to_json(${guardar}) end, $1)` : guardar,
+    [texto(d, "plan"), texto(d, "nombre") ?? nombrePlan(tipo, Number(cuantas)), texto(d, "descripcion"), tipo === "semana" ? cuantas : null, precio,
+      tipo === "mes" || tipo === "libre" ? cuantas : null, tipo === "sueltas" ? cuantas : null, texto(d, "dias"), ...(d.has("plan") ? [d.get("antes")] : [])],
+    d.has("plan") ? conPasadas(tipo === "sueltas" ? "Guardamos el plan. Vale para las próximas ventas." : "Guardamos el plan. El precio vale para las cuotas que crees desde ahora.") : "Agregamos el plan. Ya se lo podés dar a tus alumnas.");
 }
 
 export async function activarPlan(_: Resultado, d: FormData) {
   const activo = d.get("activo") === "si";
   return ejecutar("activar_plan($1, $2)", [texto(d, "plan"), activo], activo ? "El plan se ofrece de nuevo." : "El plan ya no se ofrece. Quienes lo tienen siguen igual.");
+}
+
+export async function mostrarPlan(_: Resultado, d: FormData) {
+  const ver = d.get("ver") === "si";
+  return ejecutar("mostrar_plan($1, $2)", [texto(d, "plan"), ver], ver ? "Las alumnas ven este plan." : "Las alumnas ya no ven este plan. La que lo tiene, lo sigue viendo.");
+}
+
+export async function venderSueltas(_: Resultado, d: FormData) {
+  return ejecutar("vender_sueltas($1, $2)", [texto(d, "alumna"), texto(d, "plan")], "Listo: ya tiene sus clases sueltas. El cobro quedó pendiente en Cuotas.");
+}
+
+export async function anularSueltas(_: Resultado, d: FormData) {
+  return ejecutar("anular_sueltas($1)", [texto(d, "cuota")], "Venta anulada. Ya no tiene esas clases.");
 }
 
 export async function ponerPlan(_: Resultado, d: FormData) {
@@ -246,7 +260,8 @@ export async function terminarHorario(_: Resultado, d: FormData) {
 }
 
 export async function ponerFija(_: Resultado, d: FormData) {
-  return ejecutar("con_pasadas(to_json(poner_fija($1, $2, $3)), $3)", [texto(d, "horario"), texto(d, "cama"), texto(d, "alumna")], conPasadas(conChoques("Ya tiene su cama fija. La cuota no cambia: sale de su plan, que se elige en Alumnas.")));
+  return ejecutar("con_pasadas(to_json(poner_fija($1, $2, $3, $4)), $3)", [texto(d, "horario"), texto(d, "cama"), texto(d, "alumna"), texto(d, "semanas")], conPasadas((corridas: number) =>
+    `Ya tiene su cama fija.${corridas ? ` En ${corridas === 1 ? "1 clase" : `${corridas} clases`} pasamos a otra cama a quien la había reservado suelta.` : ""} La cuota no cambia: sale de su plan, que se elige en Alumnas.`));
 }
 
 export async function sacarFija(_: Resultado, d: FormData) {

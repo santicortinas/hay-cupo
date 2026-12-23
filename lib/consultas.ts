@@ -4,7 +4,7 @@ import type { Alumna, Cama, Candidata, Clase, Cobros, Cuota, Falta, Horario, Hor
 
 const ZONA = "America/Argentina/Buenos_Aires";
 
-type Lugar = Falta & { tipo: "fija" | "recupera" | "plan"; falta: boolean };
+type Lugar = Falta & { tipo: "fija" | "recupera" | "plan" | "suelta"; falta: boolean };
 type FilaClase = Omit<Clase, "camas" | "faltas"> & { cupo: number; lugares: Lugar[] };
 
 const armarCamas = (cupo: number, lugares: Lugar[]): Cama[] =>
@@ -37,7 +37,8 @@ export function leerSemana(usuarioId: string, semana: number) {
               -- La profe no ve quién recupera ni qué ganó cada falta.
               coalesce((select json_agg(json_build_object(
                   'lugar', l.id, 'cama', l.cama, 'nombre', a.nombre, 'falta', l.falta_avisada is not null,
-                  'tipo', case when (select soy_duena()) then l.tipo else 'fija' end,
+                  'tipo', case when (select soy_duena()) then case when (select r.cuota_id is not null from recuperaciones r where r.id = l.recuperacion_id) then 'suelta' else l.tipo end else 'fija' end,
+                  'cubierta', l.cubierta and (select soy_duena()),
                   'avisada', case when l.falta_avisada < c.inicio then to_char(l.falta_avisada at time zone $1, 'YYYY-MM-DD"T"HH24:MI') end,
                   'aTiempo', case when (select soy_duena()) then l.a_tiempo end,
                   'recuperacion', (select r.id from recuperaciones r
@@ -63,7 +64,7 @@ export function leerSemana(usuarioId: string, semana: number) {
         ...clase,
         camas: armarCamas(cupo, lugares),
         faltas: lugares.filter((l) => l.falta)
-          .map(({ lugar, nombre, cama, avisada, aTiempo, recuperacion }) => ({ lugar, nombre, cama, avisada, aTiempo, recuperacion })),
+          .map(({ lugar, nombre, cama, avisada, aTiempo, cubierta, recuperacion }) => ({ lugar, nombre, cama, avisada, aTiempo, cubierta, recuperacion })),
       })),
     };
   });
@@ -82,7 +83,7 @@ export function leerRecuperaciones(usuarioId: string) {
        left join lugares l on l.id = r.lugar_id
        left join clases c on c.id = l.clase_id
        -- Los 31 días son lo máximo que vence_real puede correr la fecha.
-       where r.usada_en is null and r.vence >= h - 31 and v.vence >= h
+       where r.usada_en is null and r.cuota_id is null and r.vence >= h - 31 and v.vence >= h
        order by v.vence, a.nombre collate castellano`,
       [ZONA],
     );
@@ -116,8 +117,8 @@ export function leerReglas(usuarioId: string) {
 /** Dónde puede usar esta recuperación. */
 export function leerOpciones(usuarioId: string, recuperacion: string) {
   return comoUsuario(usuarioId, async (db) => {
-    const { rows: quien } = await db.query<{ nombre: string; telefono: string | null; vence: string; cancelada: string | null }>(
-      `select a.nombre, t.telefono, vence_real(r.estudio_id, r.vence)::text as vence,
+    const { rows: quien } = await db.query<{ nombre: string; telefono: string | null; vence: string; suelta: boolean; cancelada: string | null }>(
+      `select a.nombre, t.telefono, vence_real(r.estudio_id, r.vence)::text as vence, r.cuota_id is not null as suelta,
               case when r.por_cancelacion then dia_de(c.inicio)::text end as cancelada
        from recuperaciones r join alumnas a on a.id = r.alumna_id left join contactos t on t.alumna_id = a.id
        left join lugares l on l.id = r.lugar_id left join clases c on c.id = l.clase_id
@@ -141,17 +142,20 @@ export function leerOpciones(usuarioId: string, recuperacion: string) {
 /** Quiénes pueden venir a esta clase: primero a la que se le vence antes una recuperación, después las que tienen plan por mes. */
 export function leerCandidatas(usuarioId: string, clase: string) {
   return comoUsuario(usuarioId, async (db): Promise<Candidata[]> => {
-    const { rows: recuperan } = await db.query<Candidata>(
+    const { rows: recuperan } = await db.query<Candidata & { suelta: boolean }>(
     `select * from (
-       select distinct on (a.id) r.id as recuperacion, a.id as alumna, a.nombre, vence_real(r.estudio_id, r.vence)::text as vence
+       select distinct on (a.id) r.id as recuperacion, a.id as alumna, a.nombre, vence_real(r.estudio_id, r.vence)::text as vence, r.cuota_id is not null as suelta
        from clases c join recuperaciones r on r.estudio_id = c.estudio_id and r.usada_en is null and r.vence >= hoy() - 31
        join alumnas a on a.id = r.alumna_id
-       where c.id = $1 and puede_recuperar(r.id, c.id) order by a.id, r.vence) x
-     order by vence, nombre collate castellano`,
+       where c.id = $1 and puede_recuperar(r.id, c.id) order by a.id, r.cuota_id is not null, r.vence) x
+     order by suelta, vence, nombre collate castellano`,
       [clase],
     );
     const { rows: conPlan } = await db.query<Candidata>("select alumna, nombre, quedan, null as recuperacion from candidatas_plan($1) order by nombre collate castellano", [clase]);
-    return [...recuperan, ...conPlan.filter((c) => !recuperan.some((r) => r.alumna === c.alumna))];
+    const ganadas = recuperan.filter((r) => !r.suelta);
+    const delPlan = conPlan.filter((c) => !ganadas.some((r) => r.alumna === c.alumna));
+    // Las sueltas al final: se pagaron aparte y duran más que el mes.
+    return [...ganadas, ...delPlan, ...recuperan.filter((r) => r.suelta && !delPlan.some((c) => c.alumna === r.alumna))];
   });
 }
 
@@ -159,12 +163,10 @@ export function leerHorarios(usuarioId: string) {
   return comoUsuario(usuarioId, async (db) => {
     const { rows } = await db.query<Horario>(
       `select h.id, h.dia, to_char(h.hora, 'HH24:MI') as hora, m.nombre as profe, m.id as "profeId",
-              (select json_agg(case when a.id is not null then json_build_object('alumnaId', a.id, 'nombre', a.nombre,
-                  'enPausa', exists (select from pausas p where p.alumna_id = a.id and hoy() >= p.desde and hoy() < p.vuelve)) end
-                  order by n)
-               from generate_series(1, h.cupo) n
-               left join fijas f on f.horario_id = h.id and f.cama = n
-               left join alumnas a on a.id = f.alumna_id) as camas
+              (select json_agg(coalesce((select json_agg(json_build_object('alumnaId', a.id, 'nombre', a.nombre, 'semanas', f.semanas,
+                    'enPausa', exists (select from pausas p where p.alumna_id = a.id and hoy() >= p.desde and hoy() < p.vuelve)) order by f.semanas)
+                  from fijas f join alumnas a on a.id = f.alumna_id where f.horario_id = h.id and f.cama = n), '[]') order by n)
+               from generate_series(1, h.cupo) n) as camas
        from horarios h join miembros m on m.id = h.profe_id
        where h.activo order by h.dia, h.hora`,
     );
@@ -176,25 +178,29 @@ export function leerAlumnas(usuarioId: string) {
   return comoUsuario(usuarioId, async (db) => {
     const { rows } = await db.query<Alumna>(
       `select a.id, a.nombre, t.telefono,
-              coalesce((select json_agg(json_build_object('id', h.id, 'dia', h.dia, 'hora', to_char(h.hora, 'HH24:MI')) order by h.dia, h.hora)
+              coalesce((select json_agg(json_build_object('id', h.id, 'dia', h.dia, 'hora', to_char(h.hora, 'HH24:MI'), 'semanas', f.semanas) order by h.dia, h.hora)
                 from fijas f join horarios h on h.id = f.horario_id where f.alumna_id = a.id), '[]') as horarios,
               (select json_build_object('desde', p.desde, 'vuelve', p.vuelve, 'empezo', p.desde <= hoy())
                 from pausas p where p.alumna_id = a.id and p.vuelve > hoy()) as pausa,
               coalesce((select json_agg(v.vence order by v.vence) from recuperaciones r cross join lateral (select vence_real(r.estudio_id, r.vence) as vence) v
-                where r.alumna_id = a.id and r.usada_en is null and r.vence >= hoy() - 31 and v.vence >= hoy()), '[]') as recuperar,
-              (select r.id from recuperaciones r where r.alumna_id = a.id and r.usada_en is null and r.vence >= hoy() - 31 and vence_real(r.estudio_id, r.vence) >= hoy()
+                where r.alumna_id = a.id and r.usada_en is null and r.cuota_id is null and r.vence >= hoy() - 31 and v.vence >= hoy()), '[]') as recuperar,
+              s.sueltas, s.suelta,
+              (select r.id from recuperaciones r where r.alumna_id = a.id and r.usada_en is null and r.cuota_id is null and r.vence >= hoy() - 31 and vence_real(r.estudio_id, r.vence) >= hoy()
                 order by vence_real(r.estudio_id, r.vence) limit 1) as recuperacion,
-              coalesce((select json_agg(json_build_object('fecha', dia_de(c.inicio), 'hora', to_char(c.inicio at time zone 'America/Argentina/Buenos_Aires', 'HH24:MI'), 'recupera', l.tipo = 'recupera') order by c.inicio)
+              coalesce((select json_agg(json_build_object('fecha', dia_de(c.inicio), 'hora', to_char(c.inicio at time zone 'America/Argentina/Buenos_Aires', 'HH24:MI'), 'con', case when (select r.cuota_id is not null from recuperaciones r where r.id = l.recuperacion_id) then 'suelta' else l.tipo end) order by c.inicio)
                 from lugares l join clases c on c.id = l.clase_id where l.alumna_id = a.id and l.tipo <> 'fija' and l.falta_avisada is null and c.cancelada is null and c.inicio > now()), '[]') as reservas,
               (select coalesce(sum(q.monto - pagado(q.id)), 0)::int from cuotas q where q.alumna_id = a.id and q.mes <= hoy() and pagado(q.id) < q.monto) as debe,
               (select json_build_object('id', p.id, 'nombre', p.nombre, 'veces', p.veces, 'clases', p.clases, 'precio', p.precio,
                   'usadas', case when p.clases is null then 0 else clases_usadas(a.id, hoy()) end)
                 from planes_alumna x join planes p on p.id = x.plan_id where x.alumna_id = a.id) as plan,
               exists (select from reservas_frenadas f where f.alumna_id = a.id) as congelada,
-              exists (select from cuotas q where q.alumna_id = a.id and q.mes = date_trunc('month', hoy()::timestamp)::date) as "conCuota"
+              exists (select from cuotas q where q.alumna_id = a.id and q.mes = date_trunc('month', hoy()::timestamp)::date and not q.suelta) as "conCuota"
               , (select dia_de(x.creado)::text from accesos x where x.alumna_id = a.id and x.creado > now() - interval '30 days') as invitada,
               exists (select from cuentas_alumna x where x.alumna_id = a.id) as cuenta
        from alumnas a left join contactos t on t.alumna_id = a.id
+       cross join lateral (select coalesce(json_agg(v.vence order by v.vence), '[]') as sueltas, (array_agg(r.id order by v.vence))[1] as suelta
+         from recuperaciones r cross join lateral (select vence_real(r.estudio_id, r.vence) as vence) v
+         where r.alumna_id = a.id and r.usada_en is null and r.cuota_id is not null and r.vence >= hoy() - 31 and v.vence >= hoy()) s
        where a.activa
        order by a.nombre collate castellano`,
     );
@@ -220,7 +226,7 @@ export function leerParaExportar(usuarioId: string, que: "alumnas" | "cuotas") {
          from cuotas q join alumnas a on a.id = q.alumna_id cross join lateral (select pagado(q.id)::int as pagado) c
          order by q.mes desc, a.nombre collate castellano`
       : `select a.nombre, regexp_replace(t.telefono, '^\\+(..)', '\\1 '),
-                (select string_agg((array['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'])[h.dia] || to_char(h.hora, ' HH24:MI'), ', ' order by h.dia, h.hora)
+                (select string_agg((array['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'])[h.dia] || to_char(h.hora, ' HH24:MI') || case f.semanas when 1 then ' (1ª y 3ª semana)' when 2 then ' (2ª y 4ª semana)' else '' end, ', ' order by h.dia, h.hora)
                  from fijas f join horarios h on h.id = f.horario_id where f.alumna_id = a.id),
                 (select p.nombre from planes_alumna x join planes p on p.id = x.plan_id where x.alumna_id = a.id),
                 case when exists (select from pausas p where p.alumna_id = a.id and p.desde <= hoy() and p.vuelve > hoy()) then 'En pausa'
@@ -237,9 +243,9 @@ export function leerCobros(usuarioId: string) {
 /** Primero los que se ofrecen. */
 export function leerPlanes(usuarioId: string) {
   return comoUsuario(usuarioId, async (db) => (await db.query<PlanEstudio>(
-    `select p.id, p.nombre, p.descripcion, p.veces, p.clases, p.precio, p.activo,
+    `select p.id, p.nombre, p.descripcion, p.veces, p.clases, p.precio, p.activo, p.visible, p.sueltas, p.dias,
             (select count(*)::int from planes_alumna x join alumnas a on a.id = x.alumna_id where x.plan_id = p.id and a.activa) as alumnas
-     from planes p order by not p.activo, p.veces nulls last, p.clases, p.precio`)).rows);
+     from planes p order by not p.activo, p.veces nulls last, p.clases nulls last, p.sueltas, p.precio`)).rows);
 }
 
 export function leerMiPagina(usuarioId: string) {
@@ -262,13 +268,14 @@ export function leerResumen(usuarioId: string, mes: number) {
     const { rows: [total] } = await db.query<{ mes: string; cobrado: number; falta: number; deben: number; clases: number; canceladas: number; vinieron: number; faltas: number; atiempo: number; recuperaron: number }>(
       `select m.mes::text, q.*, c.* from (select (date_trunc('month', hoy()::timestamp) + make_interval(months => $1))::date as mes) m
        cross join lateral (select coalesce(sum(p.pagado), 0)::int as cobrado, coalesce(sum(greatest(x.monto - p.pagado, 0)), 0)::int as falta,
-           count(*) filter (where p.pagado < x.monto)::int as deben
+           count(distinct x.alumna_id) filter (where p.pagado < x.monto)::int as deben
          from cuotas x cross join lateral (select pagado(x.id) as pagado) p where x.mes = m.mes) q
        cross join lateral (select count(distinct k.id) filter (where k.cancelada is null)::int as clases, count(distinct k.id) filter (where k.cancelada is not null)::int as canceladas,
            count(distinct l.alumna_id) filter (where k.cancelada is null and l.falta_avisada is null)::int as vinieron,
-           count(l.id) filter (where k.cancelada is null and l.falta_avisada is not null)::int as faltas,
-           count(l.id) filter (where k.cancelada is null and l.falta_avisada is not null and l.a_tiempo)::int as atiempo,
-           count(l.id) filter (where k.cancelada is null and l.falta_avisada is null and l.tipo = 'recupera')::int as recuperaron
+           count(l.id) filter (where k.cancelada is null and l.falta_avisada is not null and not l.cubierta)::int as faltas,
+           count(l.id) filter (where k.cancelada is null and l.falta_avisada is not null and l.a_tiempo and not l.cubierta)::int as atiempo,
+           count(l.id) filter (where k.cancelada is null and l.falta_avisada is null and l.tipo = 'recupera'
+             and (select r.cuota_id is not null from recuperaciones r where r.id = l.recuperacion_id) is not true)::int as recuperaron
          from clases k left join lugares l on l.clase_id = k.id
          where k.inicio <= now() and k.inicio >= m.mes::timestamp at time zone $2 and k.inicio < (m.mes + interval '1 month') at time zone $2) c`,
       [mes, ZONA],
@@ -290,14 +297,14 @@ export function leerCuotas(usuarioId: string, mes: number) {
   return comoUsuario(usuarioId, async (db) => {
     const { rows: [este] } = await db.query<{ mes: string; hoy: string; faltan: number; sinPlan: number }>(
       `select m.mes::text, hoy()::text as hoy, (select count(*)::int from alumnas a where a.activa
-           and exists (select from planes_alumna where alumna_id = a.id) and not exists (select from cuotas where alumna_id = a.id and mes = m.mes)) as faltan,
+           and exists (select from planes_alumna where alumna_id = a.id) and not exists (select from cuotas where alumna_id = a.id and mes = m.mes and not suelta)) as faltan,
          (select count(*)::int from alumnas a where a.activa and exists (select from fijas where alumna_id = a.id)
            and not exists (select from planes_alumna where alumna_id = a.id)) as "sinPlan"
        from (select (date_trunc('month', hoy()::timestamp) + make_interval(months => $1))::date as mes) m`,
       [mes],
     );
     const { rows } = await db.query<Cuota>(
-      `select q.id, a.nombre, a.activa, t.telefono, q.mes::text, q.monto, q.plan, q.vence::text, p.pagado,
+      `select q.id, a.id as alumna, a.nombre, a.activa, t.telefono, q.mes::text, q.monto, q.suelta, q.plan, q.vence::text, p.pagado,
               p.pagado < q.monto and q.vence < hoy() as vencida,
               coalesce((select json_agg(json_build_object('id', g.id, 'monto', g.monto, 'fecha', g.fecha, 'medio', g.medio, 'quien', c.nombre,
                   'anulado', case when g.anulado is not null then json_build_object('motivo', g.motivo, 'quien', n.nombre,

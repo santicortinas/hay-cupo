@@ -24,10 +24,10 @@ test("una pantalla vieja de Ajustes no pisa el precio ni las reglas, y muestra l
   await ingresar(page);
   await page.goto("/panel/cuenta");
   const vieja = await context.newPage();
-  await vieja.goto("/panel/cuenta");
+  await page.goto("/panel/planes");
+  await vieja.goto("/panel/planes");
   const plan = async (p: Page) => {
-    await p.getByRole("region", { name: "Planes" }).locator(".ajuste").click();
-    const fila = p.locator(".plan").first();
+    const fila = p.locator(".planes > li").first();
     await fila.locator("summary").first().click();
     return fila;
   };
@@ -45,7 +45,8 @@ test("una pantalla vieja de Ajustes no pisa el precio ni las reglas, y muestra l
   await atrasada.getByRole("button", { name: "Guardar plan" }).click();
   await expect(vieja.getByText(/Guardamos el plan/)).toBeVisible();
 
-  await page.reload();
+  await page.goto("/panel/cuenta");
+  await vieja.goto("/panel/cuenta");
   await page.getByRole("region", { name: "Reglas para recuperar" }).locator(".ajuste").click();
   await vieja.getByRole("region", { name: "Reglas para recuperar" }).locator(".ajuste").click();
   await page.getByLabel("Días para usar la recuperación").fill("1");

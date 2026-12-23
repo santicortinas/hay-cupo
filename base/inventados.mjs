@@ -200,6 +200,11 @@ export async function cargarInventados(db, clave) {
       await db.query("insert into alumnas (estudio_id, nombre) values ($1, 'Renata G.')", [estudio]);
       await db.query("select poner_plan(id, $1, null) from alumnas where nombre = 'Renata G.' and estudio_id = $2", [plan, estudio]);
     }
+    if (e.pagina) {
+      await db.query("select guardar_plan(null, 'Pase libre', null, null, 110000, 999)");
+      for (const [nombre, n, precio, dias] of [["1 clase suelta", 1, 14000, 30], ["5 clases sueltas", 5, 62000, 60]])
+        await db.query("select guardar_plan(null, $1, null, null, $2, null, $3, $4)", [nombre, precio, n, dias]);
+    }
     await db.query("select cobrar_pausa(true)");
     if (e.pagina) {
       await db.query("select guardar_prueba(true, 'Dura 50 minutos y sale $8.000. Si después te anotás, te la descontamos.')");

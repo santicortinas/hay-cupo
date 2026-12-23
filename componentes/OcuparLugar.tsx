@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { asignar, buscarCandidatas } from "@/lib/acciones";
-import { diaYMes, type Candidata } from "@/lib/formato";
+import { diaYMes, LIBRE, type Candidata } from "@/lib/formato";
 import { Accion } from "./Accion";
 
 /** Quién puede ocupar este lugar: se elige con un toque. */
@@ -21,7 +21,7 @@ export function OcuparLugar({ clase, cuando, cama, alHacer }: { clase: string; c
   return (
     <>
       {candidatas.length === 0 ? (
-        <p>Nadie tiene clases para recuperar ni de un plan por mes que pueda usar en este horario.</p>
+        <p>Nadie tiene clases para recuperar, de un plan por mes o sueltas que pueda usar en este horario.</p>
       ) : (
         <>
           <p>Elegí quién viene. Primero están las que recuperan, por fecha de vencimiento.</p>
@@ -31,7 +31,7 @@ export function OcuparLugar({ clase, cuando, cama, alHacer }: { clase: string; c
                 <span className="quien">
                   <strong>{c.nombre}</strong>
                   <small>
-                    {c.recuperacion !== null ? `Puede recuperar hasta el ${diaYMes(c.vence)}` : `Le ${c.quedan === 1 ? "queda 1 clase" : `quedan ${c.quedan} clases`} de su plan ese mes`}
+                    {c.recuperacion !== null ? `${c.suelta ? "Tiene una clase suelta" : "Puede recuperar"} hasta el ${diaYMes(c.vence)}` : c.quedan > LIBRE / 2 ? "Tiene pase libre" : `Le ${c.quedan === 1 ? "queda 1 clase" : `quedan ${c.quedan} clases`} de su plan ese mes`}
                   </small>
                 </span>
                 <Accion

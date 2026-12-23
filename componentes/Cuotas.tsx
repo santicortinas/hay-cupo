@@ -1,5 +1,5 @@
 "use client";
-import { anularPago, cambiarCuota, cargarPago } from "@/lib/acciones";
+import { anularPago, anularSueltas, cambiarCuota, cargarPago } from "@/lib/acciones";
 import { diaYMes, enlaceRecordatorio, enPesos, fecha, pesos, type Cuota } from "@/lib/formato";
 import { Motivo } from "./Motivo";
 import { Accion } from "./Accion";
@@ -9,7 +9,7 @@ const cuando = (iso: string) => `${diaYMes(iso.slice(0, 10))} a las ${iso.slice(
 const nombreMes = (iso: string) => fecha(iso, { month: "long", year: "numeric" });
 
 function estado(q: Cuota) {
-  if (q.monto === 0) return "No paga este mes";
+  if (q.monto === 0) return q.suelta ? "Sin cargo" : "No paga este mes";
   return q.pagado < q.monto ? `Debe ${pesos(q.monto - q.pagado)}` : `Pagó ${pesos(q.monto)}`;
 }
 
@@ -17,7 +17,7 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
   const debe = q.monto - q.pagado;
   return (
     <div className="acciones-clase">
-      {q.plan && <p>Plan: {q.plan}</p>}
+      {q.plan && !q.suelta && <p>Plan: {q.plan}</p>}
       {debe > 0 &&
         (q.telefono ? (
           <a className="boton suave" href={enlaceRecordatorio(q.telefono, q)} target="_blank" rel="noopener noreferrer">
@@ -89,9 +89,9 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
         </section>
       )}
       <details className="plegable">
-        <summary>Cambiar el monto de esta cuota</summary>
+        <summary>{q.suelta ? "Cambiar el monto" : "Cambiar el monto de esta cuota"}</summary>
         <Accion key={`monto-${q.monto}`} accion={cambiarCuota} ocultos={{ cuota: q.id }} boton="Guardar monto">
-          <p>Cambia solo este mes. Con 0, no la paga.</p>
+          <p>{q.suelta ? "Cambia solo esta venta." : "Cambia solo este mes."} Con 0, no la paga.</p>
           <label>
             Monto
             <input name="monto" inputMode="numeric" defaultValue={enPesos(q.monto)} autoComplete="off" required />
@@ -99,6 +99,11 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
           <Motivo />
         </Accion>
       </details>
+      {q.suelta && q.pagado === 0 && q.monto > 0 && (
+        <Accion accion={anularSueltas} ocultos={{ cuota: q.id }} boton="Anular la venta" confirmar="Sí, anular la venta">
+          <p>Le saca esas clases y no las debe más. Sirve si la cargaste por error y todavía no usó ninguna.</p>
+        </Accion>
+      )}
       {q.cambios.length > 0 && (
         <details className="plegable">
           <summary>Cambios de monto</summary>
@@ -133,7 +138,7 @@ export function Cuotas({ titulo, cuotas, hoy, conMes, plegadas }: { titulo: stri
               titulo={q.nombre}
               subtitulo={
                 <>
-                  Cuota de {nombreMes(q.mes)}: {pesos(q.monto)}. {estado(q)}
+                  {q.suelta ? q.plan : `Cuota de ${nombreMes(q.mes)}`}: {pesos(q.monto)}. {estado(q)}
                   {q.telefono && <><br />{q.telefono}</>}
                 </>
               }
@@ -143,7 +148,7 @@ export function Cuotas({ titulo, cuotas, hoy, conMes, plegadas }: { titulo: stri
             >
               <strong>{q.nombre}</strong>
               <strong>{estado(q)}</strong>
-              <small>{conMes ? nombreMes(q.mes) : q.pagado > 0 && q.pagado < q.monto ? `Pagó ${pesos(q.pagado)}` : ""}</small>
+              <small>{q.suelta ? q.plan : conMes ? nombreMes(q.mes) : q.pagado > 0 && q.pagado < q.monto ? `Pagó ${pesos(q.pagado)}` : ""}</small>
               {q.pagado < q.monto && (
                 <small className={q.vencida ? "pronto" : undefined}>
                   {q.vencida ? "Venció el " : "Vence el "}

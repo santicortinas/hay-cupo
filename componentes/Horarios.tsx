@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { cambiarHorario, crearHorario, ponerFija, sacarFija, terminarHorario } from "@/lib/acciones";
-import { DIAS, type Alumna, type Horario, type Profe } from "@/lib/formato";
+import { DIAS, quedaLibre, SEMANAS, type Alumna, type Horario, type Profe } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { Avisos } from "./Avisos";
 
@@ -13,6 +13,22 @@ const Profes = ({ profes, valor }: { profes: Profe[]; valor?: string }) => (
       </option>
     ))}
   </select>
+);
+
+const queda = (k: Horario["camas"][number]) => {
+  const q = quedaLibre(k);
+  return q ? SEMANAS[q] : null;
+};
+
+export const CuandoViene = (p: { value?: string; onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void }) => (
+  <label>
+    Cuándo viene
+    <select name="semanas" {...p}>
+      <option value="">Todas las semanas</option>
+      <option value="1">{SEMANAS[1]} del mes</option>
+      <option value="2">{SEMANAS[2]} del mes</option>
+    </select>
+  </label>
 );
 
 export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; alumnas: Alumna[]; profes: Profe[] }) {
@@ -61,8 +77,9 @@ export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; a
       {conClases.length > 0 && (
         <div className="dias siempre" role="group" aria-label="Elegir día">
           {conClases.map((i) => {
-            const libres = horarios.filter((h) => h.dia === i + 1).reduce((n, h) => n + h.camas.filter((k) => !k).length, 0);
-            const texto = libres === 0 ? "Completo" : libres === 1 ? "1 libre" : `${libres} libres`;
+            const quedan = horarios.filter((h) => h.dia === i + 1).flatMap((h) => h.camas.map(quedaLibre));
+            const libres = quedan.filter((q) => q === 0).length;
+            const texto = libres === 0 ? (quedan.some((q) => q) ? "Unas semanas" : "Completo") : libres === 1 ? "1 libre" : `${libres} libres`;
             return (
               <button key={i} type="button" aria-pressed={i === dia} onClick={() => setPedido(i)}>
                 <span className="oculto">{DIAS[i]}</span>
@@ -80,7 +97,8 @@ export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; a
             <h2 id={`dia-${i}`}>{DIAS[i]}</h2>
             {delDia.map((h) => {
               const cama = elegida?.horario === h.id ? elegida.cama : 0;
-              const ocupante = cama ? h.camas[cama - 1] : null;
+              const ocupantes = cama ? h.camas[cama - 1] : [];
+              const libre = quedaLibre(ocupantes);
               return (
                 <article key={h.id} className="clase">
                   <header>
@@ -92,41 +110,49 @@ export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; a
                       <li key={j}>
                         <button
                           type="button"
-                          className={k ? "cama" : "cama libre"}
+                          className={k.length ? "cama" : "cama libre"}
                           aria-pressed={cama === j + 1}
                           onClick={() => setElegida(cama === j + 1 ? null : { horario: h.id, cama: j + 1 })}
                         >
-                          <strong>{k ? k.nombre : "Libre"}</strong>
+                          {k.length === 0 && <strong>Libre</strong>}
+                          {k.map((f) => (
+                            <span key={f.alumnaId}>
+                              <strong>{f.nombre}</strong>
+                              {f.semanas && <small> {SEMANAS[f.semanas]}</small>}
+                              {f.enPausa && <small> En pausa</small>}{" "}
+                            </span>
+                          ))}
+                          {queda(k) && <small className="queda">Libre {queda(k)}</small>}
                           <span className="oculto">, cama {j + 1}, {h.hora}</span>
-                          {k?.enPausa && <small>En pausa</small>}
                         </button>
                       </li>
                     ))}
                   </ul>
                   {cama > 0 && (
                     <div className="seleccion">
-                      {ocupante ? (
+                      {ocupantes.map((f) => (
                         <Accion
-                          key={`sacar-${h.id}-${cama}`}
+                          key={`sacar-${h.id}-${cama}-${f.alumnaId}`}
                           accion={sacarFija}
-                          ocultos={{ horario: h.id, alumna: ocupante.alumnaId }}
-                          boton={`Liberar la cama ${cama}`}
+                          ocultos={{ horario: h.id, alumna: f.alumnaId }}
+                          boton={ocupantes.length > 1 ? `Liberar el lugar de ${f.nombre}` : `Liberar la cama ${cama}`}
                           confirmar="Sí, liberar la cama"
                         >
                           <p>
-                            {ocupante.nombre} deja de tener esta cama fija de acá en adelante. Las clases que vienen quedan con la
+                            {f.nombre} deja de tener esta cama fija de acá en adelante{f.semanas && ` (${SEMANAS[f.semanas]})`}. Las clases que vienen quedan con la
                             cama libre.
                           </p>
                         </Accion>
-                      ) : (
+                      ))}
+                      {libre !== null && (
                         <Accion
-                          key={`${h.id}-${cama}`}
+                          key={`${h.id}-${cama}-${libre}`}
                           accion={ponerFija}
-                          ocultos={{ horario: h.id, cama: String(cama) }}
+                          ocultos={{ horario: h.id, cama: String(cama), ...(libre ? { semanas: String(libre) } : {}) }}
                           boton="Dejar como fija"
                         >
                           <label>
-                            Alumna fija en la cama {cama}
+                            Alumna fija en la cama {cama}{libre ? `, ${SEMANAS[libre]}` : ""}
                             <select name="alumna" required defaultValue="">
                               <option value="" disabled>
                                 Elegí una alumna
@@ -140,6 +166,7 @@ export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; a
                                 ))}
                             </select>
                           </label>
+                          {libre === 0 && <CuandoViene />}
                         </Accion>
                       )}
                     </div>

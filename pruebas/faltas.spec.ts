@@ -98,17 +98,17 @@ test("quien no avisó no recupera, y pasada una semana ya no se toca", async () 
   await falla("select quitar_falta($1)", [l], /más de una semana/);
 });
 
-test("quitar la falta devuelve la cama, o da otra si ya se ocupó, y avisa si está completa", async () => {
+test("quitar la falta devuelve la cama, pero si otra ya la tomó no se le quita", async () => {
   const c = await lunes9(1);
   const l = await lugar(c, "Sol M.");
   await faltaCon(c, "Sol M.", 30);
   expect(await uno("select asignar($1, $2, 2)", [await recuperacion("Paula G.", "hoy() + 60"), c])).toBe(2);
-  expect(await uno("select quitar_falta($1)", [l])).toBe(5);
+  // Hay otras camas libres, pero la fija no se mueve: su turno ya está cubierto y conserva la recuperación.
+  await falla("select quitar_falta($1)", [l], /ya lo cubrió otra alumna/);
+  expect(await uno("select count(*)::int from recuperaciones where lugar_id = $1", [l])).toBe(1);
+  await db.query("select quitar_recuperacion($1)", [await lugar(c, "Paula G.")]);
+  expect(await uno("select quitar_falta($1)", [l])).toBe(2);
   expect(await uno("select count(*)::int from recuperaciones where lugar_id = $1", [l])).toBe(0);
-
-  await db.query("select cargar_falta($1, null, false)", [l]);
-  for (const nombre of ["Inés R.", "Lucía B."]) await uno("select asignar($1, $2, null)", [await recuperacion(nombre, "hoy() + 60"), c]);
-  await falla("select quitar_falta($1)", [l], /completa/);
 });
 
 test("no se puede corregir una falta cuya recuperación ya se reservó", async () => {
@@ -202,7 +202,72 @@ test("darle lugar fijo donde ya venía a recuperar no le gasta la recuperación"
   await db.query("select poner_fija(horario_id, 6, $2) from clases where id = $1", [c, await alumna("Paula G.")]);
   expect(await usada(r)).toBeNull();
   expect((await db.query("select tipo, cama, recuperacion_id from lugares where id = $1", [await lugar(c, "Paula G.")])).rows)
-    .toEqual([{ tipo: "fija", cama: 5, recuperacion_id: null }]);
+    .toEqual([{ tipo: "fija", cama: 6, recuperacion_id: null }]);
+});
+
+/** Un miércoles 5:15 vacío, de tres camas, con sus clases en orden y en qué semana del mes cae cada una. */
+const nuevo = async () => {
+  const h = await uno("select crear_horario(3, '05:15', id, 3) from miembros where estudio_id = mi_estudio() and activo limit 1");
+  const clases = (await db.query("select id, (extract(day from dia_de(inicio))::int + 6) / 7 as n from clases where horario_id = $1 order by inicio", [h])).rows as { id: string; n: number }[];
+  return { h, clases };
+};
+const quienes = async (c: string) =>
+  (await db.query("select l.cama || ':' || a.nombre as x from lugares l join alumnas a on a.id = l.alumna_id where l.clase_id = $1 and l.falta_avisada is null order by l.cama", [c])).rows.map((r) => r.x);
+const suelta = async (nombre: string, c: string, cama: number) => uno("select asignar($1, $2, $3)", [await recuperacion(nombre, "hoy() + 90"), c, cama]);
+
+test("al dar una cama fija, la suelta se corre a otra; si no hay, no deja y dice qué día", async () => {
+  const { h, clases } = await nuevo();
+  await suelta("Paula G.", clases[1].id, 2);
+  expect(await uno("select poner_fija($1, 2, $2)", [h, await alumna("Sol M.")])).toBe(1);
+  expect(await quienes(clases[1].id)).toEqual(["1:Paula G.", "2:Sol M."]);
+  for (const c of clases) expect(await quienes(c.id)).toContain("2:Sol M.");
+  await suelta("Inés R.", clases[1].id, 3);
+  const dia = await uno("select to_char(dia_de(inicio), 'DD/MM') from clases where id = $1", [clases[1].id]);
+  await falla("select poner_fija($1, 3, $2)", [h, await alumna("Lucía B.")], new RegExp(`no queda otra libre \\(${dia}\\)`));
+  expect(await quienes(clases[1].id)).toEqual(["1:Paula G.", "2:Sol M.", "3:Inés R."]);
+});
+
+test("dos quincenales comparten la cama, la quinta semana queda libre y nadie más entra fija", async () => {
+  const { h, clases } = await nuevo();
+  await db.query("select poner_fija($1, 2, $2, 1)", [h, await alumna("Sol M.")]);
+  await falla("select poner_fija($1, 2, $2)", [h, await alumna("Inés R.")], /ya tiene alumna fija/);
+  await falla("select poner_fija($1, 2, $2, 1)", [h, await alumna("Inés R.")], /ya tiene alumna fija/);
+  await falla("select poner_fija($1, 2, $2, 3)", [h, await alumna("Inés R.")], /qué semanas/);
+  await db.query("select poner_fija($1, 2, $2, 2)", [h, await alumna("Paula G.")]);
+  for (const c of clases) expect(await quienes(c.id)).toEqual(c.n === 5 ? [] : [c.n % 2 ? "2:Sol M." : "2:Paula G."]);
+  // Al mudarlo de día siguen viniendo en sus semanas.
+  await db.query("select cambiar_horario($1, 7, '05:15', (select profe_id from horarios where id = $1), 3)", [h]);
+  const mudadas = (await db.query("select id, (extract(day from dia_de(inicio))::int + 6) / 7 as n from clases where horario_id = $1 and inicio > now() and extract(isodow from dia_de(inicio)) = 7", [h])).rows;
+  expect(mudadas.length).toBeGreaterThan(4);
+  for (const c of mudadas) expect(await quienes(c.id)).toEqual(c.n === 5 ? [] : [c.n % 2 ? "2:Sol M." : "2:Paula G."]);
+});
+
+test("si vuelve antes de la pausa recupera los días que nadie tomó, y dice cuáles ya están cubiertos", async () => {
+  const { h, clases } = await nuevo();
+  const sol = await alumna("Sol M.");
+  await db.query("select poner_fija($1, 1, $2)", [h, sol]);
+  await db.query("select pausar_alumna($1, hoy(), hoy() + 60)", [sol]);
+  // Sin elegir cama, la suelta deja para el final la de la fija que no viene.
+  expect(await uno("select asignar($1, $2, null)", [await recuperacion("Inés R.", "hoy() + 90"), clases[2].id])).toBe(2);
+  await suelta("Paula G.", clases[1].id, 1);
+  const dia = await uno("select to_char(dia_de(inicio), 'DD/MM') from clases where id = $1", [clases[1].id]);
+  expect(await uno("select cambiar_vuelta($1, hoy())", [sol])).toBe(dia);
+  expect(await quienes(clases[1].id)).toEqual(["1:Paula G."]);
+  expect(await quienes(clases[2].id)).toEqual(["1:Sol M.", "2:Inés R."]);
+  // Por el día cubierto, una clase para otro lugar. No cuenta para el máximo del mes.
+  const dada = "select r.id from recuperaciones r join lugares l on l.id = r.lugar_id where l.cubierta and l.alumna_id = $1";
+  expect((await db.query(dada, [sol])).rows).toHaveLength(1);
+  expect(await uno(dada.replace("r.id", "r.sin_tope"), [sol])).toBe(true);
+  await db.query("savepoint usada");
+  const otro = await uno("select crear_horario(4, '05:45', id, 1) from miembros where estudio_id = mi_estudio() and activo limit 1");
+  await db.query("select asignar($1, (select id from clases where horario_id = $2 order by inicio limit 1), null)", [await uno(dada, [sol]), otro]);
+  await db.query("rollback to usada");
+  // Si alarga la pausa, no la conserva; si la corta de nuevo, no se duplica.
+  await db.query("select pausar_alumna($1, hoy(), hoy() + 60)", [sol]);
+  expect((await db.query(dada, [sol])).rows).toHaveLength(0);
+  await db.query("select cambiar_vuelta($1, hoy() + 1)", [sol]);
+  await db.query("select cambiar_vuelta($1, hoy())", [sol]);
+  expect((await db.query(dada, [sol])).rows).toHaveLength(1);
 });
 
 test("si el vencimiento se corrió por un feriado y cae en la pausa, también se congela", async () => {

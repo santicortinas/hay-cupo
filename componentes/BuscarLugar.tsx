@@ -21,17 +21,17 @@ export function BuscarLugar({ recuperacion }: { recuperacion: string }) {
 
   if (datos === undefined) return error ? <p role="alert">{error}</p> : <p role="status">Cargando lugares</p>;
   if (datos === null) return <p>Esa recuperación ya no está disponible.</p>;
-  const { nombre, telefono, vence, cancelada, opciones } = datos;
+  const { nombre, telefono, vence, suelta, cancelada, opciones } = datos;
   const vistas = todas ? opciones : opciones.slice(0, 6);
   return (
     <div className="formulario">
       <p>
-        {nombre} puede recuperar hasta el {diaSemana(vence).toLowerCase()} {diaYMes(vence)}
+        {nombre} {suelta ? "puede usar su clase suelta" : "puede recuperar"} hasta el {diaSemana(vence).toLowerCase()} {diaYMes(vence)}
       </p>
       {telefono ? (
         <a
           className="boton suave"
-          href={enlaceWhatsApp(telefono, { nombre, vence, cancelada, opciones })}
+          href={enlaceWhatsApp(telefono, { nombre, vence, suelta, cancelada, opciones })}
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -42,7 +42,7 @@ export function BuscarLugar({ recuperacion }: { recuperacion: string }) {
       )}
       <p role="alert">{error}</p>
       {opciones.length === 0 ? (
-        <p>No hay clases donde la pueda usar antes de esa fecha: están completas, o ya llegó al máximo de recuperaciones por mes.</p>
+        <p>No hay clases donde la pueda usar antes de esa fecha: están completas{suelta ? "" : ", o ya llegó al máximo de recuperaciones por mes"}.</p>
       ) : (
         <ul className="lista-camas opciones">
           {vistas.map((o) => (

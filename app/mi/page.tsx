@@ -8,7 +8,7 @@ import { Tema } from "@/componentes/Tema";
 import { avisarFalta } from "@/lib/acciones-alumna";
 import { leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
 import { CLAVE_AVISOS } from "@/lib/avisos";
-import { diaSemana, diaYMes, fecha } from "@/lib/formato";
+import { diaSemana, diaYMes, enSueltas, fecha, LIBRE } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Mis clases", robots: { index: false } };
 
@@ -21,6 +21,8 @@ export default async function MisClases() {
   const liberadas = p.opciones.filter((o) => o.alerta && o.libre);
   const horas = p.horas === 1 ? "1 hora" : `${p.horas} horas`;
   const n = p.recuperar.length;
+  const s = p.sueltas.length;
+  const libre = p.plan?.clases === LIBRE;
   const proxima = p.clases.find((c) => !c.cancelada && !c.falta);
   const dias = proxima && (Date.parse(proxima.fecha) - Date.parse(progreso.hoy)) / 86_400_000;
   const { hechas, anotadas, total } = progreso.mes;
@@ -58,7 +60,7 @@ export default async function MisClases() {
                 <small>
                   {hechas === 0 ? "Todavía no fuiste a ninguna" : `Ya fuiste a ${hechas}`}
                   {!p.plan && quedan > 0 && (quedan === 1 ? ". Te queda 1" : `. Te quedan ${quedan}`)}.
-                  {p.plan && (total <= anotadas ? " Ya reservaste todas." : puedeEsteMes && ` Podés reservar ${total - anotadas} más.`)}
+                  {p.plan && !libre && (total <= anotadas ? " Ya reservaste todas." : puedeEsteMes && ` Podés reservar ${total - anotadas} más.`)}
                 </small>
               </div>
             )}
@@ -93,7 +95,7 @@ export default async function MisClases() {
                   <strong className={c.cancelada || c.falta ? "anulado" : undefined}>{diaSemana(c.fecha)} {diaYMes(c.fecha)}</strong>
                   <small>
                     {c.hora}, con {c.profe}
-                    {c.recupera && ". Recuperás una clase"}
+                    {c.recupera && (c.suelta ? ". Clase suelta" : ". Recuperás una clase")}
                     {c.delPlan && ". De tu plan del mes"}
                   </small>
                 </span>
@@ -101,8 +103,8 @@ export default async function MisClases() {
                   <span className="estado">Cancelada</span>
                 ) : c.falta ? (
                   <span className="estado">
-                    Avisaste que no vas
-                    <small>Si fue un error, escribile a tu estudio.</small>
+                    {c.cubierta ? "Otra tiene tu lugar" : "Avisaste que no vas"}
+                    <small>{c.cubierta ? "Ya estaba cubierto por tu pausa. Te dimos una clase para recuperar." : "Si fue un error, escribile a tu estudio."}</small>
                   </span>
                 ) : (
                   <Accion
@@ -139,8 +141,9 @@ export default async function MisClases() {
           })}
         </section>
         <section className="seccion" aria-labelledby="t-recuperar">
-          <h2 id="t-recuperar">{p.plan ? "Reservar una clase" : "Para recuperar"}</h2>
-          {p.plan && (
+          <h2 id="t-recuperar">{p.plan || s > 0 ? "Reservar una clase" : "Para recuperar"}</h2>
+          {libre && <p>Tenés pase libre: reservá todas las que quieras, de este mes y del que viene.</p>}
+          {p.plan && !libre && (
             <p>
               Tu plan es de {p.plan.clases === 1 ? "1 clase" : `${p.plan.clases} clases`} por mes. Este mes {p.plan.usadas === 0 ? "no usaste ninguna" : `usaste o reservaste ${p.plan.usadas}`}
               {p.plan.proximo > 0 && `, y del próximo reservaste ${p.plan.proximo}`}. Las que no uses no pasan al mes siguiente.
@@ -148,7 +151,13 @@ export default async function MisClases() {
           )}
           {p.plan && !p.frenada && p.plan.usadas >= p.plan.clases && <p className="nota">Ya usaste o reservaste todas las de este mes. Lo que reserves ahora sale de tu plan del mes que viene.</p>}
           {p.frenada && <p>Tus reservas están congeladas. Para volver a reservar, hablá con tu estudio.</p>}
-          {p.plan && n === 0 ? (
+          {s > 0 && (
+            <p>
+              <strong>Te {s === 1 ? "queda" : "quedan"} {enSueltas(s)}, {s === 1 ? "hasta" : "y la primera vence"} el {diaYMes(p.sueltas[0])}.</strong>
+              {(p.plan || n > 0) && " Se usan al final, después de lo demás."}
+            </p>
+          )}
+          {n === 0 && (p.plan || s > 0) ? (
             !p.frenada && <LugaresParaRecuperar opciones={p.opciones} hoy={progreso.hoy} />
           ) : n === 0 ? (
             <p>No tenés clases para recuperar. Si avisás con {horas} o más que no podés ir, la clase aparece acá.</p>

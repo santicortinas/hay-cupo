@@ -1,84 +1,102 @@
 import { Fragment } from "react";
-import { activarPlan, guardarPlan } from "@/lib/acciones";
-import { enPesos, pesos, type PlanEstudio } from "@/lib/formato";
+import { activarPlan, guardarPlan, mostrarPlan } from "@/lib/acciones";
+import { enDias, enPesos, pesos, tipoDe, type PlanEstudio, type TipoPlan } from "@/lib/formato";
 import { Accion } from "./Accion";
+import { Cantidad } from "./Cantidad";
 
 const cuantas = (n: number) => (n === 1 ? "1 alumna" : `${n} alumnas`);
 
-/** Lo que muestra la pantalla: si al guardar ya es otra cosa, la base no lo pisa (sin_cambios). */
-const antes = (p: PlanEstudio) => [p.nombre, p.descripcion ?? "", p.veces ?? "", p.clases ?? "", p.precio].join("|");
+const TIPOS: { tipo: TipoPlan; titulo: string; que: string; etiqueta: string; opciones: number[]; max: number }[] = [
+  { tipo: "semana", titulo: "Por semana", que: "Tiene su lugar fijo y paga todos los meses.", etiqueta: "Veces por semana", opciones: [1, 2, 3], max: 7 },
+  { tipo: "mes", titulo: "Por mes", que: "Paga todos los meses y reserva donde haya lugar. Las que no usa no pasan al mes siguiente.", etiqueta: "Clases por mes", opciones: [4, 8, 12], max: 60 },
+  { tipo: "sueltas", titulo: "Clases sueltas", que: "Paga una sola vez y las usa cuando quiere, hasta que vencen. Se pueden sumar a cualquier plan.", etiqueta: "Cuántas clases", opciones: [1, 2, 3, 4, 5], max: 60 },
+  { tipo: "libre", titulo: "Pase libre", que: "Paga todos los meses y reserva todas las que quiera, donde haya lugar.", etiqueta: "", opciones: [], max: 0 },
+];
 
-function Campos({ p }: { p?: PlanEstudio }) {
+/** Lo que muestra la pantalla: si al guardar ya es otra cosa, la base no lo pisa (sin_cambios). */
+const antes = (p: PlanEstudio) => [p.nombre, p.descripcion ?? "", p.veces ?? "", p.clases ?? "", p.precio, p.sueltas ?? "", p.dias ?? ""].join("|");
+
+function Campos({ t, p }: { t: (typeof TIPOS)[number]; p?: PlanEstudio }) {
   return (
     <>
+      {t.max > 0 && <Cantidad etiqueta={t.etiqueta} opciones={t.opciones} max={t.max} inicial={p?.veces ?? p?.clases ?? p?.sueltas ?? undefined} />}
       <label>
-        Nombre
-        <input name="nombre" maxLength={60} autoComplete="off" defaultValue={p?.nombre} required />
+        {t.tipo === "sueltas" ? "Precio" : "Precio por mes"}
+        <input name="precio" inputMode="numeric" autoComplete="off" defaultValue={p && enPesos(p.precio)} required />
+      </label>
+      {t.tipo === "sueltas" && (
+        <label>
+          Días para usarlas
+          <input name="dias" type="number" inputMode="numeric" min={1} max={365} defaultValue={p?.dias ?? 30} required />
+        </label>
+      )}
+      <label>
+        {p ? "Nombre" : "Nombre (opcional)"}
+        <input name="nombre" maxLength={60} autoComplete="off" defaultValue={p?.nombre} required={!!p} />
       </label>
       <label>
         Descripción (opcional)
         <input name="descripcion" maxLength={200} autoComplete="off" defaultValue={p?.descripcion ?? ""} />
       </label>
-      <label>
-        Cuántas clases
-        <input name="cuantas" type="number" inputMode="numeric" min={1} max={60} defaultValue={p?.clases ?? p?.veces ?? undefined} required />
-      </label>
-      <label>
-        Cada cuánto
-        <select name="cada" defaultValue={p?.clases ? "mes" : "semana"}>
-          <option value="semana">Por semana, con lugar fijo</option>
-          <option value="mes">Por mes, reserva donde haya lugar</option>
-        </select>
-      </label>
-      <label>
-        Precio por mes
-        <input name="precio" inputMode="numeric" autoComplete="off" defaultValue={p && enPesos(p.precio)} required />
-      </label>
     </>
   );
 }
 
-export function Planes({ planes }: { planes: PlanEstudio[] }) {
+function Fila({ t, p }: { t: (typeof TIPOS)[number]; p: PlanEstudio }) {
   return (
-    <>
-      <p>Lo que ofrecés y cuánto sale por mes. A cada alumna le elegís el suyo en Alumnas.</p>
-      {planes.map((p) => (
-        <details key={p.id} className="plegable plan">
-          <summary>
-            <span className="quien">
-              <strong>{p.nombre}</strong>
-              <small>
-                {pesos(p.precio)}. {p.activo ? cuantas(p.alumnas) : `Ya no se ofrece, ${cuantas(p.alumnas)}`}
-              </small>
-            </span>
-            <span className="editar">Editar</span>
-          </summary>
-          <Accion accion={guardarPlan} ocultos={{ plan: p.id, antes: antes(p) }} boton="Guardar plan">
-            <Fragment key={antes(p)}>
-              <Campos p={p} />
-            </Fragment>
-            {p.alumnas > 0 && (
-              <p>
-                Si cambiás el precio, le cambia a {cuantas(p.alumnas)} en las cuotas que crees desde ahora. Las que ya están creadas quedan igual. Si
-                cambiás cada cuánto, conservan sus lugares fijos y lo que ya reservaron.
-              </p>
-            )}
-          </Accion>
-          {p.activo ? (
-            <Accion key="dejar" accion={activarPlan} ocultos={{ plan: p.id }} boton={<>Dejar de ofrecer<span className="oculto"> {p.nombre}</span></>} confirmar="Sí, dejar de ofrecerlo">
-              <p>No se lo vas a poder dar a otras alumnas. Quienes ya lo tienen siguen igual.</p>
-            </Accion>
-          ) : (
-            <Accion key="volver" accion={activarPlan} ocultos={{ plan: p.id, activo: "si" }} boton={<>Volver a ofrecer<span className="oculto"> {p.nombre}</span></>} />
+    <li>
+      <div className="cabeza">
+        <span className="quien">
+          <strong>{p.nombre}</strong>
+          <small>
+            {pesos(p.precio)}
+            {p.dias ? `. Vencen a los ${enDias(p.dias)}` : ` por mes. ${cuantas(p.alumnas)}`}
+            {!p.activo && ". Ya no se ofrece"}
+          </small>
+        </span>
+        {p.activo && (
+          <Accion accion={mostrarPlan} ocultos={{ plan: p.id, ver: p.visible ? "no" : "si" }} prendido={p.visible} boton={<>La ven<span className="oculto"> las alumnas: {p.nombre}</span></>} />
+        )}
+      </div>
+      <details className="plegable">
+        <summary>Editar<span className="oculto"> {p.nombre}</span></summary>
+        <Accion accion={guardarPlan} ocultos={{ plan: p.id, tipo: t.tipo, antes: antes(p) }} boton="Guardar plan">
+          <Fragment key={antes(p)}>
+            <Campos t={t} p={p} />
+          </Fragment>
+          {p.sueltas ? <p>Lo que ya vendiste queda igual.</p> : p.alumnas > 0 && (
+            <p>Si cambiás el precio, le cambia a {cuantas(p.alumnas)} en las cuotas que crees desde ahora. Las que ya están creadas quedan igual.</p>
           )}
-        </details>
-      ))}
-      <details className="plegable" open={!planes.length}>
-        <summary className="boton suave">Agregar plan</summary>
-        <Accion accion={guardarPlan} boton="Agregar" limpiar>
-          <Campos />
         </Accion>
+        {p.activo ? (
+          <Accion key="dejar" accion={activarPlan} ocultos={{ plan: p.id }} boton={<>Dejar de ofrecer<span className="oculto"> {p.nombre}</span></>} confirmar="Sí, dejar de ofrecerlo">
+            <p>No se lo vas a poder dar a otras alumnas. Quienes ya lo tienen siguen igual.</p>
+          </Accion>
+        ) : (
+          <Accion key="volver" accion={activarPlan} ocultos={{ plan: p.id, activo: "si" }} boton={<>Volver a ofrecer<span className="oculto"> {p.nombre}</span></>} />
+        )}
       </details>
-    </>
+    </li>
   );
+}
+
+export function Planes({ planes }: { planes: PlanEstudio[] }) {
+  return TIPOS.map((t) => {
+    const suyos = planes.filter((p) => tipoDe(p) === t.tipo);
+    return (
+      <section key={t.tipo} className="seccion" aria-label={t.titulo}>
+        <h2>{t.titulo}</h2>
+        <p className="nota">{t.que}</p>
+        {suyos.length > 0 && <ul className="planes">{suyos.map((p) => <Fila key={p.id} t={t} p={p} />)}</ul>}
+        {(t.tipo !== "libre" || !suyos.length) && (
+          <details className="plegable">
+            <summary className="boton suave">Agregar<span className="oculto"> {t.titulo.toLowerCase()}</span></summary>
+            <Accion key={suyos.length} accion={guardarPlan} ocultos={{ tipo: t.tipo }} boton="Agregar plan" limpiar>
+              <Campos t={t} />
+            </Accion>
+          </details>
+        )}
+      </section>
+    );
+  });
 }

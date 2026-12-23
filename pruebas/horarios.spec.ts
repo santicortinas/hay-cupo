@@ -112,7 +112,7 @@ test("pausar libera sus camas, corre el vencimiento, y volver antes lo deshace",
 
   await app.query("select cambiar_vuelta($1, hoy() + 28)", [vera]);
   expect(await vence()).toBe(masDias(28));
-  expect(await uno("select cambiar_vuelta($1, hoy())", [vera])).toBe(0);
+  expect(await uno("select cambiar_vuelta($1, hoy())", [vera])).toBeNull();
   expect(await vence()).toBe(antes);
   expect(await ocupantes(await clase(h, 2))).toContain("Vera T.");
   expect(await uno("select count(*)::int from pausas where alumna_id = $1", [vera])).toBe(0);
@@ -231,7 +231,7 @@ test("una profe no puede cambiar nada, y otro estudio tampoco", async () => {
 });
 
 test("la app no puede ejecutar las piezas internas", async () => {
-  for (const f of ["exigir_duena()", "completar(null)", "congelar(null)", "vaciar(null, null, null)", "sin_lugar(null)", "exigir_miembro()", "anotar(null, null, null)", "falta_usada()", "con_pausa(null, null, null)", "ajustar_cuotas(null)"])
+  for (const f of ["exigir_duena()", "completar(null)", "congelar(null)", "vaciar(null, null, null)", "dias_cubiertos(null)", "exigir_miembro()", "anotar(null, null, null)", "falta_usada()", "con_pausa(null, null, null)", "ajustar_cuotas(null)"])
     await falla(`select ${f}`, [], /permission denied/);
   const { rows } = await admin.query(
     `select proname from pg_proc p where pronamespace = 'public'::regnamespace and has_function_privilege('hc_auth', p.oid, 'execute')`);

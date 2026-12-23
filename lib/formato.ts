@@ -1,5 +1,5 @@
 export type Cama =
-  | { estado: "fija" | "recupera" | "plan"; nombre: string; lugar: string }
+  | { estado: "fija" | "recupera" | "plan" | "suelta"; nombre: string; lugar: string }
   | { estado: "libre"; falta?: string };
 
 export type Falta = {
@@ -10,6 +10,8 @@ export type Falta = {
   avisada: string | null;
   // Solo para la dueña; a la profe le llegan en null.
   aTiempo: boolean | null;
+  /** Volvió antes de la pausa y ese día otra ya tenía su lugar. */
+  cubierta: boolean;
   /** La recuperación que ganó y todavía no usó. */
   recuperacion: string | null;
 };
@@ -47,8 +49,8 @@ export type Pago = {
 };
 
 export type Cuota = {
-  id: string; nombre: string; activa: boolean; telefono: string | null; mes: string; monto: number; pagado: number;
-  plan: string | null; vence: string; vencida: boolean; pagos: Pago[];
+  id: string; alumna: string; nombre: string; activa: boolean; telefono: string | null; mes: string; monto: number; pagado: number;
+  suelta: boolean; plan: string | null; vence: string; vencida: boolean; pagos: Pago[];
   cambios: { antes: number; despues: number; motivo: string; quien: string; cuando: string }[];
 };
 
@@ -58,7 +60,7 @@ export type Reglas = { horas: number; dias: number; max: number };
 export type Opcion = { clase: string; fecha: string; hora: string; profe: string; libres: number };
 
 /** Una alumna que puede venir a una clase: a recuperar, o con las clases de su plan del mes. */
-export type Candidata = { alumna: string; nombre: string } & ({ recuperacion: string; vence: string } | { recuperacion: null; quedan: number });
+export type Candidata = { alumna: string; nombre: string } & ({ recuperacion: string; vence: string; suelta: boolean } | { recuperacion: null; quedan: number });
 
 export type HorarioDelMes = { dia: number; hora: string; clases: number; lugares: number; ocupados: number };
 
@@ -68,22 +70,32 @@ export type Horario = {
   hora: string;
   profe: string;
   profeId: string;
-  /** Una por cama, en orden. null: no tiene alumna fija. */
-  camas: ({ alumnaId: string; nombre: string; enPausa: boolean } | null)[];
+  /** Por cama, en orden, sus fijas: ninguna, una, o dos que se alternan. */
+  camas: { alumnaId: string; nombre: string; enPausa: boolean; semanas: Semanas | null }[][];
 };
+
+/** Las dos semanas del mes en que viene. */
+export type Semanas = 1 | 2;
+export const SEMANAS = { 1: "1ª y 3ª semana", 2: "2ª y 4ª semana" };
+/** Qué queda sin fija en una cama. 0: todas las semanas; null: nada. */
+export const quedaLibre = (fijas: Horario["camas"][number]): Semanas | 0 | null =>
+  !fijas.length ? 0 : fijas.length === 1 && fijas[0].semanas ? (fijas[0].semanas === 1 ? 2 : 1) : null;
 
 export type Alumna = {
   id: string;
   nombre: string;
   telefono: string | null;
-  horarios: { id: string; dia: number; hora: string }[];
+  horarios: { id: string; dia: number; hora: string; semanas: Semanas | null }[];
   pausa: { desde: string; vuelve: string; empezo: boolean } | null;
   /** Hasta cuándo puede usar cada clase que tiene para recuperar. */
   recuperar: string[];
   /** La que vence primero. */
   recuperacion: string | null;
+  /** Lo mismo, para las clases sueltas que compró. */
+  sueltas: string[];
+  suelta: string | null;
   /** Las que ya eligió, además de su horario fijo. */
-  reservas: { fecha: string; hora: string; recupera: boolean }[];
+  reservas: { fecha: string; hora: string; con: "recupera" | "suelta" | "plan" }[];
   debe: number;
   /** Por semana (veces) o por mes (clases); usadas es de este mes. */
   plan: { id: string; nombre: string; veces: number | null; clases: number | null; usadas: number; precio: number } | null;
@@ -104,10 +116,12 @@ export type PanelAlumna = {
   whatsapp: string | null;
   pausa: { desde: string; vuelve: string } | null;
   recuperar: string[];
+  /** Cuándo vence cada clase suelta que le queda. */
+  sueltas: string[];
   /** Solo si su plan es por mes. Las usadas incluyen las reservadas. */
   plan: { clases: number; usadas: number; proximo: number } | null;
   frenada: boolean;
-  clases: { lugar: string; fecha: string; hora: string; profe: string; recupera: boolean; delPlan: boolean; cancelada: boolean; falta: boolean; aTiempo: boolean }[];
+  clases: { lugar: string; fecha: string; hora: string; profe: string; recupera: boolean; suelta: boolean; cubierta: boolean; delPlan: boolean; cancelada: boolean; falta: boolean; aTiempo: boolean }[];
   opciones: { clase: string; fecha: string; hora: string; profe: string; libre: boolean; alerta: boolean; /** Ya pasó el límite para arrepentirse. */ tarde: boolean }[];
 };
 
@@ -128,13 +142,25 @@ export type Progreso = {
 
 /** Lo que ve la alumna de sus pagos. */
 export type Plan = {
-  planes: { nombre: string; descripcion: string | null; precio: number; suyo: boolean }[];
+  planes: (PlanPublico & { suyo: boolean })[];
   alias: string | null;
-  cuotas: { mes: string; plan: string | null; monto: number; pagado: number; vence: string; vencida: boolean; pagos: { monto: number; fecha: string; medio: string }[] }[];
+  cuotas: { mes: string; suelta: boolean; plan: string | null; monto: number; pagado: number; vence: string; vencida: boolean; pagos: { monto: number; fecha: string; medio: string }[] }[];
 };
 
-/** Un plan que ofrece el estudio, y cuántas alumnas lo tienen. */
-export type PlanEstudio = { id: string; nombre: string; descripcion: string | null; veces: number | null; clases: number | null; precio: number; activo: boolean; alumnas: number };
+/** Un plan como lo ven las alumnas. Con `sueltas` es un paquete: se paga una vez y vence a los `dias`. */
+export type PlanPublico = { nombre: string; descripcion: string | null; precio: number; sueltas: number | null; dias: number | null };
+
+/** Un plan que ofrece el estudio, y cuántas alumnas lo tienen. Es por semana (veces), por mes (clases) o un paquete (sueltas). */
+export type PlanEstudio = PlanPublico & { id: string; veces: number | null; clases: number | null; activo: boolean; visible: boolean; alumnas: number };
+
+/** Clases por mes de un pase libre: sin tope. */
+export const LIBRE = 999;
+export type TipoPlan = "semana" | "mes" | "sueltas" | "libre";
+export const tipoDe = (p: PlanEstudio): TipoPlan => (p.sueltas ? "sueltas" : p.veces ? "semana" : p.clases === LIBRE ? "libre" : "mes");
+export const enDias = (n: number) => (n === 1 ? "1 día" : `${n} días`);
+export const enSueltas = (n: number) => (n === 1 ? "1 clase suelta" : `${n} clases sueltas`);
+export const nombrePlan = (tipo: TipoPlan, n: number) =>
+  tipo === "libre" ? "Pase libre" : tipo === "sueltas" ? enSueltas(n) : tipo === "mes" ? (n === 1 ? "1 clase por mes" : `${n} clases por mes`) : n === 1 ? "1 vez por semana" : `${n} veces por semana`;
 
 /** Lo que queda del mes contando hoy, redondeado a $100. */
 export function proporcional(precio: number, hoy: string) {
@@ -160,11 +186,11 @@ export function normalizarTelefono(texto: string) {
 /** Mensaje para la alumna. Lo manda la dueña desde su WhatsApp. */
 export function enlaceWhatsApp(
   telefono: string,
-  { nombre, vence, cancelada, opciones }: { nombre: string; vence: string; cancelada: string | null; opciones: Opcion[] },
+  { nombre, vence, suelta, cancelada, opciones }: { nombre: string; vence: string; suelta?: boolean; cancelada: string | null; opciones: Opcion[] },
 ) {
   const cuando = (iso: string) => `${diaSemana(iso).toLowerCase()} ${diaYMes(iso)}`;
   const texto = [
-    `Hola ${nombre.split(" ")[0]}! ${cancelada ? `Cancelamos la clase del ${cuando(cancelada)}, así que tenés` : "Tenés"} una clase para recuperar hasta el ${cuando(vence)}.`,
+    `Hola ${nombre.split(" ")[0]}! ${cancelada ? `Cancelamos la clase del ${cuando(cancelada)}, así que tenés` : "Tenés"} una clase ${suelta ? "suelta para usar" : "para recuperar"} hasta el ${cuando(vence)}.`,
     ...(opciones.length
       ? ["Hay lugar en:", ...opciones.slice(0, 6).map((o) => `- ${cuando(o.fecha)}, ${o.hora}, con ${o.profe}`),
          opciones.length > 6 ? "Si ninguno te sirve, hay más. ¿Cuál preferís?" : "¿Cuál preferís?"]
@@ -178,8 +204,8 @@ export const enlaceCancelada = (telefono: string, nombre: string, c: Pick<Clase,
   `https://wa.me/${telefono.replace(/\D/g, "")}?text=${encodeURIComponent(`Hola ${nombre.split(" ")[0]}! Se canceló la clase del ${diaSemana(c.fecha).toLowerCase()} ${diaYMes(c.fecha)}, ${c.hora}. No la perdés: la podés tomar otro día.`)}`;
 
 /** Recordatorio de una cuota sin pagar. También lo manda la dueña. */
-export function enlaceRecordatorio(telefono: string, { nombre, mes, monto, pagado, vence, vencida }: Cuota) {
-  const texto = `Hola ${nombre.split(" ")[0]}! Te recuerdo que ${pagado ? "falta pagar una parte de" : "está pendiente"} la cuota de ${fecha(mes, { month: "long" })}: ${pesos(monto - pagado)}. ${vencida ? "Venció" : "Vence"} el ${diaYMes(vence)}. Si ya la pagaste, avisame. Gracias!`;
+export function enlaceRecordatorio(telefono: string, { nombre, mes, suelta, plan, monto, pagado, vence, vencida }: Cuota) {
+  const texto = `Hola ${nombre.split(" ")[0]}! Te recuerdo que ${pagado ? "falta pagar una parte de" : "está pendiente"} ${suelta ? `lo de tus clases (${plan})` : `la cuota de ${fecha(mes, { month: "long" })}`}: ${pesos(monto - pagado)}. ${vencida ? "Venció" : "Vence"} el ${diaYMes(vence)}. Si ya la pagaste, avisame. Gracias!`;
   return `https://wa.me/${telefono.replace(/\D/g, "")}?text=${encodeURIComponent(texto)}`;
 }
 

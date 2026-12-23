@@ -172,7 +172,7 @@ test.describe("reglas de cuotas", () => {
 
   test("un formulario viejo de Ajustes no pisa lo que cambió", async () => {
     const plan = await uno("select guardar_plan(null, 'Viejo', null, 2, 70000)");
-    const antes = "Viejo||2||70000";
+    const antes = "Viejo||2||70000||";
     expect(await uno("select sin_cambios('plan', $1, $2)", [plan, antes])).toBe(true);
     await db.query("select guardar_plan($1, 'Viejo', null, 2, 80000)", [plan]);
     await falla("select sin_cambios('plan', $1, $2)", [plan, antes], /cambió en otra pantalla/);
@@ -361,10 +361,10 @@ test("en el celular carga una parte, el resto, y anula un pago", async ({ page }
 
 test("cambia los precios en Ajustes y crea las cuotas del mes que viene", async ({ page }) => {
   await entrar(page);
-  await page.goto("/panel/cuenta");
-  const planes = page.getByRole("region", { name: "Planes" });
-  await planes.locator(".ajuste").click();
-  await planes.locator(".plan > summary", { hasText: "1 vez por semana" }).click();
+  await page.goto("/panel/planes");
+  const planes = page.getByRole("region", { name: "Por semana" });
+  const una = planes.locator(".planes > li", { hasText: "1 vez por semana" });
+  await una.locator("summary").first().click();
   const precio = planes.getByLabel("Precio por mes").filter({ visible: true });
   const guardar = planes.getByRole("button", { name: "Guardar plan" }).filter({ visible: true });
   await precio.fill("55.5");
@@ -374,13 +374,15 @@ test("cambia los precios en Ajustes y crea las cuotas del mes que viene", async 
   await precio.fill("55.000");
   await guardar.click();
   await expect(page.getByText(/Guardamos el plan/)).toBeVisible();
+  await page.reload();
+  await expect(una).toContainText("$ 55.000");
+  await page.goto("/panel/cuenta");
   const cuotas = page.getByRole("region", { name: "Cuotas" });
   await cuotas.locator(".ajuste").click();
   await cuotas.getByLabel("No paga los días en pausa").check();
   await cuotas.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByText(/^Guardado\./)).toBeVisible();
   await page.reload();
-  await expect(planes.locator(".plan > summary", { hasText: "1 vez por semana" })).toContainText("$ 55.000");
   await expect(page.getByLabel("No paga los días en pausa")).toBeChecked();
   await page.goto("/panel/cuotas?mes=1");
   await page.getByRole("button", { name: /^Crear cuotas de / }).click();
@@ -390,16 +392,15 @@ test("cambia los precios en Ajustes y crea las cuotas del mes que viene", async 
 
 test("arma un plan, se lo da a una alumna nueva con la parte del mes y avisa que no coincide", async ({ page }) => {
   await entrar(page);
-  await page.goto("/panel/cuenta");
-  const planes = page.getByRole("region", { name: "Planes" });
-  await planes.locator(".ajuste").click();
-  await planes.locator("summary", { hasText: "Agregar plan" }).click();
+  await page.goto("/panel/planes");
+  const planes = page.getByRole("region", { name: "Por semana" });
+  await planes.locator("summary", { hasText: "Agregar" }).click();
   const campo = (n: string) => planes.getByLabel(n).filter({ visible: true });
-  await campo("Nombre").fill("Mañanas");
-  await campo("Cuántas clases").fill("2");
+  await campo("Nombre (opcional)").fill("Mañanas");
+  await campo("Veces por semana").fill("2");
   await campo("Precio por mes").fill("31.000");
-  await planes.getByRole("button", { name: "Agregar", exact: true }).click();
-  await expect(planes.locator(".plan > summary", { hasText: "Mañanas" })).toContainText("0 alumnas");
+  await planes.getByRole("button", { name: "Agregar plan" }).click();
+  await expect(planes.locator(".planes > li", { hasText: "Mañanas" })).toContainText("0 alumnas");
   await page.goto("/panel/alumnas");
   await page.getByRole("button", { name: "Agregar alumna" }).click();
   await page.getByLabel("Nombre", { exact: true }).fill("Zoe Prueba");

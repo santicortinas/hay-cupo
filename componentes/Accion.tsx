@@ -13,6 +13,7 @@ export function Accion({
   confirmar,
   tranquilo,
   quieta,
+  prendido,
   limpiar,
   onHecho,
   children,
@@ -25,6 +26,8 @@ export function Accion({
   tranquilo?: boolean;
   /** Tras un corte no actualiza la pantalla: lo que mostraba es lo que frena un pago repetido. */
   quieta?: boolean;
+  /** El botón es un interruptor, y así está ahora. */
+  prendido?: boolean;
   /** Para los formularios de alta: vacía los campos cuando se guardó. */
   limpiar?: boolean;
   /** Se llama con cada resultado, con aviso o con error. */
@@ -77,8 +80,12 @@ export function Accion({
       {children}
       <p role="alert">{resultado?.en === turno && resultado.error}</p>
       {/* Sin disabled: un botón deshabilitado pierde el foco y el teclado vuelve al principio. */}
-      <button className={confirmar && !tranquilo ? "boton peligro" : "boton"} aria-disabled={enviando}>
-        {enviando ? "Guardando" : (confirmar ?? boton)}
+      <button
+        className={prendido !== undefined ? "interruptor" : confirmar && !tranquilo ? "boton peligro" : "boton"}
+        aria-disabled={enviando}
+        {...(prendido !== undefined && { role: "switch", "aria-checked": prendido })}
+      >
+        {enviando && prendido === undefined ? "Guardando" : (confirmar ?? boton)}
       </button>
     </form>
   );
