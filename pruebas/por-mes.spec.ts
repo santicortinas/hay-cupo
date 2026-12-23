@@ -314,7 +314,7 @@ test("Ajustes: se arma un plan por mes y cada renglón muestra cómo está", asy
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: `${process.env.FOTOS}/ajustes.png`, fullPage: true });
   }
-  await expect(page.getByRole("region", { name: "Reglas para recuperar" })).toContainText("Avisar 12 horas antes.");
+  await expect(page.getByRole("region", { name: "Cancelar y recuperar" })).toContainText("Avisar 12 horas antes.");
   await page.goto("/panel/planes");
   const planes = page.getByRole("region", { name: "Por mes" });
   if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/planes.png`, fullPage: true });

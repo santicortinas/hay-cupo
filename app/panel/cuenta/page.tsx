@@ -49,12 +49,13 @@ export default async function Cuenta() {
           {reglas && cobros && planes && (
             <>
             <Grupo titulo="Clases y cobros">
-              <Ajuste titulo="Reglas para recuperar" detalle={`Avisar ${reglas.horas === 1 ? "1 hora" : `${reglas.horas} horas`} antes. Vence ${reglas.dias === 1 ? "al día siguiente" : `a los ${reglas.dias} días`}. Hasta ${reglas.max} por mes.`}>
+              <Ajuste titulo="Cancelar y recuperar" detalle={`Avisar ${reglas.horas === 1 ? "1 hora" : `${reglas.horas} horas`} antes. Vence ${reglas.dias === 1 ? "al día siguiente" : `a los ${reglas.dias} días`}. Hasta ${reglas.max} por mes.`}>
               <Accion accion={guardarReglas} ocultos={{ antes: deReglas! }} boton="Guardar reglas">
                 <Fragment key={deReglas}>
                 <label>
-                  Horas de aviso para recuperar
+                  Con cuántas horas de anticipación tienen que avisar
                   <input name="horas" type="number" inputMode="numeric" min={0} max={168} defaultValue={reglas.horas} required />
+                  <small>Si avisan más tarde, pierden la clase y se cobra igual. La app se lo dice antes de cancelar.</small>
                 </label>
                 <label>
                   Días para usar la recuperación

@@ -263,7 +263,7 @@ test("la dueña agrega una profe; ella entra, cambia su contraseña, y al sacarl
   await expect(otra.getByText("Estás usando una contraseña provisoria.")).toBeVisible();
   await otra.getByRole("link", { name: "Cambiala." }).click();
   await expect(otra.getByRole("heading", { level: 1, name: "Mi cuenta" })).toBeVisible();
-  await expect(otra.getByText("Reglas para recuperar")).toHaveCount(0);
+  await expect(otra.getByText("Cancelar y recuperar")).toHaveCount(0);
   await otra.getByLabel("Contraseña actual").fill("no-es-esta");
   await otra.getByLabel("Contraseña nueva").fill(`${provisoria}-propia`);
   await otra.getByRole("button", { name: "Cambiar contraseña" }).click();
@@ -353,7 +353,7 @@ test("si la sesión se cerró al guardar, la entrada lo explica", async ({ page,
   await page.waitForURL(/panel\/hoy/);
   await page.goto("/panel/cuenta");
   await page.waitForLoadState("networkidle");
-  await page.locator(".ajuste", { hasText: "Reglas para recuperar" }).click();
+  await page.locator(".ajuste", { hasText: "Cancelar y recuperar" }).click();
   await context.clearCookies();
   await page.getByRole("button", { name: "Guardar reglas" }).click();
   await expect(page.getByText("Se cerró tu sesión", { exact: false })).toBeVisible();

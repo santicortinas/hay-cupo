@@ -121,6 +121,10 @@ button { cursor: pointer; }
 .filtros button span { margin-left: 0.25rem; color: var(--suave); font-variant-numeric: tabular-nums; }
 .filtros [aria-pressed="true"] { border-color: var(--tinta); background: var(--tinta); color: var(--blanco); }
 .filtros [aria-pressed="true"] span { color: light-dark(#d9d2c6, #4b443b); }
+.pestanas { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 1rem; padding: 0.25rem; border-radius: 12px; background: var(--panel); }
+.pestanas button { flex: 1 1 auto; min-height: 44px; padding: 0 0.5rem; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--suave); font-weight: 500; }
+.pestanas [aria-pressed="true"] { border-color: var(--borde); background: var(--blanco); color: var(--tinta); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
+.pestanas button span { font-variant-numeric: tabular-nums; }
 .alumnas li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); }
 .alumnas .primera { border-top: 1px solid var(--linea); }
 .alumnas li > h2 { padding-top: 1.125rem; color: var(--suave); font-size: 1rem; }
@@ -743,6 +747,7 @@ a.ajuste::after { transform: rotate(-45deg); }
 
 .otro-mes { margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid var(--borde); font-weight: 650; }
 .estado small { display: block; }
+.estado > .formulario { margin-top: 0.5rem; }
 
 /* Letra o zoom muy grandes (WCAG 1.4.4): lo que no entra baja de renglón en vez de partirse letra por letra. */
 .turno-datos { min-width: 0; overflow-wrap: anywhere; }

@@ -41,7 +41,7 @@ export function DetalleClase({ id, fecha, hora, profe, horas, queLlevar, direcci
             <dd>
               {limite > Date.now()
                 ? `Avisá antes del ${diaSemana(dia).toLowerCase()} ${diaYMes(dia)} a las ${horaDe(limite)} y no perdés la clase.`
-                : "Ya pasó el límite para avisar: si faltás, la clase se pierde. Igual avisá, otra puede usar tu lugar."}
+                : "Ya pasó el límite para avisar: si faltás, perdés la clase y se cobra igual. Avisá de todos modos, así otra puede usar tu lugar."}
             </dd>
           </div>
           {direccion && (

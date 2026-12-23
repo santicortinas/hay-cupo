@@ -48,7 +48,11 @@ test.describe("«Al final voy»", () => {
     await db.query("select alumna_falta($1)", [l]);
     expect(await uno("select count(*)::int from recuperaciones where lugar_id = $1", [l])).toBe(1);
     const panel = await uno("select alumna_panel()");
-    expect(panel.clases.find((c: { lugar: string }) => c.lugar === l)).toMatchObject({ falta: true, puedeVolver: true });
+    expect(panel.clases.find((c: { lugar: string }) => c.lugar === l)).toMatchObject({ falta: true, puedeVolver: true, sinPerder: true });
+    const tarde = await lugarDe(carla, clases[1]);
+    await db.query("update clases set inicio = now() + interval '1 hour' where id = $1", [clases[1]]);
+    expect(await uno("select alumna_falta($1)", [tarde])).toBe(false);
+    expect((await uno("select alumna_panel()")).clases.find((c: { lugar: string }) => c.lugar === tarde)).toMatchObject({ falta: true, sinPerder: false });
     expect(await vuelve(l)).toBe("");
     expect(await uno("select falta_avisada from lugares where id = $1", [l])).toBeNull();
     expect(await uno("select count(*)::int from recuperaciones where lugar_id = $1", [l])).toBe(0);

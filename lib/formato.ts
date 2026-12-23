@@ -136,7 +136,7 @@ export type PanelAlumna = {
   impago: { vencida: boolean; este: boolean; proximo: boolean; sueltas: number } | null;
   /** Cuándo pidió dejar el estudio. */
   baja: string | null;
-  clases: { lugar: string; fecha: string; hora: string; profe: string; recupera: boolean; suelta: boolean; cubierta: boolean; delPlan: boolean; cancelada: boolean; falta: boolean; /** Avisó que no va, y todavía se puede arrepentir. */ puedeVolver: boolean; aTiempo: boolean }[];
+  clases: { lugar: string; fecha: string; hora: string; profe: string; recupera: boolean; suelta: boolean; cubierta: boolean; delPlan: boolean; cancelada: boolean; falta: boolean; /** Avisó que no va, y todavía se puede arrepentir. */ puedeVolver: boolean; /** Avisó a tiempo. Nada, si no avisó. */ sinPerder: boolean | null; aTiempo: boolean }[];
   opciones: { clase: string; fecha: string; hora: string; profe: string; libre: boolean; alerta: boolean; /** Ya pasó el límite para arrepentirse. */ tarde: boolean }[];
 };
 

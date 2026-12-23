@@ -5,6 +5,7 @@ import { Fragment } from "react";
 import cama from "@/app/panel/hoy/cama.jpg";
 import { Accion } from "@/componentes/Accion";
 import { DetalleClase } from "@/componentes/DetalleClase";
+import { Pestanas } from "@/componentes/Pestanas";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { Reservar } from "@/componentes/Reservar";
 import { avisarFalta, opinar, pedirBaja, volverAVenir } from "@/lib/acciones-alumna";
@@ -46,7 +47,8 @@ export default async function MisClases() {
   const puedeOtra = (f: string) => !p.frenada && !!p.plan && (esteMes(f) ? p.plan.usadas : p.plan.proximo) <= p.plan.clases;
   // Con el lugar fijo no reserva: la cuota solo importa si tiene clases para usar.
   const falta = p.frenada || !(p.plan || p.recuperar.length || p.impago?.sueltas) ? [] : porPagar(p, progreso.hoy);
-  const resto = p.clases.filter((c) => c !== proxima);
+  const canceladas = p.clases.filter((c) => c.cancelada || c.falta);
+  const agendadas = p.clases.filter((c) => c !== proxima && !c.cancelada && !c.falta);
   const deQue = (c: (typeof p.clases)[number]) => (c.delPlan ? ". De tu plan del mes" : !c.recupera ? "" : c.suelta ? ". Clase suelta" : ". Recuperás una clase");
   const noPuedoIr = (c: (typeof p.clases)[number]) => (
     // Con la clave, la confirmación abierta no queda para la clase que sigue.
@@ -66,11 +68,41 @@ export default async function MisClases() {
             : `Falta menos de ${horas}, así que cuenta como usada. Igual avisá: otra puede usar tu lugar.`
           : c.aTiempo
           ? `Estás a tiempo: ${p.frenada ? "la clase te queda para recuperar, pero tus reservas están congeladas. Para usarla, hablá con tu estudio." : c.suelta ? "la clase vuelve a tus clases sueltas." : "vas a poder recuperar esta clase otro día."} Tu lugar queda libre para otra.`
-          : `Falta menos de ${horas}, así que ${c.suelta ? "la perdés" : "no la vas a poder recuperar"}. Igual avisá: otra puede usar tu lugar.`}
+          : `Falta menos de ${horas}: perdés esta clase y se cobra igual. Avisá de todos modos, así otra puede usar tu lugar.`}
       </p>
       {(!c.delPlan || p.plan) && <p>Si al final podés, tocá «Al final voy» mientras tu lugar siga libre.</p>}
     </Accion>
   );
+  /** En `nombrado`, el mes que ya se tituló más arriba: no se repite. */
+  const porMes = (clases: typeof p.clases, nombrado?: string) => [...Map.groupBy(clases, (c) => c.fecha.slice(0, 7))].map(([mes, suyas]) => (
+    <Fragment key={mes}>
+      {mes !== nombrado && <h3 className="mes">{fecha(`${mes}-01`, { month: "long" })}</h3>}
+      <ul className="mis-clases">
+        {suyas.map((c) => (
+          <li key={c.lugar}>
+            <Dia fecha={c.fecha} />
+            <span className="quien">
+              <strong className={c.cancelada || c.falta ? "anulado" : undefined}>{c.hora}</strong>
+              <small>Con {c.profe}{deQue(c)}</small>
+            </span>
+            {c.cancelada || c.falta ? (
+              <span className="estado">
+                {c.cancelada ? "La canceló tu estudio" : c.cubierta ? "Otra tiene tu lugar" : "Avisaste que no vas"}
+                <small>
+                  {c.cubierta && !c.cancelada ? "Ya estaba cubierto por tu pausa. Te dimos una clase para recuperar."
+                    : c.sinPerder === false ? "Fue tarde: la clase se pierde." : "No la perdés."}
+                  {c.falta && !c.cancelada && !c.cubierta && (c.puedeVolver ? " Tu lugar sigue libre." : " Si fue un error, escribile a tu estudio.")}
+                </small>
+                {c.puedeVolver && <Accion accion={volverAVenir} ocultos={{ lugar: c.lugar }} boton={<>Al final voy<span className="oculto"> el {cuando(c)}</span></>} />}
+              </span>
+            ) : (
+              noPuedoIr(c)
+            )}
+          </li>
+        ))}
+      </ul>
+    </Fragment>
+  ));
   return (
     <PantallaAlumna p={progreso} titulo={`Hola, ${p.nombre.split(" ")[0]}`}>
         {proxima && (
@@ -178,46 +210,26 @@ export default async function MisClases() {
           </section>
         )}
         <section className="seccion" aria-labelledby="t-clases">
-          {/* La primera ya está arriba, en grande. */}
-          <h2 id="t-clases">{proxima ? "Las clases que siguen" : "Tus próximas clases"}</h2>
-          {resto.length === 0 && <p>{proxima ? "No tenés otras clases" : "No tenés clases"} en las próximas cuatro semanas.</p>}
-          {[resto.slice(0, 4), resto.slice(4)].map((grupo, i) => {
-            const lista = [...Map.groupBy(grupo, (c) => c.fecha.slice(0, 7))].map(([mes, suyas]) => (
-          <Fragment key={mes}>
-          {/* Si el mes ya se nombró en las de arriba, no se repite. */}
-          {(i === 0 || resto[3].fecha.slice(0, 7) !== mes) && <h3 className="mes">{fecha(`${mes}-01`, { month: "long" })}</h3>}
-          <ul className="mis-clases">
-            {suyas.map((c) => (
-              <li key={c.lugar}>
-                <Dia fecha={c.fecha} />
-                <span className="quien">
-                  <strong className={c.cancelada || c.falta ? "anulado" : undefined}>{c.hora}</strong>
-                  <small>Con {c.profe}{deQue(c)}</small>
-                </span>
-                {c.cancelada ? (
-                  <span className="estado">Cancelada</span>
-                ) : c.falta ? (
-                  <span className="estado">
-                    {c.cubierta ? "Otra tiene tu lugar" : "Avisaste que no vas"}
-                    <small>{c.cubierta ? "Ya estaba cubierto por tu pausa. Te dimos una clase para recuperar." : c.puedeVolver ? "Tu lugar sigue libre." : "Si fue un error, escribile a tu estudio."}</small>
-                    {c.puedeVolver && <Accion accion={volverAVenir} ocultos={{ lugar: c.lugar }} boton={<>Al final voy<span className="oculto"> el {cuando(c)}</span></>} />}
-                  </span>
-                ) : (
-                  noPuedoIr(c)
+          <h2 id="t-clases">Tus próximas clases</h2>
+          <Pestanas
+            cuantas={canceladas.length}
+            agendadas={
+              <>
+                {agendadas.length === 0 && <p>{proxima ? "No tenés otras clases" : "No tenés clases"} en las próximas cuatro semanas.</p>}
+                {(proxima || agendadas.length > 0) && !libre && (
+                  <p>{p.horas ? `Si no podés ir, avisá al menos ${horas} antes. Con menos, perdés la clase y se cobra igual.` : "Si no podés ir, avisá antes de que empiece: después, perdés la clase y se cobra igual."}</p>
                 )}
-              </li>
-            ))}
-          </ul>
-          </Fragment>
-            ));
-            if (!grupo.length) return null;
-            return i === 0 ? <div key="cerca">{lista}</div> : (
-              <details key="lejos" className="plegable">
-                <summary>{grupo.length === 1 ? "Ver 1 clase más" : `Ver ${grupo.length} clases más`}</summary>
-                {lista}
-              </details>
-            );
-          })}
+                {porMes(agendadas.slice(0, 4))}
+                {agendadas.length > 4 && (
+                  <details className="plegable">
+                    <summary>{agendadas.length === 5 ? "Ver 1 clase más" : `Ver ${agendadas.length - 4} clases más`}</summary>
+                    {porMes(agendadas.slice(4), agendadas[3].fecha.slice(0, 7))}
+                  </details>
+                )}
+              </>
+            }
+            canceladas={porMes(canceladas)}
+          />
         </section>
         {!!estudio?.novedades.length && (
           <section className="seccion" aria-labelledby="t-novedades">

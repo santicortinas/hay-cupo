@@ -235,7 +235,13 @@ test("la dueña la invita, y la alumna crea su cuenta, avisa que falta, reserva 
   await revisar(ella, "avisar que no va");
   await ella.getByRole("button", { name: "Sí, avisar que no voy" }).last().click();
   await expect(ella.getByText("Tenés una clase para recuperar.").first()).toBeVisible();
-  await expect(ella.getByText("Avisaste que no vas")).toBeVisible();
+  // Queda aparte de las que tiene agendadas, y dice si la pierde.
+  await expect(ella.locator(".estado", { hasText: "Avisaste que no vas" })).toBeHidden();
+  await ella.getByRole("button", { name: "Canceladas 1" }).click();
+  await expect(ella.locator(".estado", { hasText: "Avisaste que no vas" })).toBeVisible();
+  await expect(ella.getByText("No la perdés.", { exact: false }).filter({ visible: true })).toHaveCount(1);
+  await expect(ella.getByText(/^No puedo ir/).filter({ visible: true })).toHaveCount(1);
+  await revisar(ella, "canceladas aparte");
 
   const poner = ella.getByRole("button", { name: /^Poner alerta/ });
   await ella.getByRole("link", { name: "Ver todos los horarios" }).click();

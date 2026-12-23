@@ -11,7 +11,7 @@ export function Reservar({ o }: { o: PanelAlumna["opciones"][number] }) {
   if (!o.tarde) return <Accion accion={reservarClase} ocultos={ocultos} boton={boton} />;
   return (
     <Accion accion={reservarClase} ocultos={ocultos} boton={boton} confirmar="Sí, reservar" tranquilo>
-      <p>Falta poco para esta clase: si la reservás y después no podés ir, la perdés.</p>
+      <p>Falta poco para esta clase: si la reservás y después no podés ir, la perdés y se cobra igual.</p>
     </Accion>
   );
 }

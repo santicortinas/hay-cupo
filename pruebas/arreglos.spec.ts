@@ -47,8 +47,8 @@ test("una pantalla vieja de Ajustes no pisa el precio ni las reglas, y muestra l
 
   await page.goto("/panel/cuenta");
   await vieja.goto("/panel/cuenta");
-  await page.getByRole("region", { name: "Reglas para recuperar" }).locator(".ajuste").click();
-  await vieja.getByRole("region", { name: "Reglas para recuperar" }).locator(".ajuste").click();
+  await page.getByRole("region", { name: "Cancelar y recuperar" }).locator(".ajuste").click();
+  await vieja.getByRole("region", { name: "Cancelar y recuperar" }).locator(".ajuste").click();
   await page.getByLabel("Días para usar la recuperación").fill("1");
   await page.getByRole("button", { name: "Guardar reglas" }).click();
   await expect(page.getByText(/Vence al día siguiente/)).toBeVisible();
