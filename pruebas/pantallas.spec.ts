@@ -388,13 +388,25 @@ test("la dueña ve en el calendario del mes los turnos fijos y los lugares libre
   // Una fecha del mes que viene: lo que dice coincide con la base, y abre sus clases.
   await page.getByRole("link", { name: "Mes que viene" }).click();
   await expect(page.getByRole("link", { name: "Este mes" })).toBeVisible();
+  // Fijo: esa cama no tiene fija. Suelto: la tiene, pero ese día no va.
+  const falta = await uno(`select l.id, dia_de(c.inicio)::text as fecha from lugares l join clases c on c.id = l.clase_id join estudios e on e.id = c.estudio_id where e.slug = 'estudio-aljibe'
+    and l.tipo = 'fija' and l.falta_avisada is null and c.cancelada is null and date_trunc('month', dia_de(c.inicio)::timestamp) = date_trunc('month', hoy()::timestamp) + interval '1 month' order by c.inicio limit 1`);
+  await admin.query("update lugares set falta_avisada = now(), a_tiempo = true where id = $1", [falta.id]);
+  await page.reload();
   const dia = await uno(`select to_char(dia_de(c.inicio), 'FMDD') as numero, count(*)::int as clases,
-      sum(c.cupo - (select count(*) from lugares l where l.clase_id = c.id and l.falta_avisada is null))::int as libres
+      sum((select count(*) from generate_series(1, c.cupo) k where not exists (select from lugares l where l.clase_id = c.id and l.cama = k and l.falta_avisada is null)
+        and not exists (select from fijas f where f.horario_id = c.horario_id and f.cama = k and toca(f.semanas, c.inicio))))::int as fijos,
+      sum((select count(*) from generate_series(1, c.cupo) k where not exists (select from lugares l where l.clase_id = c.id and l.cama = k and l.falta_avisada is null)
+        and exists (select from fijas f where f.horario_id = c.horario_id and f.cama = k and toca(f.semanas, c.inicio))))::int as sueltos
     from clases c join estudios e on e.id = c.estudio_id where e.slug = 'estudio-aljibe' and c.cancelada is null
-      and date_trunc('month', dia_de(c.inicio)::timestamp) = date_trunc('month', hoy()::timestamp) + interval '1 month'
-    group by dia_de(c.inicio) having sum(c.cupo - (select count(*) from lugares l where l.clase_id = c.id and l.falta_avisada is null)) > 1 order by dia_de(c.inicio) limit 1`);
-  await page.getByRole("button", { name: new RegExp(` ${dia.numero} de .*, ${dia.libres} lugares libres$`) }).click();
+      and dia_de(c.inicio) = $1 group by dia_de(c.inicio)`, [falta.fecha]);
+  expect(dia.sueltos).toBeGreaterThan(0);
+  const dice = [dia.fijos && `${dia.fijos} fijos?`, `${dia.sueltos} sueltos?`].filter(Boolean).join(" y ");
+  await page.getByRole("button", { name: new RegExp(` ${dia.numero} de .*, libres: ${dice}$`) }).click();
   await expect(page.locator(".turnos .turno")).toHaveCount(dia.clases);
+  await expect(page.locator(".turnos .suelto").first()).toBeVisible();
+  await expect(page.locator(".turnos .turno strong").first()).toHaveCSS("clip-path", "none");
+  await admin.query("update lugares set falta_avisada = null, a_tiempo = null where id = $1", [falta.id]);
 
   // Los turnos fijos de un día de la semana, y darle uno a una alumna.
   await page.getByRole("button", { name: /fijos? libres?$/ }).first().click();

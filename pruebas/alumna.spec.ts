@@ -307,7 +307,11 @@ test("la dueña le da un lugar fijo desde la ficha", async ({ page }) => {
   const ficha = page.getByRole("dialog");
   await ficha.getByRole("button", { name: "Dar lugar fijo" }).click();
   // El último: el lunes a las 9 lo usan otras pruebas.
-  await ficha.getByRole("button", { name: /^Dar lugar (Lunes|Martes|Miércoles|Jueves|Viernes|Sábado)/ }).last().click();
+  await expect(ficha.getByText("Libre solo ese día", { exact: false })).toBeVisible();
+  await ficha.getByRole("button", { name: /fijos? libres?$/ }).last().click();
+  await revisar(page, "calendario en la ficha");
+  await ficha.locator(".turnos-fijos summary").last().click();
+  await ficha.getByRole("button", { name: "Dar turno fijo" }).last().click();
   await expect(page.getByText("Ya tiene su cama fija.").filter({ visible: true }).first()).toBeVisible();
   await page.goto("/panel/alumnas");
   await page.getByLabel("Buscar por nombre").fill(nombre);

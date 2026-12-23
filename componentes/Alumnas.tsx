@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
 import { Fragment, useCallback, useRef, useState } from "react";
-import { borrarAlumna, cambiarVuelta, congelarAlumna, descartarBaja, guardarAlumna, pausarAlumna, ponerFija, ponerPlan, venderSueltas } from "@/lib/acciones";
-import { enDias, LIBRE, DIAS, diaSemana, diaYMes, enPesos, fecha, pesos, proporcional, camaPara, SEMANAS, type Alumna, type Horario, type PlanEstudio, type Semanas } from "@/lib/formato";
+import { borrarAlumna, cambiarVuelta, congelarAlumna, descartarBaja, guardarAlumna, pausarAlumna, ponerPlan, venderSueltas } from "@/lib/acciones";
+import { enDias, LIBRE, DIAS, diaSemana, diaYMes, enPesos, fecha, pesos, proporcional, SEMANAS, type Alumna, type Horario, type PlanEstudio } from "@/lib/formato";
 import { Accion } from "./Accion";
+import { ElegirFijo } from "./Calendario";
 import { Avisos } from "./Avisos";
 import { BuscarLugar } from "./BuscarLugar";
 import { Detalle } from "./Detalle";
 import { EnlaceAlumna } from "./EnlaceAlumna";
-import { CuandoViene } from "./Horarios";
 
 const sinTildes = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -55,39 +55,6 @@ function Pausar({ a, cobraPausa, alHacer }: { a: Alumna; cobraPausa: boolean; al
         </div>
       )}
     </Accion>
-  );
-}
-
-function LugarFijo({ a, horarios, alHacer }: { a: Alumna; horarios: Horario[]; alHacer: () => void }) {
-  const [semanas, setSemanas] = useState("");
-  const cama = (h: Horario) => camaPara(h, semanas);
-  const con = horarios.filter((h) => cama(h) && !a.horarios.some((x) => x.id === h.id));
-  return (
-    <>
-      <div className="formulario"><CuandoViene value={semanas} onChange={(e) => setSemanas(e.target.value)} /></div>
-      <p>
-        {!con.length ? "No quedan lugares fijos libres. Podés sumar camas o un horario nuevo en Horarios."
-          : `Elegí el día y la hora. El lugar queda reservado para ella ${semanas ? "esas dos semanas de cada mes. Si hay una quinta, ese día no viene" : "todas las semanas"}.`}
-      </p>
-      <ul className="lista-camas candidatas">
-        {con.map((h) => (
-          <li key={h.id}>
-            <span className="quien">
-              <strong>
-                {DIAS[h.dia - 1]} {h.hora}
-              </strong>
-              <small>Con {h.profe}</small>
-            </span>
-            <Accion
-              accion={ponerFija}
-              ocultos={{ alumna: a.id, horario: h.id, cama: String(cama(h)), semanas }}
-              boton={<>Dar lugar<span className="oculto"> {DIAS[h.dia - 1]} {h.hora}</span></>}
-              onHecho={(r) => r.aviso && alHacer()}
-            />
-          </li>
-        ))}
-      </ul>
-    </>
   );
 }
 
@@ -202,7 +169,7 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
         <h3 id={`paso-${a.id}`} tabIndex={-1} ref={foco}>
           {paso === "pausar" && a.pausa ? "Cambiar la vuelta" : paso === "congelar" && a.congelada ? "Descongelar reservas" : PASOS[paso]}
         </h3>
-        {paso === "fijo" && <LugarFijo a={a} horarios={horarios} alHacer={volver} />}
+        {paso === "fijo" && <ElegirFijo a={a} horarios={horarios} alHacer={volver} />}
         {paso === "plan" && <ElegirPlan key={a.plan?.id} a={a} planes={planes} alHacer={volver} />}
         {paso === "lugar" && (a.recuperacion ? <BuscarLugar key={a.recuperacion} recuperacion={a.recuperacion} /> : <p>No le quedan clases para recuperar.</p>)}
         {paso === "usar" && (a.suelta ? <BuscarLugar key={a.suelta} recuperacion={a.suelta} /> : <p>No le quedan clases sueltas.</p>)}

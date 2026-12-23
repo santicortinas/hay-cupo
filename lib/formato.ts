@@ -20,6 +20,7 @@ export type Cambio = { que: string; alumna: string; quien: string; cuando: strin
 
 export type Clase = {
   id: string;
+  horarioId: string | null;
   fecha: string;
   hora: string;
   profe: string;
@@ -82,6 +83,23 @@ export const SEMANAS = { 1: "1ª y 3ª semana", 2: "2ª y 4ª semana" };
 /** Qué queda sin fija en una cama. 0: todas las semanas; null: nada. */
 export const quedaLibre = (fijas: Horario["camas"][number]): Semanas | 0 | null =>
   !fijas.length ? 0 : fijas.length === 1 && fijas[0].semanas ? (fijas[0].semanas === 1 ? 2 : 1) : null;
+/** De los lugares libres de unas clases, cuáles se pueden dar como fijos y cuáles son solo por ese día. */
+export function libresPorTipo(clases: Clase[], horarios: Horario[]) {
+  const r = { fijos: 0, sueltos: 0 };
+  for (const c of clases) {
+    if (c.cancelada || c.empezo) continue;
+    const semana = Math.ceil(Number(c.fecha.slice(8)) / 7);
+    const mitad = semana > 4 ? null : semana % 2 ? 1 : 2;
+    const fijas = horarios.find((h) => h.id === c.horarioId)?.camas;
+    c.camas.forEach((k, i) => {
+      if (k.estado !== "libre") return;
+      const q = fijas?.[i] && quedaLibre(fijas[i]);
+      r[q === 0 || (q && q === mitad) ? "fijos" : "sueltos"]++;
+    });
+  }
+  return r;
+}
+
 /** Qué cama darle, o 0. La quincenal completa primero una que ya comparte otra, y deja las enteras para quien viene siempre. */
 export function camaPara(h: Horario, semanas: string) {
   const quedan = h.camas.map(quedaLibre);

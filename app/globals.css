@@ -542,9 +542,23 @@ button.cama small { display: block; }
 .calendario .de-columna { border-color: var(--tinta); }
 .calendario [aria-pressed="true"] { border-color: var(--tinta); box-shadow: inset 0 0 0 1px var(--tinta); }
 .calendario .largo { display: none; }
-.ayuda-calendario { margin-top: 0.75rem; color: var(--suave); font-size: 0.875rem; }
+.ayuda-calendario { display: grid; gap: 0.5rem; margin-top: 0.875rem; color: var(--suave); font-size: 0.875rem; }
+.ayuda-calendario .hay { margin-right: 0.25rem; }
+/* Fijo, verde lleno. Suelto, solo el borde. */
+.hay.suelto, .calendario .fecha small.hay.suelto { background: none; box-shadow: inset 0 0 0 1.5px var(--libre); }
+.tipos { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.1875rem; }
+.turno .tipos { justify-content: flex-end; }
+.mes-en-ficha { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.mes-en-ficha .titulo-mes { align-items: center; margin-bottom: 0; }
+/* La ficha está adentro de la lista de alumnas, que reparte sus renglones en dos columnas. */
+.mes-en-ficha li { display: block; }
+.mes-en-ficha h2 { margin-bottom: 0.75rem; font-size: 1.125rem; }
+.mes-en-ficha .calendario .largo { display: none; }
+.ya-viene { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-height: 60px; }
 .mes-y-dia h2 { margin-bottom: 0.75rem; }
 .mes-y-dia .turnos { display: grid; gap: 0.5rem; }
+/* En Semana la hora va al costado; acá, en el renglón. */
+.mes-y-dia .turno-datos strong { position: static; clip-path: none; }
 .turnos-fijos { padding: 0 1rem; border: 1px solid var(--linea); border-radius: 16px; background: var(--blanco); }
 .turnos-fijos li + li { border-top: 1px solid var(--linea); }
 .turnos-fijos summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-height: 60px; padding-block: 0.625rem; cursor: pointer; }

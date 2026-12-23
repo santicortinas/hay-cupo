@@ -2,7 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { huella } from "./alumna";
 import { comoUsuario } from "./base";
-import { leerCandidatas, leerOpciones } from "./consultas";
+import { leerCandidatas, leerMes, leerOpciones } from "./consultas";
 import { DEMO, EN_DEMO } from "./demo";
 import { ejecutarComo } from "./ejecutar";
 import { fecha, leerMonto, LIBRE, nombrePlan, normalizarTelefono, pesos, type Resultado, type TipoPlan } from "./formato";
@@ -290,6 +290,13 @@ export async function buscarLugares(recuperacion: string) {
 export async function buscarCandidatas(clase: string) {
   const { usuarioId } = await exigirMiembro();
   return ID.test(clase) ? leerCandidatas(usuarioId, clase) : [];
+}
+
+/** El mes para elegir un turno fijo: sin faltas, cambios ni a quién avisar, que ahí no se muestran. */
+export async function buscarMes(n: number) {
+  const { usuarioId } = await exigirMiembro();
+  const m = await leerMes(usuarioId, n === 1 ? 1 : 0);
+  return { ...m, clases: m.clases.map((c) => ({ ...c, faltas: [], cambios: [], avisar: [] })) };
 }
 
 export async function terminarHorario(_: Resultado, d: FormData) {

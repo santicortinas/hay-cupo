@@ -43,7 +43,7 @@ export function leerMes(usuarioId: string, n: number) {
 
 async function clasesDesde(db: PoolClient, desde: string, dias: number): Promise<Clase[]> {
     const { rows } = await db.query<FilaClase>(
-      `select c.id, c.cupo, c.cancelada, m.nombre as profe, m.id as "profeId",
+      `select c.id, c.horario_id as "horarioId", c.cupo, c.cancelada, m.nombre as profe, m.id as "profeId",
               to_char(c.inicio at time zone $1, 'YYYY-MM-DD') as fecha,
               to_char(c.inicio at time zone $1, 'HH24:MI') as hora,
               c.inicio <= now() as empezo, c.inicio + interval '1 hour' <= now() as termino,
