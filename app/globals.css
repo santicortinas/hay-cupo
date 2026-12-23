@@ -554,6 +554,8 @@ button.cama small { display: block; }
 .mes-en-ficha li { display: block; }
 .mes-en-ficha h2 { margin-bottom: 0.75rem; font-size: 1.125rem; }
 .mes-en-ficha .calendario .largo { display: none; }
+.para-ofrecer { display: grid; gap: 1.75rem; }
+.para-ofrecer h2 { margin-bottom: 0.625rem; }
 .ya-viene { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-height: 60px; }
 .mes-y-dia h2 { margin-bottom: 0.75rem; }
 .mes-y-dia .turnos { display: grid; gap: 0.5rem; }
@@ -601,7 +603,8 @@ button.cama small { display: block; }
 .turno .mini { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 4px; }
 .mini i { position: relative; display: block; height: 20px; border-radius: 5px; background: var(--mini); box-shadow: inset 0 0 0 1px var(--campo); }
 .mini i.libre { background: var(--libre-fondo); box-shadow: inset 0 0 0 1.5px var(--libre); }
-.mini i.recupera { background: radial-gradient(circle, var(--tinta) 2.5px, transparent 3px) var(--mini); }
+.mini i.libre.solo-hoy { background: none; box-shadow: none; border: 1.5px dashed var(--libre); }
+.mini i.suelta { background: radial-gradient(circle, var(--tinta) 2.5px, transparent 3px) var(--mini); }
 .turno.termino, .turno.cancelada { background: var(--panel); border-color: transparent; }
 .turno.termino .turno-datos, .turno.cancelada .turno-datos { color: var(--suave); }
 .turno.cancelada .turno-datos { text-decoration: line-through; }

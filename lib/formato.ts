@@ -1,6 +1,6 @@
 export type Cama =
   | { estado: "fija" | "recupera" | "plan" | "suelta"; nombre: string; lugar: string }
-  | { estado: "libre"; falta?: string };
+  | { estado: "libre"; falta?: string; /** No tiene fija: se puede dar todas las semanas. Solo para la dueña. */ fijo?: boolean };
 
 export type Falta = {
   lugar: string;
@@ -20,7 +20,6 @@ export type Cambio = { que: string; alumna: string; quien: string; cuando: strin
 
 export type Clase = {
   id: string;
-  horarioId: string | null;
   fecha: string;
   hora: string;
   profe: string;
@@ -75,30 +74,36 @@ export type Horario = {
   profeId: string;
   /** Por cama, en orden, sus fijas: ninguna, una, o dos que se alternan. */
   camas: { alumnaId: string; nombre: string; enPausa: boolean; semanas: Semanas | null }[][];
+  /** Las clases que ya están creadas, y si queda alguna cama. */
+  vienen: { fecha: string; llena: boolean }[];
 };
 
 /** Las dos semanas del mes en que viene. */
 export type Semanas = 1 | 2;
 export const SEMANAS = { 1: "1ª y 3ª semana", 2: "2ª y 4ª semana" };
+/** Si una fija de esas semanas viene en esa fecha. La quinta semana no es de ninguna de las dos. */
+export function toca(semanas: Semanas | null, fecha: string) {
+  const n = Math.ceil(Number(fecha.slice(8)) / 7);
+  return !semanas || (n <= 4 && n % 2 === semanas % 2);
+}
+/** Cuándo arranca una fija nueva, y qué días no tiene lugar porque la clase ya está completa. */
+export function arranque(h: Horario, semanas: Semanas | null) {
+  const suyas = h.vienen.filter((c) => toca(semanas, c.fecha));
+  return { arranca: suyas.find((c) => !c.llena)?.fecha, llenas: suyas.filter((c) => c.llena).map((c) => c.fecha) };
+}
 /** Qué queda sin fija en una cama. 0: todas las semanas; null: nada. */
 export const quedaLibre = (fijas: Horario["camas"][number]): Semanas | 0 | null =>
   !fijas.length ? 0 : fijas.length === 1 && fijas[0].semanas ? (fijas[0].semanas === 1 ? 2 : 1) : null;
 /** De los lugares libres de unas clases, cuáles se pueden dar como fijos y cuáles son solo por ese día. */
-export function libresPorTipo(clases: Clase[], horarios: Horario[]) {
-  const r = { fijos: 0, sueltos: 0 };
-  for (const c of clases) {
-    if (c.cancelada || c.empezo) continue;
-    const semana = Math.ceil(Number(c.fecha.slice(8)) / 7);
-    const mitad = semana > 4 ? null : semana % 2 ? 1 : 2;
-    const fijas = horarios.find((h) => h.id === c.horarioId)?.camas;
-    c.camas.forEach((k, i) => {
-      if (k.estado !== "libre") return;
-      const q = fijas?.[i] && quedaLibre(fijas[i]);
-      r[q === 0 || (q && q === mitad) ? "fijos" : "sueltos"]++;
-    });
-  }
-  return r;
+export function libresPorTipo(clases: Clase[]) {
+  const libre = clases.flatMap((c) => (c.cancelada || c.empezo ? [] : c.camas)).filter((k) => k.estado === "libre");
+  const fijos = libre.filter((k) => k.fijo).length;
+  return { fijos, sueltos: libre.length - fijos };
 }
+
+/** "el lunes 28 de diciembre y el lunes 4 de enero" */
+export const losDias = (fechas: string[]) =>
+  new Intl.ListFormat("es").format(fechas.map((f) => `el ${diaSemana(f).toLowerCase()} ${diaYMes(f)}`));
 
 /** Qué cama darle, o 0. La quincenal completa primero una que ya comparte otra, y deja las enteras para quien viene siempre. */
 export function camaPara(h: Horario, semanas: string) {
@@ -286,6 +291,9 @@ export function enlaceRecordatorio(telefono: string, { nombre, mes, suelta, plan
 
 export const libres = (c: Clase) =>
   c.cancelada || c.empezo ? 0 : c.camas.filter((k) => k.estado === "libre").length;
+
+/** Cómo se dibuja una cama en chico: fija, suelta, libre para dar fija o libre solo ese día. */
+export const claseCama = (k: Cama) => (k.estado === "libre" ? (k.fijo === false ? "libre solo-hoy" : "libre") : k.estado === "fija" ? "fija" : "suelta");
 
 export const textoLibres = (n: number) => (n === 0 ? "Completa" : n === 1 ? "1 libre" : `${n} libres`);
 

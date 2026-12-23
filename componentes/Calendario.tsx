@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { buscarMes, ponerFija } from "@/lib/acciones";
-import { camaPara, comoEsta, DIAS, diaSemana, diaYMes, fecha, libresPorTipo, quedaLibre, SEMANAS, type Alumna, type Clase, type Horario, type Profe } from "@/lib/formato";
+import { arranque, camaPara, comoEsta, DIAS, diaSemana, diaYMes, fecha, libresPorTipo, losDias, quedaLibre, SEMANAS, type Alumna, type Clase, type Horario, type Profe, type Semanas } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { Avisos } from "./Avisos";
 import { CuandoViene } from "./Horarios";
@@ -10,7 +10,7 @@ import { VerClase } from "./VerClase";
 const enFijos = (n: number) => (n === 1 ? "1 fijo" : `${n} fijos`);
 const enSueltos = (n: number) => (n === 1 ? "1 suelto" : `${n} sueltos`);
 /** "lunes" ya es plural; "sábado" no. */
-const losDias = (dia: number) => `los ${DIAS[dia - 1].toLowerCase()}${dia > 5 ? "s" : ""}`;
+const enPlural = (dia: number) => `los ${DIAS[dia - 1].toLowerCase()}${dia > 5 ? "s" : ""}`;
 const columna = (f: string) => ((new Date(f).getUTCDay() + 6) % 7) + 1;
 const quedan = (h: Horario) => h.camas.map(quedaLibre).filter((q) => q !== null);
 const fijosDel = (horarios: Horario[], dia: number) => horarios.filter((h) => h.dia === dia).reduce((s, h) => s + quedan(h).length, 0);
@@ -43,7 +43,7 @@ function Mes({ hoy, mes, clases, horarios, elegido, elegir }: DelMes & { horario
         })}
         {fechas.filter((f) => columna(f) <= dias.length).map((f) => {
           const suyas = clases.filter((c) => c.fecha === f);
-          const { fijos, sueltos } = libresPorTipo(suyas, horarios);
+          const { fijos, sueltos } = libresPorTipo(suyas);
           const col = columna(f);
           const estado = suyas.every((c) => c.cancelada) ? "Cerrado" : suyas.every((c) => c.cancelada || c.empezo) ? "" : "Lleno";
           const clase = `fecha${f === hoy ? " es-hoy" : ""}${f < hoy ? " pasada" : ""}${col === elegido && f >= hoy ? " de-columna" : ""}`;
@@ -76,6 +76,7 @@ function DarFijo({ h, alumnas, alumna, onHecho }: { h: Horario; alumnas: Alumna[
   const hay = ["", "1", "2"].filter((s) => camaPara(h, s));
   const [pedidas, pedir] = useState(hay[0]);
   const semanas = hay.includes(pedidas) ? pedidas : hay[0];
+  const { arranca, llenas } = arranque(h, (Number(semanas) || null) as Semanas | null);
   return (
     <Accion accion={ponerFija} ocultos={{ horario: h.id, cama: String(camaPara(h, semanas)), ...(alumna && { alumna: alumna.id }) }} boton="Dar turno fijo" onHecho={onHecho}>
       {!alumna && (
@@ -88,23 +89,28 @@ function DarFijo({ h, alumnas, alumna, onHecho }: { h: Horario; alumnas: Alumna[
         </label>
       )}
       <CuandoViene hay={hay} value={semanas} onChange={(e) => pedir(e.target.value)} />
+      {arranca && <p>Arranca {losDias([arranca])}.</p>}
+      {llenas.length > 0 && (
+        <p>Sin lugar {losDias(llenas)}: la clase ya está completa. Le va a quedar {llenas.length === 1 ? "una clase" : `${llenas.length} clases`} para acomodarla en otro horario.</p>
+      )}
     </Accion>
   );
 }
 
 /** Los horarios de un día de la semana con cama para dar. Con `alumna`, son para ella. */
-function TurnosFijos({ dia, horarios, alumnas = [], alumna, onHecho }: { dia: number; horarios: Horario[]; alumnas?: Alumna[] } & Pick<React.ComponentProps<typeof DarFijo>, "alumna" | "onHecho">) {
+function TurnosFijos({ dia, titulo, horarios, alumnas = [], alumna, onHecho }: { dia: number; titulo?: string; horarios: Horario[]; alumnas?: Alumna[] } & Pick<React.ComponentProps<typeof DarFijo>, "alumna" | "onHecho">) {
   const conLugar = horarios.filter((h) => h.dia === dia && quedan(h).length > 0);
   return (
-    <section aria-labelledby="t-elegido">
-      <h2 id="t-elegido">Turnos fijos libres de {losDias(dia)}</h2>
+    <section aria-labelledby={`fijos-${dia}`}>
+      <h2 id={`fijos-${dia}`}>{titulo ?? `Turnos fijos libres de ${enPlural(dia)}`}</h2>
       {conLugar.length === 0 ? <p>No queda ninguno. Para liberar una cama o sumar otra, andá a Horarios.</p> : (
         <ul className="turnos-fijos">
           {conLugar.map((h) => {
             const suyas = quedan(h);
             const enteras = suyas.filter((q) => q === 0).length;
             const medias = ([1, 2] as const).filter((s) => suyas.includes(s));
-            const quien = <span className="quien"><strong>{h.hora}</strong><small>Con {h.profe}</small></span>;
+            const { arranca } = arranque(h, enteras ? null : medias[0]);
+            const quien = <span className="quien"><strong>{h.hora}</strong><small>Con {h.profe}{arranca && `. Puede arrancar ${losDias([arranca])}`}</small></span>;
             return (
               <li key={h.id}>
                 {alumna?.horarios.some((x) => x.id === h.id) ? <p className="ya-viene">{quien}<span className="estado">Ya viene a esta hora</span></p> : (
@@ -140,7 +146,7 @@ export function Calendario({ alumnas, profes, ...delMes }: DelMes & { horarios: 
             <h2 id="t-elegido">{diaSemana(elegido)} {diaYMes(elegido)}</h2>
             <div className="turnos">
               {clases.filter((c) => c.fecha === elegido).map((c) => {
-                const { fijos, sueltos } = libresPorTipo([c], horarios);
+                const { fijos, sueltos } = libresPorTipo([c]);
                 return (
                   <VerClase key={c.id} clase={c} duena profes={profes} className={`turno ${c.cancelada ? "cancelada" : c.termino ? "termino" : ""}`}>
                     <span className="turno-datos"><strong>{c.hora}</strong> {c.profe}</span>
@@ -188,5 +194,16 @@ export function ElegirFijo({ a, horarios, alHacer }: { a: Alumna; horarios: Hora
       <Mes {...datos} horarios={horarios} elegido={elegido} elegir={(que) => setDia(typeof que === "number" ? que : columna(que))} />
       <TurnosFijos dia={elegido} horarios={horarios} alumna={a} onHecho={(r) => r.aviso && alHacer()} />
     </div>
+  );
+}
+
+/** Todos los turnos fijos libres, día por día, para ofrecerle a alguien. */
+export function ParaOfrecer({ horarios, alumnas }: { horarios: Horario[]; alumnas: Alumna[] }) {
+  return (
+    <Avisos>
+      <div className="para-ofrecer">
+        {DIAS.map((d, i) => fijosDel(horarios, i + 1) > 0 && <TurnosFijos key={d} dia={i + 1} titulo={d} horarios={horarios} alumnas={alumnas} />)}
+      </div>
+    </Avisos>
   );
 }

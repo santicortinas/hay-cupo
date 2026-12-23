@@ -10,7 +10,7 @@ import { EnCuanto } from "@/componentes/EnCuanto";
 import { Propuesta } from "@/componentes/Propuesta";
 import { VerClase } from "@/componentes/VerClase";
 import { contarDeudas, leerOpciones, leerPrimerosPasos, leerProfes, leerRecuperaciones, leerSemana } from "@/lib/consultas";
-import { diaSemana, diaYMes, libres, comoEsta, pesos } from "@/lib/formato";
+import { claseCama, diaSemana, diaYMes, libres, comoEsta, pesos } from "@/lib/formato";
 import { exigirMiembro } from "@/lib/ingreso";
 import cama from "./cama.jpg";
 
@@ -91,7 +91,7 @@ export default async function Hoy() {
                         <span className="quien"><strong>{c.hora}</strong> {c.profe}</span>
                         {!c.cancelada && (
                           <span className="mini" aria-hidden="true">
-                            {c.camas.map((k, i) => <i key={i} className={k.estado === "libre" ? "libre" : undefined} />)}
+                            {c.camas.map((k, i) => <i key={i} className={claseCama(k)} />)}
                           </span>
                         )}
                         <span className={c.cancelada || !libres(c) ? "estado" : "con-lugar"}>{c.cancelada ? "Cancelada" : comoEsta(c)}</span>
@@ -180,6 +180,7 @@ export default async function Hoy() {
               </ul>
               )}
               <p className="ir-resumen">
+                <Link href="/panel/turnos">Turnos fijos libres</Link>
                 <Link href="/panel/calendario">Ver el calendario</Link>
                 <Link href="/panel/resumen">Ver el resumen del mes</Link>
               </p>

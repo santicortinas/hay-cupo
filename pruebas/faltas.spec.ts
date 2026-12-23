@@ -215,16 +215,28 @@ const quienes = async (c: string) =>
   (await db.query("select l.cama || ':' || a.nombre as x from lugares l join alumnas a on a.id = l.alumna_id where l.clase_id = $1 and l.falta_avisada is null order by l.cama", [c])).rows.map((r) => r.x);
 const suelta = async (nombre: string, c: string, cama: number) => uno("select asignar($1, $2, $3)", [await recuperacion(nombre, "hoy() + 90"), c, cama]);
 
-test("al dar una cama fija, la suelta se corre a otra; si no hay, no deja y dice qué día", async () => {
+test("al dar una cama fija, la suelta se corre a otra; si no hay, arranca igual y ese día le queda una clase", async () => {
   const { h, clases } = await nuevo();
   await suelta("Paula G.", clases[1].id, 2);
   expect(await uno("select poner_fija($1, 2, $2)", [h, await alumna("Sol M.")])).toBe(1);
   expect(await quienes(clases[1].id)).toEqual(["1:Paula G.", "2:Sol M."]);
   for (const c of clases) expect(await quienes(c.id)).toContain("2:Sol M.");
   await suelta("Inés R.", clases[1].id, 3);
-  const dia = await uno("select to_char(dia_de(inicio), 'DD/MM') from clases where id = $1", [clases[1].id]);
-  await falla("select poner_fija($1, 3, $2)", [h, await alumna("Lucía B.")], new RegExp(`no queda otra libre \\(${dia}\\)`));
+  const lucia = await alumna("Lucía B.");
+  const dia = async (n: number) => uno("select dia_de(inicio)::text from clases where id = $1", [clases[n].id]);
+  const suyas = () => uno("select count(*)::int from recuperaciones r join lugares l on l.id = r.lugar_id join clases c on c.id = l.clase_id where c.horario_id = $1 and l.alumna_id = $2 and r.sin_tope", [h, lucia]);
+  // La segunda semana está completa: no se le quita el lugar a nadie.
+  expect(await uno("select dar_fija($1, 3, $2)", [h, lucia])).toEqual({ corridas: 0, llenas: [await dia(1)], arranca: await dia(0) });
   expect(await quienes(clases[1].id)).toEqual(["1:Paula G.", "2:Sol M.", "3:Inés R."]);
+  for (const c of clases.filter((_, i) => i !== 1)) expect(await quienes(c.id)).toContain("3:Lucía B.");
+  expect(await suyas()).toBe(1);
+  // Si se le saca el turno, esa clase tampoco le queda.
+  await db.query("select sacar_fija($1, $2)", [h, lucia]);
+  expect(await suyas()).toBe(0);
+  // Con la primera completa, arranca la semana siguiente.
+  await db.query("update lugares set clase_id = $1 where clase_id = $2 and alumna_id = $3 and tipo = 'recupera'", [clases[0].id, clases[1].id, await alumna("Inés R.")]);
+  await suelta("Paula G.", clases[0].id, 1);
+  expect(await uno("select dar_fija($1, 3, $2)", [h, lucia])).toEqual({ corridas: 0, llenas: [await dia(0)], arranca: await dia(1) });
 });
 
 test("dos quincenales comparten la cama, la quinta semana queda libre y nadie más entra fija", async () => {

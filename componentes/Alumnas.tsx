@@ -415,7 +415,10 @@ export function Alumnas({ alumnas, cobraPausa, horarios, planes, ver }: { alumna
     <Avisos>
       <div className="titulo con-acciones">
         <h1>Alumnas</h1>
-        {agregar("alumna-nueva", "Agregar alumna")}
+        <div className="acciones-titulo">
+          <Link className="boton suave" href="/panel/turnos">Turnos fijos libres</Link>
+          {agregar("alumna-nueva", "Agregar alumna")}
+        </div>
       </div>
       <div className="formulario buscador">
         <label>

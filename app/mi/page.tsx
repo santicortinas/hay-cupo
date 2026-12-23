@@ -89,7 +89,7 @@ export default async function MisClases() {
               <span className="estado">
                 {c.cancelada ? "La canceló tu estudio" : c.cubierta ? "Otra tiene tu lugar" : "Avisaste que no vas"}
                 <small>
-                  {c.cubierta && !c.cancelada ? "Ya estaba cubierto por tu pausa. Te dimos una clase para recuperar."
+                  {c.cubierta && !c.cancelada ? "Ese día tu lugar ya estaba ocupado. Te dimos una clase para recuperar."
                     : c.sinPerder === false ? "Fue tarde: la clase se pierde." : "No la perdés."}
                   {c.falta && !c.cancelada && !c.cubierta && (c.puedeVolver ? " Tu lugar sigue libre." : " Si fue un error, escribile a tu estudio.")}
                 </small>

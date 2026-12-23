@@ -35,6 +35,7 @@ export default async function PaginaCalendario({ searchParams }: PageProps<"/pan
             </p>
           </div>
           <nav aria-label="Cambiar de mes">
+            <Link className="boton suave" href="/panel/turnos">Ver la lista</Link>
             <Link className="boton suave" href={n ? "/panel/calendario" : "?mes=1"}>{n ? "Este mes" : "Mes que viene"}</Link>
           </nav>
         </header>

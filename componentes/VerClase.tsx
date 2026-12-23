@@ -115,7 +115,9 @@ function Contenido({ clase, duena, profes, inicial }: { clase: Clase; duena: boo
                 {k.estado === "recupera" && <small>Recupera una clase</small>}
                 {k.estado === "plan" && <small>Reservó con su plan del mes</small>}
                 {k.estado === "suelta" && <small>Usa una clase suelta</small>}
+                {duena && k.estado === "fija" && <small>Turno fijo</small>}
                 {libre && k.falta && <small>Falta {k.falta}</small>}
+                {libre && k.fijo !== undefined && <small>{k.fijo ? "Sin alumna fija: la podés dar todas las semanas" : "Solo ese día: tiene alumna fija"}</small>}
               </span>
             </>
           );

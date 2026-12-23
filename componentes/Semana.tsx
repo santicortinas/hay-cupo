@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useState, ViewTransition } from "react";
-import { comoEsta, diaSemana, fecha, libres, textoLibres, type Clase, type Profe } from "@/lib/formato";
+import { claseCama, comoEsta, diaSemana, fecha, libres, textoLibres, type Clase, type Profe } from "@/lib/formato";
 import { VerClase } from "./VerClase";
 
 export function Semana({ dias, hoy, clases, duena, profes }: { dias: string[]; hoy: string; clases: Clase[]; duena: boolean; profes?: Profe[] }) {
@@ -67,8 +67,8 @@ export function Semana({ dias, hoy, clases, duena, profes }: { dias: string[]; h
                             {c.camas.map((k, j) => (
                               <i
                                 key={j}
-                                className={k.estado}
-                                data-nombre={k.estado === "libre" ? "Libre" : k.estado === "recupera" ? `${k.nombre} recupera` : k.nombre}
+                                className={claseCama(k)}
+                                data-nombre={k.estado === "libre" ? (k.fijo === undefined ? "Libre" : k.fijo ? "Libre para fijo" : "Libre ese día") : k.estado === "recupera" ? `${k.nombre} recupera` : k.estado === "fija" ? k.nombre : `${k.nombre} reservó`}
                               />
                             ))}
                           </span>
@@ -83,10 +83,11 @@ export function Semana({ dias, hoy, clases, duena, profes }: { dias: string[]; h
         </div>
       </ViewTransition>
       <ul className="referencias mini" aria-label="Referencias">
-        <li><i className="libre" /> Libre</li>
-        <li><i className="fija" /> Ocupada</li>
-        {/* La profe no ve quién recupera. */}
-        {duena && <li><i className="recupera" /> Recupera</li>}
+        {/* La profe no ve quién es fija y quién viene suelta. */}
+        <li><i className="fija" /> {duena ? "Alumna fija" : "Ocupada"}</li>
+        {duena && <li><i className="suelta" /> Viene suelta ese día</li>}
+        <li><i className="libre" /> {duena ? "Libre para dar fijo" : "Libre"}</li>
+        {duena && <li><i className="libre solo-hoy" /> Libre solo ese día</li>}
       </ul>
     </>
   );

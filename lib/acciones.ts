@@ -5,7 +5,7 @@ import { comoUsuario } from "./base";
 import { leerCandidatas, leerMes, leerOpciones } from "./consultas";
 import { DEMO, EN_DEMO } from "./demo";
 import { ejecutarComo } from "./ejecutar";
-import { fecha, leerMonto, LIBRE, nombrePlan, normalizarTelefono, pesos, type Resultado, type TipoPlan } from "./formato";
+import { fecha, leerMonto, LIBRE, losDias, nombrePlan, normalizarTelefono, pesos, type Resultado, type TipoPlan } from "./formato";
 import { auth, exigirMiembro } from "./ingreso";
 
 async function ejecutar(sql: string, datos: unknown[], aviso: string | ((r: any) => string)): Promise<Resultado> {
@@ -307,8 +307,13 @@ export async function terminarHorario(_: Resultado, d: FormData) {
 }
 
 export async function ponerFija(_: Resultado, d: FormData) {
-  return ejecutar("con_pasadas(to_json(poner_fija($1, $2, $3, $4)), $3)", [texto(d, "horario"), texto(d, "cama"), texto(d, "alumna"), texto(d, "semanas")], conPasadas((corridas: number) =>
-    `Ya tiene su cama fija.${corridas ? ` En ${corridas === 1 ? "1 clase" : `${corridas} clases`} pasamos a otra cama a quien la había reservado suelta.` : ""} La cuota no cambia: sale de su plan, que se elige en Alumnas.`));
+  return ejecutar("con_pasadas(dar_fija($1, $2, $3, $4), $3)", [texto(d, "horario"), texto(d, "cama"), texto(d, "alumna"), texto(d, "semanas")],
+    conPasadas(({ corridas, llenas, arranca }: { corridas: number; llenas: string[]; arranca: string | null }) => [
+      `Ya tiene su cama fija.${arranca ? ` Arranca ${losDias([arranca])}.` : ""}`,
+      ...(llenas.length ? [`Sin lugar ${losDias(llenas)}, porque la clase está completa. Le ${llenas.length === 1 ? "quedó 1 clase" : `quedaron ${llenas.length} clases`} para acomodarla en otro horario: tocá Buscar lugar en su ficha.`] : []),
+      ...(corridas ? [`En ${corridas === 1 ? "1 clase" : `${corridas} clases`} pasamos a otra cama a quien la había reservado suelta.`] : []),
+      "La cuota no cambia: sale de su plan, que se elige en Alumnas.",
+    ].join(" ")));
 }
 
 export async function sacarFija(_: Resultado, d: FormData) {

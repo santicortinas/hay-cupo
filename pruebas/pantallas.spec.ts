@@ -433,3 +433,39 @@ test("la dueña ve en el calendario del mes los turnos fijos y los lugares libre
   await expect(profe.getByText("No encontramos esta página")).toBeVisible();
   await profe.context().close();
 });
+
+test("la dueña ve qué turnos fijos ofrecer y desde cuándo, y en Semana distingue fijas de sueltas; la profe no", async ({ page, browser }) => {
+  const admin = new Client({ connectionString: process.env.BASE_ADMIN_URL });
+  await admin.connect();
+  // Un horario con lugar fijo, y su primera clase que viene completada con una prueba.
+  const { rows: [h] } = await admin.query(`select h.id, h.dia, to_char(h.hora, 'HH24:MI') as hora, c.id as clase, c.cupo, dia_de(c.inicio)::text as fecha from horarios h join estudios e on e.id = h.estudio_id
+    cross join lateral (select * from clases x where x.horario_id = h.id and x.inicio > now() and x.cancelada is null order by x.inicio limit 1) c
+    where e.slug = 'estudio-aljibe' and h.activo and (select count(*) from fijas f where f.horario_id = h.id) < h.cupo order by h.dia, h.hora limit 1`);
+  await admin.query("update clases set cupo = (select count(*) from lugares l where l.clase_id = $1 and l.falta_avisada is null) where id = $1", [h.clase]);
+  await ingresar(page, "duena@aljibe.test");
+  await expect(page).toHaveURL(/hoy/);
+  await page.goto("/panel/alumnas");
+  await page.getByRole("link", { name: "Turnos fijos libres" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Turnos fijos libres" })).toBeVisible();
+  const dia = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"][h.dia - 1];
+  const fila = page.getByRole("region", { name: dia }).locator("li", { hasText: h.hora });
+  const despues = new Date(Date.parse(h.fecha) + 7 * 86_400_000);
+  const enPalabras = (f: Date) => new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "long", timeZone: "UTC" }).format(f);
+  await expect(fila).toContainText(`Puede arrancar el ${dia.toLowerCase()} ${enPalabras(despues)}`);
+  await fila.locator("summary").click();
+  await expect(fila).toContainText(`Sin lugar el ${dia.toLowerCase()} ${enPalabras(new Date(h.fecha))}`);
+  await admin.query("update clases set cupo = $2 where id = $1", [h.clase, h.cupo]);
+  await admin.end();
+
+  await page.goto("/panel/semana?semana=1");
+  await expect(page.getByLabel("Referencias").getByText("Libre para dar fijo")).toBeVisible();
+  const profe = await (await browser.newContext()).newPage();
+  await ingresar(profe, "belen@aljibe.test");
+  await expect(profe).toHaveURL(/hoy/);
+  await profe.goto("/panel/semana?semana=1");
+  await expect(profe.getByLabel("Referencias")).toHaveText(/^\s*Ocupada\s*Libre\s*$/);
+  await expect(profe.locator(".mini .suelta, .mini .solo-hoy")).toHaveCount(0);
+  await profe.goto("/panel/turnos");
+  await expect(profe.getByText("No encontramos esta página")).toBeVisible();
+  await profe.context().close();
+});

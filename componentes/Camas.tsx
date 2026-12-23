@@ -10,7 +10,7 @@ function Reformer({ k }: { k: Cama }) {
       <strong>{k.estado === "libre" ? "Libre" : k.nombre}</strong>
       {k.estado === "recupera" && <small>Recupera</small>}
       {(k.estado === "plan" || k.estado === "suelta") && <small>Reservó</small>}
-      {k.estado === "libre" && k.falta && <small>Falta {k.falta}</small>}
+      {k.estado === "libre" && (k.falta ? <small>Falta {k.falta}</small> : k.fijo !== undefined && <small>{k.fijo ? "Para fijo" : "Solo hoy"}</small>)}
     </>
   );
 }

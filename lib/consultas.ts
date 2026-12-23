@@ -1,18 +1,21 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { comoUsuario } from "./base";
-import type { Alumna, Cama, Candidata, Clase, Cobros, Cuota, Falta, Horario, HorarioDelMes, Opcion, Profe, Reglas, PlanEstudio } from "./formato";
+import type { Alumna, Cama, Candidata, Clase, Cobros, Cuota, Falta, Horario, HorarioDelMes, Opcion, Profe, Reglas, PlanEstudio, Semanas } from "./formato";
+import { toca } from "./formato";
 
 const ZONA = "America/Argentina/Buenos_Aires";
 
 type Lugar = Falta & { tipo: "fija" | "recupera" | "plan" | "suelta"; falta: boolean };
-type FilaClase = Omit<Clase, "camas" | "faltas"> & { cupo: number; lugares: Lugar[] };
+type FilaClase = Omit<Clase, "camas" | "faltas"> & { cupo: number; lugares: Lugar[]; fijas: Fija[] | null };
+type Fija = { cama: number; semanas: Semanas | null };
 
-const armarCamas = (cupo: number, lugares: Lugar[]): Cama[] =>
+/** `fijas` llega solo a la dueña: con eso se sabe si un lugar libre se puede dar todas las semanas. */
+const armarCamas = (cupo: number, lugares: Lugar[], fijas: Fija[] | null, fecha: string): Cama[] =>
   Array.from({ length: cupo }, (_, i) => {
     const deEsta = lugares.filter((l) => l.cama === i + 1);
     const ocupa = deEsta.find((l) => !l.falta);
-    return ocupa ? { estado: ocupa.tipo, nombre: ocupa.nombre, lugar: ocupa.lugar } : { estado: "libre", falta: deEsta[0]?.nombre };
+    return ocupa ? { estado: ocupa.tipo, nombre: ocupa.nombre, lugar: ocupa.lugar } : { estado: "libre", falta: deEsta[0]?.nombre, fijo: fijas ? !fijas.some((f) => f.cama === i + 1 && toca(f.semanas, fecha)) : undefined };
   });
 
 /** Lunes a domingo; `semana` 0 es la actual. */
@@ -43,7 +46,7 @@ export function leerMes(usuarioId: string, n: number) {
 
 async function clasesDesde(db: PoolClient, desde: string, dias: number): Promise<Clase[]> {
     const { rows } = await db.query<FilaClase>(
-      `select c.id, c.horario_id as "horarioId", c.cupo, c.cancelada, m.nombre as profe, m.id as "profeId",
+      `select c.id, c.cupo, c.cancelada, m.nombre as profe, m.id as "profeId",
               to_char(c.inicio at time zone $1, 'YYYY-MM-DD') as fecha,
               to_char(c.inicio at time zone $1, 'HH24:MI') as hora,
               c.inicio <= now() as empezo, c.inicio + interval '1 hour' <= now() as termino,
@@ -54,6 +57,7 @@ async function clasesDesde(db: PoolClient, desde: string, dias: number): Promise
                 from alumnas a left join contactos t on t.alumna_id = a.id
                 where a.activa and (exists (select from lugares l where l.clase_id = c.id and l.alumna_id = a.id and l.falta_avisada is null)
                   or exists (select from cambios k where k.clase_id = c.id and k.alumna_id = a.id and k.que = 'Recuperación suelta por cancelar la clase'))), '[]') else '[]' end as avisar,
+              case when (select soy_duena()) then coalesce((select json_agg(json_build_object('cama', f.cama, 'semanas', f.semanas)) from fijas f where f.horario_id = c.horario_id), '[]') end as fijas,
               -- La profe no ve quién recupera ni qué ganó cada falta.
               coalesce((select json_agg(json_build_object(
                   'lugar', l.id, 'cama', l.cama, 'nombre', a.nombre, 'falta', l.falta_avisada is not null,
@@ -78,9 +82,9 @@ async function clasesDesde(db: PoolClient, desde: string, dias: number): Promise
        order by c.inicio`,
       [ZONA, desde, dias],
     );
-    return rows.map(({ cupo, lugares, ...clase }): Clase => ({
+    return rows.map(({ cupo, lugares, fijas, ...clase }): Clase => ({
       ...clase,
-      camas: armarCamas(cupo, lugares),
+      camas: armarCamas(cupo, lugares, fijas, clase.fecha),
       faltas: lugares.filter((l) => l.falta)
         .map(({ lugar, nombre, cama, avisada, aTiempo, cubierta, recuperacion }) => ({ lugar, nombre, cama, avisada, aTiempo, cubierta, recuperacion })),
     }));
@@ -177,12 +181,16 @@ export function leerCandidatas(usuarioId: string, clase: string) {
 
 export function leerHorarios(usuarioId: string) {
   return comoUsuario(usuarioId, async (db) => {
+    await db.query("select asegurar_clases()");
     const { rows } = await db.query<Horario>(
       `select h.id, h.dia, to_char(h.hora, 'HH24:MI') as hora, m.nombre as profe, m.id as "profeId",
               (select json_agg(coalesce((select json_agg(json_build_object('alumnaId', a.id, 'nombre', a.nombre, 'semanas', f.semanas,
                     'enPausa', exists (select from pausas p where p.alumna_id = a.id and hoy() >= p.desde and hoy() < p.vuelve)) order by f.semanas)
                   from fijas f join alumnas a on a.id = f.alumna_id where f.horario_id = h.id and f.cama = n), '[]') order by n)
-               from generate_series(1, h.cupo) n) as camas
+               from generate_series(1, h.cupo) n) as camas,
+              coalesce((select json_agg(json_build_object('fecha', dia_de(c.inicio),
+                  'llena', c.cupo <= (select count(*) from lugares l where l.clase_id = c.id and l.falta_avisada is null)) order by c.inicio)
+                from clases c where c.horario_id = h.id and c.inicio > now() and c.cancelada is null), '[]') as vienen
        from horarios h join miembros m on m.id = h.profe_id
        where h.activo order by h.dia, h.hora`,
     );
