@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { Fragment } from "react";
 import cama from "@/app/panel/hoy/cama.jpg";
 import { Accion } from "@/componentes/Accion";
 import { DetalleClase } from "@/componentes/DetalleClase";
@@ -11,6 +12,14 @@ import { leerEstudio, leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
 import { diaSemana, diaYMes, enSueltas, fecha, LIBRE, porPagar, PUNTAJES } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Inicio", robots: { index: false } };
+
+/** El día como en un almanaque. Para el lector de pantalla, la fecha entera. */
+const Dia = ({ fecha: f }: { fecha: string }) => (
+  <span className="dia-hoja">
+    <span aria-hidden="true">{diaSemana(f).slice(0, 3)}<b>{Number(f.slice(8))}</b></span>
+    <span className="oculto">{diaSemana(f)} {diaYMes(f)}, </span>
+  </span>
+);
 
 export default async function MisClases() {
   const progreso = await leerProgreso();
@@ -155,9 +164,10 @@ export default async function MisClases() {
               <ul className="mis-clases">
                 {sugeridas.map((o) => (
                   <li key={o.clase}>
+                    <Dia fecha={o.fecha} />
                     <span className="quien">
-                      <strong>{o.fecha === progreso.hoy ? "Hoy" : `${diaSemana(o.fecha)} ${diaYMes(o.fecha)}`}, {o.hora}</strong>
-                      <small>Con {o.profe}</small>
+                      <strong>{o.hora}</strong>
+                      <small>{o.fecha === progreso.hoy && "Hoy, "}{o.fecha === progreso.hoy ? "con" : "Con"} {o.profe}</small>
                     </span>
                     <Reservar o={o} />
                   </li>
@@ -167,6 +177,48 @@ export default async function MisClases() {
             <Link className="boton suave" href="/mi/reservar">Ver todos los horarios</Link>
           </section>
         )}
+        <section className="seccion" aria-labelledby="t-clases">
+          {/* La primera ya está arriba, en grande. */}
+          <h2 id="t-clases">{proxima ? "Las clases que siguen" : "Tus próximas clases"}</h2>
+          {resto.length === 0 && <p>{proxima ? "No tenés otras clases" : "No tenés clases"} en las próximas cuatro semanas.</p>}
+          {[resto.slice(0, 4), resto.slice(4)].map((grupo, i) => {
+            const lista = [...Map.groupBy(grupo, (c) => c.fecha.slice(0, 7))].map(([mes, suyas]) => (
+          <Fragment key={mes}>
+          {/* Si el mes ya se nombró en las de arriba, no se repite. */}
+          {(i === 0 || resto[3].fecha.slice(0, 7) !== mes) && <h3 className="mes">{fecha(`${mes}-01`, { month: "long" })}</h3>}
+          <ul className="mis-clases">
+            {suyas.map((c) => (
+              <li key={c.lugar}>
+                <Dia fecha={c.fecha} />
+                <span className="quien">
+                  <strong className={c.cancelada || c.falta ? "anulado" : undefined}>{c.hora}</strong>
+                  <small>Con {c.profe}{deQue(c)}</small>
+                </span>
+                {c.cancelada ? (
+                  <span className="estado">Cancelada</span>
+                ) : c.falta ? (
+                  <span className="estado">
+                    {c.cubierta ? "Otra tiene tu lugar" : "Avisaste que no vas"}
+                    <small>{c.cubierta ? "Ya estaba cubierto por tu pausa. Te dimos una clase para recuperar." : c.puedeVolver ? "Tu lugar sigue libre." : "Si fue un error, escribile a tu estudio."}</small>
+                    {c.puedeVolver && <Accion accion={volverAVenir} ocultos={{ lugar: c.lugar }} boton={<>Al final voy<span className="oculto"> el {cuando(c)}</span></>} />}
+                  </span>
+                ) : (
+                  noPuedoIr(c)
+                )}
+              </li>
+            ))}
+          </ul>
+          </Fragment>
+            ));
+            if (!grupo.length) return null;
+            return i === 0 ? <div key="cerca">{lista}</div> : (
+              <details key="lejos" className="plegable">
+                <summary>{grupo.length === 1 ? "Ver 1 clase más" : `Ver ${grupo.length} clases más`}</summary>
+                {lista}
+              </details>
+            );
+          })}
+        </section>
         {!!estudio?.novedades.length && (
           <section className="seccion" aria-labelledby="t-novedades">
             <h2 id="t-novedades">Novedades de tu estudio</h2>
@@ -203,44 +255,6 @@ export default async function MisClases() {
             </div>
           </details>
         )}
-        <section className="seccion" aria-labelledby="t-clases">
-          <h2 id="t-clases">Tus próximas clases</h2>
-          {resto.length === 0 && <p>{proxima ? "No tenés otras clases" : "No tenés clases"} en las próximas cuatro semanas.</p>}
-          {[resto.slice(0, 4), resto.slice(4)].map((grupo, i) => {
-            const lista = (
-          <ul className="mis-clases">
-            {grupo.map((c) => (
-              <li key={c.lugar}>
-                <span className="quien">
-                  <strong className={c.cancelada || c.falta ? "anulado" : undefined}>{diaSemana(c.fecha)} {diaYMes(c.fecha)}</strong>
-                  <small>
-                    {c.hora}, con {c.profe}{deQue(c)}
-                  </small>
-                </span>
-                {c.cancelada ? (
-                  <span className="estado">Cancelada</span>
-                ) : c.falta ? (
-                  <span className="estado">
-                    {c.cubierta ? "Otra tiene tu lugar" : "Avisaste que no vas"}
-                    <small>{c.cubierta ? "Ya estaba cubierto por tu pausa. Te dimos una clase para recuperar." : c.puedeVolver ? "Tu lugar sigue libre." : "Si fue un error, escribile a tu estudio."}</small>
-                    {c.puedeVolver && <Accion accion={volverAVenir} ocultos={{ lugar: c.lugar }} boton={<>Al final voy<span className="oculto"> el {cuando(c)}</span></>} />}
-                  </span>
-                ) : (
-                  noPuedoIr(c)
-                )}
-              </li>
-            ))}
-          </ul>
-            );
-            if (!grupo.length) return null;
-            return i === 0 ? <div key="cerca">{lista}</div> : (
-              <details key="lejos" className="plegable">
-                <summary>{grupo.length === 1 ? "Ver 1 clase más" : `Ver ${grupo.length} clases más`}</summary>
-                {lista}
-              </details>
-            );
-          })}
-        </section>
         {estudio?.invitar && (
           <section className="seccion" aria-labelledby="t-invitar">
             <h2 id="t-invitar">Invitá a una amiga</h2>

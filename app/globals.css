@@ -141,7 +141,14 @@ button { cursor: pointer; }
 .mis-clases li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.75rem 0; border-top: 1px solid var(--linea); }
 .mis-clases + .plegable, div + .plegable:has(.mis-clases) { margin-top: 0.5rem; }
 .mis-clases .confirmar[open] { flex-basis: 100%; }
-.mis-clases .confirmar > .peligro { color: var(--tinta); border-color: var(--borde); }
+/* Uno por renglón: sin marco, para que se lea primero el día y la hora. */
+.mis-clases .confirmar > .peligro { padding: 0 0.25rem; border-color: transparent; background: none; color: var(--suave); text-decoration: underline; text-underline-offset: 3px; }
+.mis-clases .confirmar > .peligro:hover { color: var(--tinta); }
+.mis-clases .quien strong { font-size: 1.1875rem; font-weight: 650; letter-spacing: -0.01em; }
+.dia-hoja { flex: none; min-width: 3.25rem; padding: 0.3125rem 0.5rem 0.375rem; border-radius: 10px; background: var(--panel); font-size: 0.8125rem; line-height: 1.2; text-align: center; }
+.dia-hoja b { display: block; font-size: 1.25rem; font-weight: 650; line-height: 1.1; }
+.seccion h3.mes { margin: 1.25rem 0 0.5rem; font-size: 1rem; font-weight: 600; }
+.seccion h2 + div > h3.mes:first-child { margin-top: 0; }
 .tarjeta { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-bottom: 1.25rem; padding: 1.125rem 1rem; border: 1px solid var(--linea); border-radius: 16px; background: var(--blanco); }
 .tarjeta p a { color: inherit; }
 .tarjeta small, .grande, .historial li > span > small { display: block; }
@@ -169,6 +176,7 @@ button { cursor: pointer; }
 .colores i { width: 16px; height: 16px; border-radius: 4px; }
 .colores + p { margin-top: 0.5rem; }
 .mis-clases + .boton { margin-top: 0.75rem; }
+.seccion > p + .mis-clases { margin-top: 0.75rem; }
 .bajada { margin: -0.75rem 0 1.5rem; }
 /* Una marca por clase, apiladas por mes. */
 .pilas { display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; text-align: center; }
