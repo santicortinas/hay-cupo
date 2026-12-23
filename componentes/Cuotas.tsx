@@ -122,11 +122,9 @@ function Datos({ q, hoy }: { q: Cuota; hoy: string }) {
   );
 }
 
-export function Cuotas({ titulo, cuotas, hoy, conMes }: { titulo: string; cuotas: Cuota[]; hoy: string; conMes?: boolean }) {
+export function Cuotas({ titulo, cuotas, hoy, conMes, plegadas }: { titulo: string; cuotas: Cuota[]; hoy: string; conMes?: boolean; plegadas?: boolean }) {
   if (!cuotas.length) return null;
-  return (
-    <section className="seccion" aria-label={titulo}>
-      <h2>{titulo}</h2>
+  const lista = (
       <ul className="cuotas">
         {cuotas.map((q) => (
           <li key={q.id}>
@@ -156,6 +154,18 @@ export function Cuotas({ titulo, cuotas, hoy, conMes }: { titulo: string; cuotas
           </li>
         ))}
       </ul>
+  );
+  return (
+    <section className="seccion" aria-label={titulo}>
+      <h2>
+        {titulo} <span className="cantidad">{cuotas.length}</span>
+      </h2>
+      {plegadas ? (
+        <details className="plegable">
+          <summary>{cuotas.length === 1 ? "Ver la alumna al día" : `Ver las ${cuotas.length} alumnas al día`}</summary>
+          {lista}
+        </details>
+      ) : lista}
     </section>
   );
 }

@@ -89,9 +89,9 @@ export default async function MisClases() {
             {grupo.map((c) => (
               <li key={c.lugar}>
                 <span className="quien">
-                  <strong className={c.cancelada || c.falta ? "anulado" : undefined}>{cuando(c)}</strong>
+                  <strong className={c.cancelada || c.falta ? "anulado" : undefined}>{diaSemana(c.fecha)} {diaYMes(c.fecha)}</strong>
                   <small>
-                    Con {c.profe}
+                    {c.hora}, con {c.profe}
                     {c.recupera && ". Recuperás una clase"}
                     {c.delPlan && ". De tu plan del mes"}
                   </small>
@@ -148,8 +148,9 @@ export default async function MisClases() {
           ) : (
             <>
               <p>
-                {n === 1 ? "Tenés 1 clase para recuperar, hasta" : `Tenés ${n} clases para recuperar. La primera vence`} el {diaYMes(p.recuperar[0])}. Hay un máximo de recuperaciones por mes: al llegar, ese mes ya no aparece.
+                <strong>{n === 1 ? "Tenés 1 clase para recuperar, hasta" : `Tenés ${n} clases para recuperar. La primera vence`} el {diaYMes(p.recuperar[0])}.</strong>
               </p>
+              <p className="nota">Hay un máximo de recuperaciones por mes: al llegar, ese mes ya no aparece.</p>
               {!p.frenada && <LugaresParaRecuperar opciones={p.opciones} />}
             </>
           )}
@@ -157,25 +158,40 @@ export default async function MisClases() {
         {(marca?.direccion || marca?.whatsapp) && (
           <section className="seccion contacto" aria-labelledby="t-contacto">
             <h2 id="t-contacto">Tu estudio</h2>
+            <div className="tarjeta">
+            {marca.direccion && <p>{marca.direccion}</p>}
+            <div className="botones">
             {marca.direccion && (
-              <p>
-                {marca.direccion}.{" "}
-                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(marca.direccion)}`} target="_blank" rel="noopener noreferrer">
+                <a className="boton suave" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(marca.direccion)}`} target="_blank" rel="noopener noreferrer">
                   Ver en el mapa
                 </a>
-              </p>
             )}
             {marca.whatsapp && (
               <a className="boton suave" href={`https://wa.me/${marca.whatsapp.slice(1)}`} target="_blank" rel="noopener noreferrer">
                 Escribirle al estudio
               </a>
             )}
+            </div>
+            </div>
           </section>
         )}
-        {CLAVE_AVISOS ? <AvisosCelular clave={CLAVE_AVISOS} /> : <PonerEnInicio />}
-        <section className="seccion" aria-labelledby="t-tema">
-          <h2 id="t-tema">Colores de la pantalla</h2>
-          <Tema />
+        <section className="seccion" aria-labelledby="t-pantalla">
+          <h2 id="t-pantalla">Avisos y pantalla</h2>
+          <div className="tarjeta-ajustes">
+            {CLAVE_AVISOS && <AvisosCelular clave={CLAVE_AVISOS} />}
+            <PonerEnInicio />
+            <details>
+              <summary className="ajuste">
+                <span className="quien">
+                  <h3>Colores de la pantalla</h3>
+                  <small>Claro, oscuro o como el dispositivo</small>
+                </span>
+              </summary>
+              <div className="ajuste-abierto">
+                <Tema />
+              </div>
+            </details>
+          </div>
         </section>
     </PantallaAlumna>
   );

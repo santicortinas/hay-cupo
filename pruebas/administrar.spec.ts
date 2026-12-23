@@ -105,15 +105,21 @@ test("la dueña descarga sus datos; la profe y un visitante no", async ({ page, 
     await page.goto("/panel/cuenta");
     await page.locator(".ajuste", { hasText: "Descargar datos" }).click();
     const [bajada] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Descargar alumnas" }).click()]);
-    expect(bajada.suggestedFilename()).toBe("alumnas.csv");
-    const alumnas = await (await page.request.get("/panel/exportar?que=alumnas")).text();
-    expect(alumnas).toContain(`"'=1+1;""x"""`);
-    expect(alumnas).toMatch(/"54 9110000\d{4}"/);
+    expect(bajada.suggestedFilename()).toMatch(/^alumnas-\d{4}-\d\d-\d\d\.xlsx$/);
+    // El zip va sin comprimir, así que el contenido se lee directo. El nombre queda como texto, no como fórmula.
+    const alumnas = (await (await page.request.get("/panel/exportar?que=alumnas")).body()).toString();
+    expect(alumnas).toContain('t="inlineStr"><is><t xml:space="preserve">=1+1;&quot;x&quot;</t>');
+    expect(alumnas).not.toContain("<f>");
+    expect(alumnas).toMatch(/>54 9110000\d{4}</);
     const ajenas = await db.query("select a.nombre from alumnas a join estudios e on e.id = a.estudio_id where e.slug <> 'estudio-aljibe' and a.nombre not in (select b.nombre from alumnas b join estudios f on f.id = b.estudio_id where f.slug = 'estudio-aljibe')");
     expect(ajenas.rowCount).toBeGreaterThan(0);
     for (const { nombre } of ajenas.rows) expect(alumnas).not.toContain(nombre);
     const { n } = (await db.query("select count(*)::int as n from cuotas q join estudios e on e.id = q.estudio_id where e.slug = 'estudio-aljibe'")).rows[0];
-    expect((await (await page.request.get("/panel/exportar?que=cuotas")).text()).split("\r\n")).toHaveLength(n + 1);
+    const cuotas = (await (await page.request.get("/panel/exportar?que=cuotas")).body()).toString();
+    // Título, nota, encabezado y total, además de una fila por cuota.
+    expect(cuotas.match(/<row /g)).toHaveLength(n + 4);
+    const { total } = (await db.query("select sum(monto)::int as total from cuotas q join estudios e on e.id = q.estudio_id where e.slug = 'estudio-aljibe'")).rows[0];
+    expect(cuotas).toContain(`<f>SUBTOTAL(109,D5:D${n + 4})</f><v>${total}</v>`);
   } finally {
     await db.query("update alumnas set nombre = $2 where id = $1", [id.id, id.nombre]);
   }

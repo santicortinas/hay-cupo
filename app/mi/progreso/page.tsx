@@ -69,16 +69,17 @@ export default async function MiProgreso() {
       <section className="seccion" aria-labelledby="t-historial">
         <h2 id="t-historial">Historial</h2>
         {!p.historial.length && <p>Acá vas a ver las clases a las que fuiste.</p>}
-        {[...meses].map(([mes, clases], i) => {
+        {p.historial.length > 0 && <div className="tarjeta-ajustes">{[...meses].map(([mes, clases], i) => {
           const n = clases.filter(fuiste).length;
           return (
-            <details key={mes} className="plegable" open={i === 0}>
-              <summary>
-                <span className="mes">
-                  {fecha(`${mes}-01`, { month: "long", year: "numeric" })}: {n === 1 ? "1 clase" : `${n} clases`}
+            <details key={mes} open={i === 0}>
+              <summary className="ajuste">
+                <span className="quien">
+                  <h3 className="mes">{fecha(`${mes}-01`, { month: "long", year: "numeric" })}</h3>
+                  <small>{n === 1 ? "1 clase" : `${n} clases`}</small>
                 </span>
               </summary>
-              <ul className="historial">
+              <ul className="historial ajuste-abierto">
                 {clases.map((c) => (
                   <li key={c.id}>
                     <span>
@@ -91,7 +92,7 @@ export default async function MiProgreso() {
               </ul>
             </details>
           );
-        })}
+        })}</div>}
       </section>
     </PantallaAlumna>
   );

@@ -82,7 +82,7 @@ export default async function PaginaCuotas({ searchParams }: PageProps<"/panel/c
           )}
           <Cuotas titulo="Deben de meses anteriores" cuotas={anteriores} hoy={hoy} conMes />
           <Cuotas titulo="Deben" cuotas={deben} hoy={hoy} />
-          <Cuotas titulo="Al día" cuotas={cuotas.filter((q) => q.pagado >= q.monto)} hoy={hoy} />
+          <Cuotas titulo="Al día" cuotas={cuotas.filter((q) => q.pagado >= q.monto)} hoy={hoy} plegadas={deben.length > 0 || anteriores.length > 0} />
         </Avisos>
       </div>
     </ViewTransition>

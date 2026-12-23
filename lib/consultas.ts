@@ -206,8 +206,10 @@ export function leerParaExportar(usuarioId: string, que: "alumnas" | "cuotas") {
   return comoUsuario(usuarioId, async (db) => (await db.query<(string | number | null)[]>({
     rowMode: "array",
     text: que === "cuotas"
-      ? `select to_char(q.mes, 'YYYY-MM'), a.nombre, q.plan, q.monto, pagado(q.id)::int, to_char(q.vence, 'DD/MM/YYYY')
-         from cuotas q join alumnas a on a.id = q.alumna_id order by q.mes, a.nombre collate castellano`
+      ? `select q.mes::text, a.nombre, q.plan, q.monto, c.pagado, q.monto - c.pagado, q.vence::text,
+                case when q.monto = 0 then 'No paga' when c.pagado >= q.monto then 'Paga' when q.vence < hoy() then 'Vencida' else 'Pendiente' end
+         from cuotas q join alumnas a on a.id = q.alumna_id cross join lateral (select pagado(q.id)::int as pagado) c
+         order by q.mes desc, a.nombre collate castellano`
       : `select a.nombre, regexp_replace(t.telefono, '^\\+(..)', '\\1 '),
                 (select string_agg((array['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'])[h.dia] || to_char(h.hora, ' HH24:MI'), ', ' order by h.dia, h.hora)
                  from fijas f join horarios h on h.id = f.horario_id where f.alumna_id = a.id),

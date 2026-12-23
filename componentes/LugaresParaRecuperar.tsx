@@ -20,13 +20,16 @@ export function LugaresParaRecuperar({ opciones }: { opciones: PanelAlumna["opci
           </button>
         ))}
       </div>
-      <ul className="lista-camas candidatas">
-        {vistas.slice(0, cuantas).map((o) => {
+      {[...Map.groupBy(vistas.slice(0, cuantas), (o) => o.fecha)].map(([fecha, delDia]) => (
+      <section key={fecha} className="por-dia" aria-labelledby={`dia-${fecha}`}>
+      <h3 id={`dia-${fecha}`}>{diaSemana(fecha)} {diaYMes(fecha)}</h3>
+      <ul className="lista-camas">
+        {delDia.map((o) => {
           const cuando = `${diaSemana(o.fecha)} ${diaYMes(o.fecha)}, ${o.hora}`;
           return (
             <li key={o.clase}>
               <span className="quien">
-                <strong>{cuando}</strong>
+                <strong>{o.hora}</strong>
                 <small>
                   Con {o.profe}. {o.libre ? <span className="con-lugar">Hay lugar</span> : o.alerta ? "Completa, con alerta" : "Completa"}
                 </small>
@@ -47,6 +50,8 @@ export function LugaresParaRecuperar({ opciones }: { opciones: PanelAlumna["opci
           );
         })}
       </ul>
+      </section>
+      ))}
       {vistas.length > cuantas && (
         <button type="button" className="boton suave" onClick={() => setCuantas(cuantas + 6)}>
           Ver más

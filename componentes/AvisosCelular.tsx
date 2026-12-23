@@ -55,8 +55,8 @@ export function AvisosCelular({ clave }: { clave: string }) {
     return "apagado";
   });
   return (
-    <section className="seccion" aria-labelledby="t-avisos">
-      <h2 id="t-avisos">Avisos en el celular</h2>
+    <section className="avisos-celular" aria-labelledby="t-avisos">
+      <h3 id="t-avisos">Avisos en el celular</h3>
       {estado === "viendo" && <p role="status">Mirando este dispositivo</p>}
       {estado === "no" && <p>Este navegador no recibe avisos. Probá con Chrome.</p>}
       {estado === "instalar" && <p>En iPhone, primero poné la app en el inicio, abrila desde el ícono y entrá con tu cuenta. Acá abajo está cómo.</p>}
@@ -78,21 +78,27 @@ export function AvisosCelular({ clave }: { clave: string }) {
         </>
       )}
       <p role="alert">{error}</p>
-      <PonerEnInicio />
     </section>
   );
 }
 
 export function PonerEnInicio() {
   return (
-    <details className="plegable en-navegador">
-      <summary>Poner la app en el inicio del celular</summary>
+    <details className="en-navegador">
+      <summary className="ajuste">
+        <span className="quien">
+          <h3>Poner la app en el inicio</h3>
+          <small>Para abrirla con un toque, como las demás</small>
+        </span>
+      </summary>
+      <div className="ajuste-abierto">
       <p>
         <strong>iPhone:</strong> en Safari tocá Compartir y después Agregar a inicio.
       </p>
       <p>
         <strong>Android:</strong> en Chrome tocá los tres puntos y después Agregar a la pantalla principal.
       </p>
+      </div>
     </details>
   );
 }

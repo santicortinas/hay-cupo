@@ -134,7 +134,8 @@ button { cursor: pointer; }
 .mi { width: 100%; max-width: 620px; margin: 0 auto; padding: 1rem 1rem 6.5rem; }
 .mi h1 { margin-bottom: 1.25rem; }
 .mi-arriba { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; font-weight: 600; }
-.mis-clases li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 0.5rem; padding: 0.75rem 1rem; border: 1px solid var(--linea); border-radius: 14px; background: var(--blanco); }
+.mis-clases li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.75rem 0; border-top: 1px solid var(--linea); }
+.mis-clases + .plegable, div + .plegable:has(.mis-clases) { margin-top: 0.5rem; }
 .mis-clases .confirmar[open] { flex-basis: 100%; }
 .mis-clases .confirmar > summary { color: var(--tinta); border-color: var(--borde); }
 .tarjeta { display: grid; gap: 1rem; margin-bottom: 1.25rem; padding: 1.125rem 1rem; border: 1px solid var(--linea); border-radius: 16px; background: var(--blanco); }
@@ -154,8 +155,7 @@ button { cursor: pointer; }
 .meses .mayor i { background: var(--tinta); }
 .meses small { overflow: hidden; font-size: 0.6875rem; }
 .meses + p { margin-top: 0.75rem; }
-.contacto a:not(.boton) { color: inherit; }
-.contacto .boton { margin-top: 0.75rem; }
+.contacto .tarjeta { margin-bottom: 0; }
 .plan { margin: 0; border-bottom: 1px solid var(--linea); }
 .plan > summary { padding: 0.5rem 0; }
 .plan > summary .quien { display: grid; color: var(--tinta); }
@@ -478,7 +478,24 @@ button.cama[aria-pressed="true"] { outline: 2px solid var(--tinta); outline-offs
 .opciones li { padding: 0.5rem 0; }
 .opciones form [role="alert"] { display: none; }
 .seccion { margin-bottom: 2rem; }
-.seccion > h2, .seccion > h3 { margin-bottom: 0.75rem; font-size: 1.0625rem; }
+/* En las pantallas, cada sección con título arranca con una línea. En una ficha abierta alcanza con el espacio. */
+.seccion:has(> h2) { margin-top: 2rem; padding-top: 1.5rem; border-top: 2px solid var(--borde); }
+.seccion > h2, .recuperan > h2 { margin-bottom: 0.875rem; font-size: 1.375rem; font-weight: 650; letter-spacing: -0.02em; }
+.seccion > h3, .detalle .seccion > h2 { margin-bottom: 0.75rem; font-size: 1.0625rem; }
+.detalle .seccion:has(> h2) { margin-top: 0; padding-top: 0; border-top: 0; }
+.cantidad { margin-left: 0.25rem; color: var(--suave); font-weight: 500; }
+.historial.ajuste-abierto { margin-bottom: 0; }
+.nota { margin-top: 0.25rem; color: var(--suave); font-size: 0.9375rem; }
+.nota + .filtros { margin-top: 1rem; }
+/* Las listas van en tarjeta: se ve dónde empieza y termina cada una. */
+.mis-clases, .seccion > .historial, .cuotas, .por-dia > .lista-camas, .recuperan ul { margin-bottom: 0; padding: 0 1rem; border: 1px solid var(--linea); border-radius: 16px; background: var(--blanco); }
+:is(.mis-clases, .historial, .cuotas, .por-dia > .lista-camas, .recuperan ul) > li:first-child { border-top: 0; }
+.seccion > .historial + .boton, .por-dia + .boton { margin-top: 1rem; }
+.por-dia { margin-top: 1.25rem; }
+.por-dia > h3 { margin-bottom: 0.5rem; font-size: 1rem; }
+.avisos-celular { display: grid; justify-items: start; gap: 0.75rem; padding: 1rem; }
+.avisos-celular h3 { margin: 0; font-size: 1rem; }
+.avisos-celular [role="alert"]:empty { display: none; }
 .grupo { display: grid; gap: 0.25rem; margin: 0; padding: 0; border: 0; }
 .grupo legend { margin-bottom: 0.25rem; padding: 0; font-size: 0.9375rem; font-weight: 500; }
 .formulario .opcion { display: flex; align-items: center; gap: 0.625rem; min-height: 44px; font-weight: 400; }

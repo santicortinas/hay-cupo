@@ -349,6 +349,7 @@ test("en el celular carga una parte, el resto, y anula un pago", async ({ page }
   await panel.getByLabel("Cómo pagó").selectOption("transferencia");
   await panel.getByRole("button", { name: "Cargar pago" }).click();
   await expect(page.getByText("Pago cargado. La cuota está paga.").filter({ visible: true }).first()).toBeVisible();
+  await page.getByText(/^Ver .* al día$/).click();
   await page.getByRole("region", { name: "Al día" }).getByRole("button", { name: /^Nora V\./ }).click();
   await panel.locator("summary", { hasText: "el pago de $ 20.000" }).click();
   await panel.getByLabel("Motivo").first().fill("Lo cargué dos veces");
