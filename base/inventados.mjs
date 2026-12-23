@@ -201,6 +201,14 @@ export async function cargarInventados(db, clave) {
       await db.query("select poner_plan(id, $1, null) from alumnas where nombre = 'Renata G.' and estudio_id = $2", [plan, estudio]);
     }
     await db.query("select cobrar_pausa(true)");
+    if (e.pagina) {
+      await db.query("select guardar_prueba(true, 'Dura 50 minutos y sale $8.000. Si después te anotás, te la descontamos.')");
+      for (const [pregunta, respuesta] of [
+        ["¿Tengo que tener experiencia?", "No. Las clases son de hasta seis personas y la profe adapta cada ejercicio."],
+        ["¿Qué tengo que llevar?", "Ropa cómoda, medias antideslizantes y agua."],
+        ["¿Qué pasa si no puedo ir a una clase?", "Avisás con 12 horas o más y la recuperás en otro horario con lugar."],
+      ]) await db.query("select guardar_pregunta(null, $1, $2)", [pregunta, respuesta]);
+    }
     if (e.pagina) await db.query("select guardar_plan_alumna(true, 'estudio.aljibe.demo')");
     await db.query("select crear_cuotas(date_trunc('month', hoy()::timestamp)::date)");
     await db.query("update cuotas set vence = mes + 9 where estudio_id = $1", [estudio]);

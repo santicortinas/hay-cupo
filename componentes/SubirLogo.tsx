@@ -1,24 +1,12 @@
 "use client";
 import { guardarLogo } from "@/lib/acciones";
 import type { Resultado } from "@/lib/formato";
+import { achicar } from "@/lib/imagen";
 import { Accion } from "./Accion";
-
-const LADO = 400;
-
-// Achica la imagen en el navegador: entra en los 200 KB y pierde datos ocultos, como el lugar donde se sacó la foto.
-async function achicar(archivo: File) {
-  const imagen = await createImageBitmap(archivo);
-  const escala = Math.min(1, LADO / Math.max(imagen.width, imagen.height));
-  const lienzo = document.createElement("canvas");
-  lienzo.width = Math.max(1, Math.round(imagen.width * escala));
-  lienzo.height = Math.max(1, Math.round(imagen.height * escala));
-  lienzo.getContext("2d")!.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
-  return new Promise<Blob>((listo, error) => lienzo.toBlob((b) => (b ? listo(b) : error()), "image/webp", 0.9));
-}
 
 async function subir(antes: Resultado, datos: FormData) {
   try {
-    datos.set("logo", await achicar(datos.get("logo") as File), "logo");
+    datos.set("logo", await achicar(datos.get("logo") as File, 400, "image/webp", 0.9), "logo");
   } catch {
     return { error: "No pudimos abrir esa imagen. Probá con un PNG o un JPG." };
   }

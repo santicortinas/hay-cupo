@@ -459,3 +459,33 @@ test.describe("borrado definitivo", () => {
     await falla("select olvidar_alumna($1)", [nora], /ya no está/);
   });
 });
+
+test("el resumen del mes coincide con Cuotas y con las clases dadas, y la profe no lo ve", async ({ page, browser }) => {
+  const entrar = async (p: Page, mail: string) => {
+    await p.goto("/ingresar");
+    await p.getByLabel("Mail").fill(mail);
+    await p.getByLabel("Contraseña").fill(process.env.CLAVE_INVENTADA!);
+    await p.getByRole("button", { name: "Ingresar" }).click();
+    await expect(p).toHaveURL(/panel\/hoy/);
+  };
+  await entrar(page, "duena@aljibe.test");
+  await page.goto("/panel/cuotas");
+  const cobrado = (await page.getByText(/^Cobraste/).innerText()).match(/\$\s?[\d.]+\d/)![0];
+  await page.getByRole("link", { name: "Ver el resumen del mes" }).click();
+  await expect(page.getByRole("region", { name: "Cuotas" })).toContainText(`Cobraste ${cobrado}`);
+  // El mes pasado siempre tiene clases ya dadas.
+  await page.getByRole("link", { name: "Anterior" }).click();
+  const admin = new Client({ connectionString: process.env.BASE_ADMIN_URL });
+  await admin.connect();
+  const { rows: [{ n }] } = await admin.query(`select count(*)::int as n from clases c join estudios e on e.id = c.estudio_id where e.slug = 'estudio-aljibe' and c.cancelada is null
+    and date_trunc('month', c.inicio at time zone 'America/Argentina/Buenos_Aires') = date_trunc('month', hoy()::timestamp) - interval '1 month'`);
+  await admin.end();
+  expect(n).toBeGreaterThan(0);
+  await expect(page.locator(".numeros div").first()).toContainText(String(n));
+  const profe = await (await browser.newContext()).newPage();
+  await entrar(profe, "belen@aljibe.test");
+  await profe.goto("/panel/resumen");
+  await expect(profe.getByText("No encontramos esta página")).toBeVisible();
+  await expect(profe.getByText("Cobraste")).toHaveCount(0);
+  await profe.context().close();
+});

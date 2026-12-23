@@ -13,6 +13,7 @@ process.env.BASE_AUTH_URL ??= url("hc_auth");
 process.env.BETTER_AUTH_SECRET ??= clave();
 process.env.BETTER_AUTH_URL ??= `http://localhost:${3100 + grupo * 10}`;
 process.env.CLAVE_INVENTADA ??= clave();
+process.env.CRON_SECRET ??= clave();
 
 const avisos = webpush.generateVAPIDKeys();
 process.env.AVISOS_PUBLICA ??= avisos.publicKey;

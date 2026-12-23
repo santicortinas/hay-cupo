@@ -3,8 +3,9 @@ import Link from "next/link";
 import { ViewTransition } from "react";
 import { Accion } from "@/componentes/Accion";
 import { Avisos } from "@/componentes/Avisos";
+import { EditarFotos } from "@/componentes/EditarFotos";
 import { SubirLogo } from "@/componentes/SubirLogo";
-import { guardarPagina } from "@/lib/acciones";
+import { guardarPagina, guardarPregunta, guardarPrueba, quitarPregunta } from "@/lib/acciones";
 import { leerMiPagina } from "@/lib/consultas";
 import { exigirDuena } from "@/lib/ingreso";
 
@@ -30,7 +31,7 @@ export default async function EditarPagina() {
         <Avisos>
           <section className="seccion" aria-label="Datos de la página">
             <Accion accion={guardarPagina} boton="Guardar página">
-              <p>El nombre y los horarios salen solos de tu estudio. No se muestran alumnas, profes ni camas.</p>
+              <p>El nombre y los horarios salen solos de tu estudio: si agregás o cambiás un horario, la página se actualiza. No se muestran alumnas, profes ni camas.</p>
               <label>
                 Descripción
                 <textarea name="descripcion" rows={4} maxLength={400} defaultValue={p.descripcion ?? ""} />
@@ -54,6 +55,64 @@ export default async function EditarPagina() {
               <label className="opcion">
                 <input type="checkbox" name="publicada" defaultChecked={p.publicada} />
                 Publicar: la puede ver cualquiera
+              </label>
+            </Accion>
+          </section>
+          <section className="seccion" aria-labelledby="t-prueba">
+            <h2 id="t-prueba">Clase de prueba</h2>
+            <Accion accion={guardarPrueba} boton="Guardar clase de prueba">
+              <p>Quien visita tu página elige un horario y te escribe por WhatsApp. Vos le confirmás si hay lugar.</p>
+              <label className="opcion">
+                <input type="checkbox" name="prueba" defaultChecked={p.prueba} />
+                Ofrecer una clase de prueba
+              </label>
+              <label>
+                Detalle, si querés
+                <input name="detalle" maxLength={160} autoComplete="off" placeholder="Por ejemplo, cuánto sale y cuánto dura" defaultValue={p.detalle ?? ""} />
+              </label>
+            </Accion>
+          </section>
+          <section className="seccion" aria-labelledby="t-fotos">
+            <h2 id="t-fotos">Fotos</h2>
+            <p>Hasta 6. Si se reconoce a una alumna, pedile permiso antes de subirla.</p>
+            <EditarFotos slug={p.slug} fotos={p.fotos} />
+          </section>
+          <section className="seccion" aria-labelledby="t-preguntas">
+            <h2 id="t-preguntas">Preguntas frecuentes</h2>
+            {p.preguntas.length > 0 && (
+              <div className="tarjeta-ajustes">
+                {p.preguntas.map((q) => (
+                  <details key={q.id}>
+                    <summary className="ajuste">
+                      <span className="quien">
+                        <h3>{q.pregunta}</h3>
+                      </span>
+                    </summary>
+                    <div className="ajuste-abierto">
+                      <Accion accion={guardarPregunta} ocultos={{ id: q.id }} boton="Guardar cambios">
+                        <label>
+                          Pregunta
+                          <input name="pregunta" maxLength={120} autoComplete="off" required defaultValue={q.pregunta} />
+                        </label>
+                        <label>
+                          Respuesta
+                          <textarea name="respuesta" rows={3} maxLength={600} required defaultValue={q.respuesta} />
+                        </label>
+                      </Accion>
+                      <Accion accion={quitarPregunta} ocultos={{ id: q.id }} boton="Quitar" confirmar="Sí, quitar la pregunta" />
+                    </div>
+                  </details>
+                ))}
+              </div>
+            )}
+            <Accion accion={guardarPregunta} boton="Agregar pregunta" limpiar>
+              <label>
+                Pregunta nueva
+                <input name="pregunta" maxLength={120} autoComplete="off" required placeholder="Por ejemplo, ¿qué tengo que llevar?" />
+              </label>
+              <label>
+                Respuesta
+                <textarea name="respuesta" rows={3} maxLength={600} required />
               </label>
             </Accion>
           </section>

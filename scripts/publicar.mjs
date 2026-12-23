@@ -52,6 +52,8 @@ const variables = {
   // Para los avisos al celular. Si cambian, cada alumna los tiene que activar de nuevo.
   AVISOS_PUBLICA: process.env.AVISOS_PRIVADA ? process.env.AVISOS_PUBLICA : avisos.publicKey,
   AVISOS_PRIVADA: process.env.AVISOS_PRIVADA ?? avisos.privateKey,
+  // Con esta clave el reloj de Vercel pide los recordatorios del día antes.
+  CRON_SECRET: process.env.CRON_SECRET ?? clave(),
   // Lo que enciende los botones sin contraseña y el borrado diario: nunca en la app real.
   ...(demo && { BASE_DEMO_URL: url("BASE_DEMO_URL", "hc_demo"), CLAVE_INVENTADA: process.env.CLAVE_INVENTADA ?? clave(), DEMO: "1" }),
 };

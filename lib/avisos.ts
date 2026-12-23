@@ -18,7 +18,42 @@ export const esServicio = (endpoint: string) => {
   }
 };
 
+type Dispositivo = { endpoint: string; p256dh: string; auth: string };
 type Aviso = { endpoint: string; p256dh: string; auth: string; fecha: string; hora: string };
+
+async function mandar(a: Dispositivo, titulo: string, texto: string) {
+  if (!esServicio(a.endpoint)) return false;
+  try {
+    await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, JSON.stringify({ titulo, texto }), {
+      vapidDetails: { subject: BETTER_AUTH_URL!.startsWith("https:") ? BETTER_AUTH_URL! : "https://hay-cupo.invalid", publicKey: AVISOS_PUBLICA!, privateKey: AVISOS_PRIVADA! },
+      TTL: 12 * 60 * 60, urgency: "high", timeout: 5000,
+    });
+    return true;
+  } catch (error) {
+    const { statusCode, message } = error as { statusCode?: number; message: string };
+    // El dispositivo ya no existe o sacó el permiso.
+    if (statusCode === 404 || statusCode === 410) await comoUsuario("", (db) => db.query("select suscripcion_vencida($1)", [a.endpoint]));
+    else console.error("Aviso sin mandar:", statusCode, message);
+    return false;
+  }
+}
+
+type Recordatorio = Dispositivo & { hora: string; profe: string; limite: string | null; limite_hoy: boolean };
+export const textoRecordatorio = (r: Pick<Recordatorio, "hora" | "profe" | "limite" | "limite_hoy">) =>
+  `A las ${r.hora}, con ${r.profe}. ${r.limite
+    ? `Si no podés ir, avisá antes de las ${r.limite} de ${r.limite_hoy ? "hoy" : "mañana"}.`
+    : "Si no podés ir, avisá igual: otra puede usar tu lugar."}`;
+
+/** Le recuerda la clase de mañana a cada una que activó los avisos. Devuelve cuántos salieron. */
+export async function mandarRecordatorios() {
+  if (!CLAVE_AVISOS) return 0;
+  const lista = await comoUsuario("", async (db) => (await db.query<Recordatorio>("select * from recordatorios_pendientes()")).rows);
+  let enviados = 0;
+  // De a 20, para no abrir cientos de conexiones juntas.
+  for (let i = 0; i < lista.length; i += 20)
+    enviados += (await Promise.all(lista.slice(i, i + 20).map((r) => mandar(r, "Mañana tenés clase", textoRecordatorio(r))))).filter(Boolean).length;
+  return enviados;
+}
 
 /** Corre después de cada cambio, ya respondido: si algo falla, el cambio no se pierde. */
 export async function avisarLiberadas(usuarioId: string) {
@@ -26,26 +61,7 @@ export async function avisarLiberadas(usuarioId: string) {
   try {
     const avisos = await comoUsuario(usuarioId, async (db) =>
       (await db.query<Aviso>("select endpoint, p256dh, auth, fecha::text, hora from avisos_pendientes()")).rows);
-    await Promise.all(avisos.filter((a) => esServicio(a.endpoint)).map(async (a) => {
-      try {
-        await webpush.sendNotification(
-          { endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } },
-          JSON.stringify({
-            titulo: "Se liberó un lugar",
-            texto: `${diaSemana(a.fecha)} ${diaYMes(a.fecha)}, ${a.hora}. Entrá a reservarlo antes que otra.`,
-          }),
-          {
-            vapidDetails: { subject: BETTER_AUTH_URL!.startsWith("https:") ? BETTER_AUTH_URL! : "https://hay-cupo.invalid", publicKey: AVISOS_PUBLICA!, privateKey: AVISOS_PRIVADA! },
-            TTL: 12 * 60 * 60, urgency: "high", timeout: 5000,
-          },
-        );
-      } catch (error) {
-        const { statusCode, message } = error as { statusCode?: number; message: string };
-        // El dispositivo ya no existe o sacó el permiso.
-        if (statusCode === 404 || statusCode === 410) await comoUsuario("", (db) => db.query("select suscripcion_vencida($1)", [a.endpoint]));
-        else console.error("Aviso sin mandar:", statusCode, message);
-      }
-    }));
+    await Promise.all(avisos.map((a) => mandar(a, "Se liberó un lugar", `${diaSemana(a.fecha)} ${diaYMes(a.fecha)}, ${a.hora}. Entrá a reservarlo antes que otra.`)));
   } catch (error) {
     console.error("No se pudieron buscar los avisos:", (error as Error).message);
   }

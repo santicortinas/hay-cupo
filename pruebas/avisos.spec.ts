@@ -61,6 +61,26 @@ test.describe("a quién se le avisa", () => {
     expect(await pendientes()).toEqual([carla]);
   });
 
+  test("recuerda la clase de mañana una sola vez, y no a quien avisó, ni si se canceló", async () => {
+    // El horario fijo de mañana se arma a mano: así la prueba no depende del día en que corre.
+    await preparar("Carla N.", "u-carla");
+    await preparar("Sol M.", "u-sol");
+    const recordar = async () => (await db.query("select endpoint, hora, limite, limite_hoy from recordatorios_pendientes()")).rows;
+    await db.query("update lugares l set recordada = now() from clases c where c.id = l.clase_id and dia_de(c.inicio) = hoy() + 1");
+    const clase = await uno(`insert into clases (estudio_id, horario_id, inicio, profe_id, cupo) select h.estudio_id, h.id,
+      (hoy() + 1 + time '23:30') at time zone 'America/Argentina/Buenos_Aires', h.profe_id, 6 from horarios h join alumnas a on a.estudio_id = h.estudio_id where a.nombre = 'Carla N.' limit 1 returning id`);
+    for (const [i, n] of ["Carla N.", "Sol M."].entries())
+      await db.query("insert into lugares (estudio_id, clase_id, alumna_id, cama, tipo) select estudio_id, $1, id, $2, 'fija' from alumnas where nombre = $3", [clase, i + 1, n]);
+    await db.query("savepoint s");
+    await db.query("update clases set cancelada = 'Feriado' where id = $1", [clase]);
+    expect(await recordar()).toEqual([]);
+    await db.query("rollback to s");
+    await db.query("update lugares set falta_avisada = now() where clase_id = $1 and cama = 2", [clase]);
+    // Con 12 horas de aviso, para las 23:30 de mañana hay tiempo hasta las 11:30 de mañana.
+    expect(await recordar()).toEqual([{ endpoint: "https://fcm.googleapis.com/u-carla", hora: "23:30", limite: "11:30", limite_hoy: false }]);
+    expect(await recordar()).toEqual([]);
+  });
+
   test("otro estudio no recibe nada, y sin acceso se van sus dispositivos", async () => {
     await preparar("Carla N.", "u-carla");
     const llena = (await uno("select alumna_panel()")).opciones.find((o: any) => !o.libre).clase;
@@ -111,4 +131,13 @@ test("el aviso sale cifrado y firmado", async () => {
     "Se liberó un lugar", { vapidDetails: { subject: "https://hay-cupo.invalid", publicKey, privateKey } });
   expect(String(d.headers.Authorization)).toMatch(/^vapid /);
   expect(d.body.includes("liber")).toBe(false);
+});
+
+test("los recordatorios solo salen con la clave del reloj", async ({ request }) => {
+  const pedir = (authorization?: string) => request.get("/api/recordatorios", { headers: authorization ? { authorization } : {} });
+  expect((await pedir()).status()).toBe(404);
+  expect((await pedir(`Bearer ${"x".repeat(process.env.CRON_SECRET!.length)}`)).status()).toBe(404);
+  const r = await pedir(`Bearer ${process.env.CRON_SECRET}`);
+  expect(r.status()).toBe(200);
+  expect(await r.json()).toEqual({ enviados: expect.any(Number) });
 });

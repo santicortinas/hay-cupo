@@ -31,6 +31,9 @@ export default async function PaginaCuotas({ searchParams }: PageProps<"/panel/c
                 Cobraste {pesos(cobrado)}. {falta ? `Faltan ${pesos(falta)}, de ${deben.length === 1 ? "1 alumna" : `${deben.length} alumnas`}.` : "No falta nada."}
               </p>
             )}
+            <p className="ir-resumen">
+              <Link href={n < 0 ? `/panel/resumen?mes=${n}` : "/panel/resumen"}>Ver el resumen del mes</Link>
+            </p>
           </div>
           <nav aria-label="Cambiar de mes">
             <Link className="boton suave" href={`?mes=${n - 1}`}>

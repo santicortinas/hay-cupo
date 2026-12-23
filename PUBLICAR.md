@@ -19,7 +19,7 @@ Vercel gratis es solo para uso personal, sin fines comerciales: sirve para el po
    BETTER_AUTH_URL=https://la-direccion.vercel.app
    ```
 2. `npm run publicar-base` prepara la base y crea `.env.vercel`.
-3. En Vercel, **Settings > Environment Variables**: pegá el contenido de `.env.vercel`, solo para **Production** y marcadas como sensibles.
+3. En Vercel, **Settings > Environment Variables**: pegá el contenido de `.env.vercel`, solo para **Production** y marcadas como sensibles. `CRON_SECRET` es la clave con la que Vercel pide los recordatorios del día antes, todos los días entre las 10 y las 11 (`vercel.json`). En otro hosting, cualquier reloj sirve: tiene que pedir `/api/recordatorios` con el encabezado `Authorization: Bearer` y esa clave.
 4. `npx vercel --prod` sube la app.
 5. En Vercel, **Firewall**: una regla de límite de pedidos por IP. El plan gratis permite una sola.
 

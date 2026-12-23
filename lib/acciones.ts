@@ -175,6 +175,37 @@ export async function guardarPagina(_: Resultado, d: FormData) {
     publicada ? "Guardamos la página. Está publicada." : "Guardamos la página. Todavía no está publicada.");
 }
 
+export async function guardarPrueba(_: Resultado, d: FormData) {
+  if (DEMO) return EN_DEMO;
+  const ofrece = d.has("prueba");
+  return ejecutar("guardar_prueba($1, $2)", [ofrece, texto(d, "detalle")], ofrece ? "Tu página ofrece la clase de prueba." : "Tu página ya no ofrece la clase de prueba.");
+}
+
+export async function agregarFoto(_: Resultado, d: FormData) {
+  if (DEMO) return EN_DEMO;
+  const foto = d.get("foto");
+  if (!foto || typeof foto === "string" || !foto.size) return { error: "Elegí una foto." };
+  if (foto.size > 700 * 1024) return { error: "La foto pesa demasiado. Probá con otra." };
+  return ejecutar("agregar_foto($1)", [Buffer.from(await foto.arrayBuffer())], "Agregamos la foto.");
+}
+export async function quitarFoto(_: Resultado, d: FormData) {
+  if (DEMO) return EN_DEMO;
+  return ejecutar("quitar_foto($1)", [texto(d, "foto")], "Quitamos la foto. Puede tardar hasta una hora en dejar de verse.");
+}
+export async function fotoDePortada(_: Resultado, d: FormData) {
+  if (DEMO) return EN_DEMO;
+  return ejecutar("foto_de_portada($1)", [texto(d, "foto")], "Cambiamos la portada.");
+}
+
+export async function guardarPregunta(_: Resultado, d: FormData) {
+  if (DEMO) return EN_DEMO;
+  return ejecutar("guardar_pregunta($1, $2, $3)", [texto(d, "id"), texto(d, "pregunta"), texto(d, "respuesta")?.replace(/\r\n/g, "\n")], "Guardamos la pregunta.");
+}
+export async function quitarPregunta(_: Resultado, d: FormData) {
+  if (DEMO) return EN_DEMO;
+  return ejecutar("quitar_pregunta($1)", [texto(d, "id")], "Quitamos la pregunta.");
+}
+
 /** Sin archivo, quita el logo. */
 export async function guardarLogo(_: Resultado, d: FormData) {
   if (DEMO) return EN_DEMO;

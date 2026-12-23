@@ -56,6 +56,8 @@ export type Opcion = { clase: string; fecha: string; hora: string; profe: string
 /** Una alumna que puede venir a una clase: a recuperar, o con las clases de su plan del mes. */
 export type Candidata = { alumna: string; nombre: string } & ({ recuperacion: string; vence: string } | { recuperacion: null; quedan: number });
 
+export type HorarioDelMes = { dia: number; hora: string; clases: number; lugares: number; ocupados: number };
+
 export type Horario = {
   id: string;
   dia: number;

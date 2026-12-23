@@ -1,6 +1,6 @@
 import "server-only";
 import { comoUsuario } from "./base";
-import type { Alumna, Cama, Candidata, Clase, Cobros, Cuota, Falta, Horario, Opcion, Profe, Reglas, PlanEstudio } from "./formato";
+import type { Alumna, Cama, Candidata, Clase, Cobros, Cuota, Falta, Horario, HorarioDelMes, Opcion, Profe, Reglas, PlanEstudio } from "./formato";
 
 const ZONA = "America/Argentina/Buenos_Aires";
 
@@ -235,11 +235,44 @@ export function leerPlanes(usuarioId: string) {
 export function leerMiPagina(usuarioId: string) {
   return comoUsuario(usuarioId, async (db) => (await db.query<{
     slug: string; existe: boolean; publicada: boolean; descripcion: string | null; direccion: string | null;
-    whatsapp: string | null; color: string; conPrecios: boolean; logo: string | null;
+    whatsapp: string | null; color: string; conPrecios: boolean; logo: string | null; prueba: boolean; detalle: string | null; fotos: string[];
+    preguntas: { id: string; pregunta: string; respuesta: string }[];
   }>(
     `select e.slug, p.estudio_id is not null as existe, coalesce(p.publicada, false) as publicada, p.descripcion, p.direccion, p.whatsapp,
-            coalesce(p.color, '#2b4c8c') as color, coalesce(p.con_precios, false) as "conPrecios", p.logo_version as logo
+            coalesce(p.color, '#2b4c8c') as color, coalesce(p.con_precios, false) as "conPrecios", p.logo_version as logo,
+            coalesce(p.prueba, false) as prueba, p.prueba_detalle as detalle,
+            coalesce((select json_agg(f.id order by f.orden) from fotos f), '[]') as fotos,
+            coalesce((select json_agg(json_build_object('id', q.id, 'pregunta', q.pregunta, 'respuesta', q.respuesta) order by q.creada) from preguntas q), '[]') as preguntas
      from estudios e left join paginas p on p.estudio_id = e.id`)).rows[0]);
+}
+
+/** Cómo le fue al estudio en un mes. Las clases cuentan una vez que empezaron; la plata, igual que en Cuotas. */
+export function leerResumen(usuarioId: string, mes: number) {
+  return comoUsuario(usuarioId, async (db) => {
+    const { rows: [total] } = await db.query<{ mes: string; cobrado: number; falta: number; deben: number; clases: number; canceladas: number; vinieron: number; faltas: number; atiempo: number; recuperaron: number }>(
+      `select m.mes::text, q.*, c.* from (select (date_trunc('month', hoy()::timestamp) + make_interval(months => $1))::date as mes) m
+       cross join lateral (select coalesce(sum(p.pagado), 0)::int as cobrado, coalesce(sum(greatest(x.monto - p.pagado, 0)), 0)::int as falta,
+           count(*) filter (where p.pagado < x.monto)::int as deben
+         from cuotas x cross join lateral (select pagado(x.id) as pagado) p where x.mes = m.mes) q
+       cross join lateral (select count(distinct k.id) filter (where k.cancelada is null)::int as clases, count(distinct k.id) filter (where k.cancelada is not null)::int as canceladas,
+           count(distinct l.alumna_id) filter (where k.cancelada is null and l.falta_avisada is null)::int as vinieron,
+           count(l.id) filter (where k.cancelada is null and l.falta_avisada is not null)::int as faltas,
+           count(l.id) filter (where k.cancelada is null and l.falta_avisada is not null and l.a_tiempo)::int as atiempo,
+           count(l.id) filter (where k.cancelada is null and l.falta_avisada is null and l.tipo = 'recupera')::int as recuperaron
+         from clases k left join lugares l on l.clase_id = k.id
+         where k.inicio <= now() and k.inicio >= m.mes::timestamp at time zone $2 and k.inicio < (m.mes + interval '1 month') at time zone $2) c`,
+      [mes, ZONA],
+    );
+    const { rows: horarios } = await db.query<HorarioDelMes>(
+      `select h.dia, to_char(h.hora, 'HH24:MI') as hora, count(*)::int as clases, sum(k.cupo)::int as lugares, sum(o.n)::int as ocupados
+       from clases k join horarios h on h.id = k.horario_id
+       cross join lateral (select count(*) as n from lugares l where l.clase_id = k.id and l.falta_avisada is null) o
+       where k.cancelada is null and k.inicio <= now() and k.inicio >= $1::date::timestamp at time zone $2 and k.inicio < ($1::date + interval '1 month') at time zone $2
+       group by h.id, h.dia, h.hora order by h.dia, h.hora`,
+      [total.mes, ZONA],
+    );
+    return { ...total, horarios };
+  });
 }
 
 /** `mes`: 0 es el actual, -1 el anterior, 1 el que viene. En el actual vienen también las deudas de meses anteriores. */

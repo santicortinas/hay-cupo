@@ -115,6 +115,111 @@ test("la dueña la arma, la ve antes, la publica con su logo y la vuelve a ocult
   expect((await visita.goto("/estudio-zaguan"))!.status()).toBe(404);
 });
 
+test("la dueña ofrece la clase de prueba, sube fotos y contesta preguntas", async ({ page, browser }) => {
+  await entrar(page, "duena@aljibe.test");
+  await page.goto("/panel/pagina");
+  const visita = await (await browser.newContext()).newPage();
+  const seccion = (n: string) => page.getByRole("region", { name: n, exact: true });
+
+  // Sin permitirla, no se ofrece.
+  await seccion("Clase de prueba").getByLabel("Ofrecer una clase de prueba").uncheck();
+  await seccion("Clase de prueba").getByRole("button", { name: "Guardar clase de prueba" }).click();
+  await expect(page.getByText("Tu página ya no ofrece la clase de prueba.")).toBeVisible();
+  await visita.goto("/estudio-aljibe");
+  await expect(visita.getByRole("link", { name: "Pedir clase de prueba" })).toHaveCount(0);
+  await seccion("Clase de prueba").getByLabel("Ofrecer una clase de prueba").check();
+  await seccion("Clase de prueba").getByLabel("Detalle").fill("Sale $8.000");
+  await seccion("Clase de prueba").getByRole("button", { name: "Guardar clase de prueba" }).click();
+  await expect(page.getByText("Tu página ofrece la clase de prueba.")).toBeVisible();
+  await visita.reload();
+  await expect(visita.getByText("Sale $8.000")).toBeVisible();
+  await visita.getByLabel("¿Qué horario te queda bien?").selectOption({ label: "Lunes 08:00" });
+  const enlace = await visita.getByRole("link", { name: "Pedir clase de prueba" }).getAttribute("href");
+  expect(decodeURIComponent(enlace!)).toContain("Me queda bien el lunes a las 08:00.");
+
+  // Dos fotos: la segunda pasa a ser la portada.
+  const foto = async (color: string) => Buffer.from((await page.evaluate((c) => {
+    const l = document.createElement("canvas");
+    [l.width, l.height] = [2400, 1800];
+    const x = l.getContext("2d")!;
+    x.fillStyle = c;
+    x.fillRect(0, 0, 2400, 1800);
+    return l.toDataURL("image/png").split(",")[1];
+  }, color)), "base64");
+  for (const [i, color] of ["#c33", "#36c"].entries()) {
+    await page.getByLabel("Foto del estudio").setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: await foto(color) });
+    await page.getByRole("button", { name: "Subir foto" }).click();
+    await expect(page.locator(".editar-fotos li")).toHaveCount(i + 1);
+  }
+  const segunda = (await page.getByRole("img", { name: "Foto 2" }).getAttribute("src"))!;
+  await page.getByRole("button", { name: /^Usar de portada/ }).click();
+  await expect(page.getByRole("img", { name: "Foto 1" })).toHaveAttribute("src", segunda);
+  await visita.reload();
+  await expect(visita.locator(".portada-foto img")).toHaveAttribute("src", segunda);
+  await expect(visita.getByText("Imagen ilustrativa")).toHaveCount(0);
+  await expect(visita.locator(".galeria img")).toHaveCount(1);
+  const r = await visita.request.get(segunda);
+  expect(r.headers()["content-type"]).toBe("image/jpeg");
+  expect((await visita.request.get(segunda.replace("aljibe", "zaguan"))).status()).toBe(404);
+  while (await page.locator(".editar-fotos li").count()) {
+    const quedan = await page.locator(".editar-fotos li").count();
+    await page.locator(".editar-fotos summary").first().click();
+    await page.getByRole("button", { name: "Sí, quitar la foto" }).filter({ visible: true }).click();
+    await expect(page.locator(".editar-fotos li")).toHaveCount(quedan - 1);
+  }
+  expect((await visita.request.get(segunda)).status()).toBe(404);
+
+  await page.getByLabel("Pregunta nueva").fill("¿Hay <b>ducha</b>?");
+  await seccion("Preguntas frecuentes").getByLabel("Respuesta").last().fill("Sí, dos.");
+  await page.getByRole("button", { name: "Agregar pregunta" }).click();
+  await expect(page.getByText("Guardamos la pregunta.")).toBeVisible();
+  await visita.reload();
+  await visita.getByText("¿Hay <b>ducha</b>?").click();
+  await expect(visita.getByText("Sí, dos.")).toBeVisible();
+  await page.locator("summary", { hasText: "ducha" }).click();
+  await page.locator("details[open] .confirmar > summary").click();
+  await page.getByRole("button", { name: "Sí, quitar la pregunta" }).filter({ visible: true }).click();
+  await expect(page.getByText("Quitamos la pregunta.")).toBeVisible();
+  await visita.context().close();
+});
+
+test("un horario nuevo aparece solo en la página, y uno dado de baja se va", async ({ page }) => {
+  const ver = async () => (await page.goto("/estudio-aljibe"), page.getByRole("region", { name: "Horarios" }));
+  await expect(await ver()).not.toContainText("21:30");
+  const { rows: [{ id }] } = await db.query(
+    "insert into horarios (estudio_id, dia, hora, profe_id, cupo) select estudio_id, 1, '21:30', profe_id, 6 from horarios h join estudios e on e.id = h.estudio_id where e.slug = 'estudio-aljibe' limit 1 returning id");
+  await expect(await ver()).toContainText("21:30");
+  await db.query("update horarios set activo = false where id = $1", [id]);
+  await expect(await ver()).not.toContainText("21:30");
+  await db.query("delete from horarios where id = $1", [id]);
+});
+
+test("las fotos, la prueba y las preguntas son de cada estudio, y la profe no las toca", async () => {
+  await db.query("begin");
+  const soy = (mail: string) => db.query("select set_config('app.usuario', $1, true)", [ids[mail]]);
+  const falla = async (sql: string, datos: unknown[], mensaje: RegExp) => {
+    await db.query("savepoint s");
+    await expect(db.query(sql, datos)).rejects.toThrow(mensaje);
+    await db.query("rollback to s");
+  };
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+  await soy("duena@aljibe.test");
+  await falla("select agregar_foto($1)", [Buffer.from("<svg onload=alert(1)>")], /tiene que ser una imagen/);
+  await falla("select agregar_foto($1)", [Buffer.concat([jpg, Buffer.alloc(700 * 1024)])], /pesa demasiado/);
+  for (let i = 0; i < 6; i++) await db.query("select agregar_foto($1)", [jpg]);
+  await falla("select agregar_foto($1)", [jpg], /hasta 6 fotos/);
+  const foto = (await db.query("select id from fotos limit 1")).rows[0].id;
+  const pregunta = (await db.query("select id from preguntas limit 1")).rows[0].id;
+  await soy("duena@zaguan.test");
+  for (const f of ["quitar_foto", "foto_de_portada"]) await falla(`select ${f}($1)`, [foto], /ya no está/);
+  await falla("select quitar_pregunta($1)", [pregunta], /ya no está/);
+  await falla("select guardar_pregunta($1, 'a', 'b')", [pregunta], /ya no está/);
+  await soy("belen@aljibe.test");
+  for (const sql of ["guardar_prueba(true, null)", "agregar_foto('x')", `quitar_foto('${foto}')`, "guardar_pregunta(null, 'a', 'b')", `quitar_pregunta('${pregunta}')`])
+    await falla(`select ${sql}`, [], /Solo la dueña/);
+  await db.query("rollback");
+});
+
 test("la profe no puede entrar a editarla", async ({ page }) => {
   await entrar(page, "belen@aljibe.test");
   await page.goto("/panel/pagina");

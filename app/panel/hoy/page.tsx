@@ -58,6 +58,11 @@ export default async function Hoy() {
             </Link>
           </nav>
         )}
+        {duena && (
+          <p className="ir-resumen">
+            <Link href="/panel/resumen">Ver el resumen del mes</Link>
+          </p>
+        )}
         <Avisos>
         <div className={duena ? "hoy" : undefined}>
           <section id="clases" aria-label="Clases que vienen">

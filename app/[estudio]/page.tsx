@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import imagen from "@/app/ingresar/estudio.jpg";
+import { PedirPrueba } from "@/componentes/PedirPrueba";
 import { DIAS, letraSobre, pesos } from "@/lib/formato";
 import { MARCA } from "@/lib/marca";
 import { leerPagina } from "@/lib/pagina";
@@ -48,11 +49,26 @@ export default async function PaginaPublica({ params }: PageProps<"/[estudio]">)
             )}
           </div>
           <div className="portada-foto">
-            <Image src={imagen} alt="" fill preload placeholder="blur" sizes="(min-width: 960px) 50vw, 100vw" />
-            <small>Imagen ilustrativa</small>
+            {p.fotos[0] ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={`/${estudio}/foto/${p.fotos[0]}`} alt="" fetchPriority="high" />
+            ) : (
+              <>
+                <Image src={imagen} alt="" fill preload placeholder="blur" sizes="(min-width: 960px) 50vw, 100vw" />
+                <small>Imagen ilustrativa</small>
+              </>
+            )}
           </div>
         </header>
         <div className="publica-datos">
+          <div>
+          {p.prueba && p.whatsapp && (
+            <section className="prueba" aria-labelledby="t-prueba">
+              <h2 id="t-prueba">Vení a probar una clase</h2>
+              {p.prueba.detalle && <p>{p.prueba.detalle}</p>}
+              <PedirPrueba nombre={p.nombre} whatsapp={p.whatsapp} horarios={p.horarios} />
+            </section>
+          )}
           {p.horarios.length > 0 && (
             <section aria-labelledby="t-horarios">
               <h2 id="t-horarios">Horarios</h2>
@@ -70,6 +86,8 @@ export default async function PaginaPublica({ params }: PageProps<"/[estudio]">)
               </dl>
             </section>
           )}
+          </div>
+          <div>
           {planes.length > 0 && (
             <section aria-labelledby="t-precios">
               <h2 id="t-precios">Precios por mes</h2>
@@ -98,6 +116,31 @@ export default async function PaginaPublica({ params }: PageProps<"/[estudio]">)
               >
                 Ver en el mapa
               </a>
+            </section>
+          )}
+          </div>
+          {p.fotos.length > 1 && (
+            <section className="ancha" aria-labelledby="t-fotos">
+              <h2 id="t-fotos">El estudio</h2>
+              <ul className="galeria">
+                {p.fotos.slice(1).map((id, i) => (
+                  <li key={id}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/${estudio}/foto/${id}`} alt={`Foto ${i + 1} de ${p.nombre}`} loading="lazy" />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {p.preguntas.length > 0 && (
+            <section className="ancha preguntas" aria-labelledby="t-preguntas">
+              <h2 id="t-preguntas">Preguntas frecuentes</h2>
+              {p.preguntas.map((q) => (
+                <details key={q.pregunta}>
+                  <summary>{q.pregunta}</summary>
+                  <p>{q.respuesta}</p>
+                </details>
+              ))}
             </section>
           )}
         </div>

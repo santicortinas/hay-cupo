@@ -49,6 +49,10 @@ CLAVE_INVENTADA=${randomBytes(6).toString("hex")}
   }
   loadEnvFile(".env.local");
   // Para los avisos al celular. Se agregan una vez: si cambian, hay que activar los avisos de nuevo.
+  if (!process.env.CRON_SECRET) {
+    process.env.CRON_SECRET = randomBytes(24).toString("hex");
+    appendFileSync(".env.local", `CRON_SECRET=${process.env.CRON_SECRET}\n`);
+  }
   if (!process.env.AVISOS_PRIVADA) {
     const { publicKey, privateKey } = webpush.generateVAPIDKeys();
     appendFileSync(".env.local", `AVISOS_PUBLICA=${publicKey}\nAVISOS_PRIVADA=${privateKey}\n`);
