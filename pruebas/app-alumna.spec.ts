@@ -201,6 +201,8 @@ test("la dueña publica una novedad y la alumna usa Inicio, Reservar y Perfil", 
   await foto(ella, "detalle", false);
   await ella.goto("/mi/reservar?dia=Lunes&hora=18:00");
   await expect(ella.getByText("Mostramos solo lunes a las 18:00.", { exact: false })).toBeVisible();
+  // El color dice el momento del día.
+  await expect(ella.locator(".ventanita").first()).toHaveClass(/luz-tarde/);
 
   await ella.goto("/mi/perfil");
   await ella.locator("summary", { hasText: "Teléfono" }).click();

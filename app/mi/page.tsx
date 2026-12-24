@@ -9,13 +9,13 @@ import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { Reservar } from "@/componentes/Reservar";
 import { avisarFalta, pedirBaja, volverAVenir } from "@/lib/acciones-alumna";
 import { leerEstudio, leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
-import { DIAS, diaSemana, diaYMes, enSueltas, escribirle, fecha, LIBRE, porPagar, SEMANAS } from "@/lib/formato";
+import { DIAS, diaSemana, diaYMes, enSueltas, escribirle, fecha, LIBRE, luzDeHora, porPagar, textoFijos } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Inicio", robots: { index: false } };
 
 /** El día como en un almanaque. Para el lector de pantalla, la fecha entera. */
-const Dia = ({ fecha: f }: { fecha: string }) => (
-  <span className="dia-hoja">
+const Dia = ({ fecha: f, hora }: { fecha: string; hora: string }) => (
+  <span className={`dia-hoja ${luzDeHora(hora)}`}>
     <span aria-hidden="true">{diaSemana(f).slice(0, 3)}<b>{Number(f.slice(8))}</b></span>
     <span className="oculto">{diaSemana(f)} {diaYMes(f)}, </span>
   </span>
@@ -82,7 +82,7 @@ export default async function MisClases() {
       <ul className="mis-clases">
         {suyas.map((c) => (
           <li key={c.lugar}>
-            <Dia fecha={c.fecha} />
+            <Dia fecha={c.fecha} hora={c.hora} />
             <span className="quien">
               <strong className={c.cancelada || c.falta ? "anulado" : undefined}>{c.hora}</strong>
               <small>Con {c.profe}{deQue(c)}</small>
@@ -198,7 +198,7 @@ export default async function MisClases() {
           </div>
         )}
         {n + s > 0 && !p.frenada && !p.impago?.vencida && (
-          <section className="seccion" aria-labelledby="t-usar">
+          <section className="seccion madera" aria-labelledby="t-usar">
             <h2 id="t-usar">{n > 0 ? `Tenés ${n === 1 ? "1 clase" : `${n} clases`} para recuperar` : `Te ${s === 1 ? "queda" : "quedan"} ${enSueltas(s)}`}</h2>
             <p>
               {(n || s) === 1 ? "Tenés hasta" : "La primera vence"} el {diaYMes((n ? p.recuperar : p.sueltas)[0])}.{sugeridas.length > 0 && " Hay lugar en:"}
@@ -207,7 +207,7 @@ export default async function MisClases() {
               <ul className="mis-clases sugeridas">
                 {sugeridas.map((o) => (
                   <li key={o.clase}>
-                    <Dia fecha={o.fecha} />
+                    <Dia fecha={o.fecha} hora={o.hora} />
                     <span className="quien">
                       <strong>{o.hora}</strong>
                       <small>{o.fecha === progreso.hoy && "Hoy, "}{o.fecha === progreso.hoy ? "con" : "Con"} {o.profe}</small>
@@ -224,7 +224,7 @@ export default async function MisClases() {
           <h2 id="t-clases">Tus próximas clases</h2>
           {p.fijos.length > 0 && (
             <div className="tu-fijo">
-              <p><strong>{p.fijos.length === 1 ? "Tu turno fijo" : "Tus turnos fijos"}:</strong> {p.fijos.map((f) => `${DIAS[f.dia - 1].toLowerCase()} ${f.hora}, con ${f.profe}${f.semanas ? ` (${SEMANAS[f.semanas]})` : ""}`).join("; ")}.</p>
+              <p><strong>{p.fijos.length === 1 ? "Tu turno fijo" : "Tus turnos fijos"}:</strong> {textoFijos(p.fijos)}.</p>
               {whatsapp && (
                 <a className="enlace" target="_blank" rel="noopener noreferrer" href={escribirle(whatsapp, `Soy ${p.nombre.replace(/\.$/, "")}. Quiero cambiar mi turno fijo (${p.fijos.map((f) => `${DIAS[f.dia - 1].toLowerCase()} ${f.hora}`).join(", ")}). ¿Qué otros horarios tenés?`)}>
                   Pedir otro horario

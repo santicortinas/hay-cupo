@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Accion } from "@/componentes/Accion";
 import { AvisosCelular, PonerEnInicio } from "@/componentes/AvisosCelular";
 import { CambiarClave } from "@/componentes/CambiarClave";
+import { Icono } from "@/componentes/Icono";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { PedirPausa } from "@/componentes/PedirPausa";
 import { Salir } from "@/componentes/Salir";
@@ -10,14 +11,15 @@ import { guardarTelefono, opinar, pedirBaja } from "@/lib/acciones-alumna";
 import { leerEstudio, leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
 import { CLAVE_AVISOS } from "@/lib/avisos";
 import { DEMO } from "@/lib/demo";
-import { diaSemana, diaYMes, mapa, PUNTAJES } from "@/lib/formato";
+import { diaSemana, diaYMes, mapa, PUNTAJES, textoFijos } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Mi perfil", robots: { index: false } };
 
-function Ajuste({ titulo, detalle, children }: { titulo: string; detalle: string; children: React.ReactNode }) {
+function Ajuste({ icono, titulo, detalle, children }: { icono: React.ComponentProps<typeof Icono>["de"]; titulo: string; detalle: string; children: React.ReactNode }) {
   return (
     <details>
       <summary className="ajuste">
+        <Icono de={icono} />
         <span className="quien">
           <h3>{titulo}</h3>
           <small>{detalle}</small>
@@ -35,9 +37,17 @@ export default async function MiPerfil() {
   const [marca, estudio] = await Promise.all([leerMarca(), leerEstudio()]);
   return (
     <PantallaAlumna p={progreso} titulo="Mi perfil">
+      <div className="yo madera">
+        <span className="inicial" aria-hidden="true">{p.nombre[0].toUpperCase()}</span>
+        <p>
+          <strong>{p.nombre}</strong>
+          {p.fijos.length ? `${p.fijos.length === 1 ? "Tu turno fijo" : "Tus turnos fijos"}: ${textoFijos(p.fijos)}` : p.estudio}
+        </p>
+      </div>
       {estudio?.opinar && (
         <details className="tarjeta-ajustes opinar" key={estudio.opinar.lugar}>
           <summary className="ajuste">
+            <Icono de="opinion" />
             <span className="quien">
               <strong>¿Cómo estuvo tu última clase?</strong>
               <small>{`${diaSemana(estudio.opinar.fecha)} ${diaYMes(estudio.opinar.fecha)}`}, con {estudio.opinar.profe}</small>
@@ -66,7 +76,7 @@ export default async function MiPerfil() {
       <section className="seccion" aria-labelledby="t-datos">
         <h2 id="t-datos">Tus datos</h2>
         <div className="tarjeta-ajustes">
-          <Ajuste titulo="Teléfono" detalle={estudio?.telefono ?? "Sin cargar"}>
+          <Ajuste icono="telefono" titulo="Teléfono" detalle={estudio?.telefono ?? "Sin cargar"}>
             <Accion accion={guardarTelefono} boton="Guardar teléfono">
               <label>
                 Tu celular
@@ -75,7 +85,7 @@ export default async function MiPerfil() {
               </label>
             </Accion>
           </Ajuste>
-          <Ajuste titulo="Contraseña" detalle="Cambiarla">
+          <Ajuste icono="candado" titulo="Contraseña" detalle="Cambiarla">
             <CambiarClave alumna demo={DEMO} />
           </Ajuste>
         </div>
@@ -86,7 +96,7 @@ export default async function MiPerfil() {
         <div className="tarjeta-ajustes">
           {CLAVE_AVISOS && <AvisosCelular clave={CLAVE_AVISOS}>Te recordamos tu clase el día antes, y te avisamos si se cancela o si se libera un lugar en una clase con alerta.</AvisosCelular>}
           <PonerEnInicio />
-          <Ajuste titulo="Colores de la pantalla" detalle="Claro, oscuro o como el dispositivo">
+          <Ajuste icono="sol" titulo="Colores de la pantalla" detalle="Claro, oscuro o como el dispositivo">
             <Tema />
           </Ajuste>
         </div>
@@ -117,7 +127,7 @@ export default async function MiPerfil() {
         <section className="seccion" aria-labelledby="t-pausa">
           <h2 id="t-pausa">Me voy unos días</h2>
           <div className="tarjeta-ajustes">
-            <Ajuste titulo="Pedir una pausa" detalle="Por un viaje o vacaciones, sin perder tu lugar">
+            <Ajuste icono="pausa" titulo="Pedir una pausa" detalle="Por un viaje o vacaciones, sin perder tu lugar">
               <PedirPausa whatsapp={marca.whatsapp} nombre={p.nombre} hoy={progreso.hoy} />
             </Ajuste>
           </div>

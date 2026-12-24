@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import { activarAvisos, desactivarAvisos } from "@/lib/acciones-avisos";
+import { Icono } from "./Icono";
 
 type Estado = "viendo" | "instalar" | "no" | "bloqueado" | "apagado" | "prendido";
 
@@ -86,6 +87,7 @@ export function PonerEnInicio() {
   return (
     <details className="en-navegador">
       <summary className="ajuste">
+        <Icono de="celular" />
         <span className="quien">
           <h3>Poner la app en el inicio</h3>
           <small>Para abrirla con un toque, como las demás</small>

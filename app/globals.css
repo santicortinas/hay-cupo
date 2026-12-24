@@ -23,6 +23,10 @@
   --alerta: light-dark(#b3261e, #ff9d93);
   --curva: cubic-bezier(0.16, 1, 0.3, 1);
 }
+/* La luz a la hora de cada clase: miel a la mañana, terracota a la tarde, ciruela a la noche. */
+.luz-manana { --hora: light-dark(#f3cd7c, #e6b655); --sobre-hora: #2a1c0c; }
+.luz-tarde { --hora: light-dark(#eda583, #d98359); --sobre-hora: #2a1c0c; }
+.luz-noche { --hora: light-dark(#76568f, #7d5c98); --sobre-hora: #fff; }
 /* Sin elegir, sigue al dispositivo. */
 html[data-tema="claro"] { color-scheme: light; }
 html[data-tema="oscuro"] { color-scheme: dark; }
@@ -154,7 +158,7 @@ button { cursor: pointer; }
 .mis-clases .confirmar > .peligro { padding: 0 0.25rem; border-color: transparent; background: none; color: var(--suave); text-decoration: underline; text-underline-offset: 3px; }
 .mis-clases .confirmar > .peligro:hover { color: var(--tinta); }
 .mis-clases .quien strong { font-size: 1.125rem; font-weight: 650; letter-spacing: -0.01em; }
-.dia-hoja { flex: none; min-width: 3.25rem; padding: 0.3125rem 0.5rem 0.375rem; border-radius: 8px; background: var(--panel); font-size: 0.875rem; line-height: 1.2; text-align: center; }
+.dia-hoja { flex: none; min-width: 3.25rem; padding: 0.3125rem 0.5rem 0.375rem; border-radius: 8px; background: var(--hora); color: var(--sobre-hora); font-size: 0.875rem; line-height: 1.2; text-align: center; }
 .dia-hoja b { display: block; font-size: 1.25rem; font-weight: 650; line-height: 1.1; }
 .seccion h3.mes { margin: 1.25rem 0 0.5rem; font-size: 1rem; font-weight: 600; }
 .seccion h2 + div > h3.mes:first-child { margin-top: 0; }
@@ -196,12 +200,14 @@ button { cursor: pointer; }
 .sugeridas .boton { border-color: var(--borde); background: var(--blanco); color: var(--tinta); }
 .sugeridas .boton:hover { background: var(--panel); }
 .seccion > p + .mis-clases { margin-top: 0.75rem; }
-.bajada { margin: -0.75rem 0 1.5rem; }
+.cifra { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 1rem; margin-bottom: 2rem; padding: 1.25rem; border: 1px solid var(--acento-borde, var(--tinta)); border-radius: 16px; background: var(--acento, var(--tinta)); color: var(--acento-letra, var(--blanco)); }
+.cifra strong { font-size: min(5rem, 24vw); font-stretch: 78%; font-weight: 650; line-height: 0.85; letter-spacing: -0.03em; }
+.cifra span { flex: 1 1 9rem; min-width: 0; line-height: 1.35; }
 /* Una marca por clase, apiladas por mes. */
 .pilas { display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; text-align: center; }
 .pilas li { flex: 1 1 0; min-width: 0; max-width: 3.25rem; }
 .pilas div { display: flex; flex-direction: column-reverse; gap: 3px; height: calc(var(--mayor) * (var(--alto) + 3px)); }
-.pilas i { flex: none; height: var(--alto); border: 1px solid var(--acento-borde, var(--tinta)); border-radius: 4px; background: var(--acento, var(--tinta)); }
+.pilas i { flex: none; height: var(--alto); border: 1px solid color-mix(in srgb, var(--hora) 65%, #2a1c0c); border-radius: 4px; background: var(--hora); }
 .pilas small { overflow: hidden; margin-top: 0.375rem; font-size: 0.75rem; }
 .logro { margin-bottom: 0.75rem; padding: 1.25rem; border: 1px solid var(--acento-borde, var(--tinta)); border-radius: 16px; background: var(--acento, var(--tinta)); color: var(--acento-letra, var(--blanco)); overflow-wrap: anywhere; }
 .logro strong { display: block; font-size: 2.5rem; line-height: 1.1; font-weight: 650; letter-spacing: -0.035em; }
@@ -424,7 +430,7 @@ button.cama { flex-direction: row; align-items: center; justify-content: flex-st
 .lugar.libre strong { color: var(--libre); }
 .lugar.libre small { color: var(--libre-suave); }
 /* La ventana, de cuatro vidrios, sobre el piso. */
-.salon::before, .mi-cama::before {
+.salon::before, .mi-cama::before, .madera::before {
   content: ""; position: absolute; z-index: -1; inset: 0 auto 0 var(--desde); width: 42%; opacity: var(--luz); transform: skewX(var(--sesgo));
   background: linear-gradient(90deg, transparent 47%, var(--piso) 47% 53%, transparent 53%), linear-gradient(transparent 47%, var(--piso) 47% 52%, transparent 52%), var(--rayo);
 }
@@ -966,3 +972,20 @@ a.ajuste::after { transform: rotate(-45deg); }
 @media (min-width: 700px) {
   .dos-listas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; }
 }
+
+/* El piso del salón, con la luz de la ventana, para lo que la alumna tiene para usar. */
+.madera { --suave: light-dark(#55503f, #c4b9a9); --linea: light-dark(#d3c1a6, #463a2c); --luz: 0.75; --sesgo: -24deg; --desde: 48%; position: relative; isolation: isolate; overflow: hidden; background: var(--piso); }
+.mi > .madera { margin-inline: -1rem; padding: 1.5rem 1rem; border: 0; }
+.mi > .madera + .seccion { padding-top: 0; border-top: 0; }
+.mi > .tarjeta.madera { margin-inline: 0; }
+.yo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 1.5rem; }
+.yo p { flex: 1 1 10rem; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.yo strong { display: block; font-size: 1.5rem; font-weight: 650; line-height: 1.2; }
+.inicial { flex: none; display: grid; place-items: center; width: 72px; height: 72px; border: 1px solid var(--acento-borde, var(--tinta)); border-radius: 50%; background: var(--acento, var(--tinta)); color: var(--acento-letra, var(--blanco)); font-size: min(2rem, 40px); font-weight: 600; }
+.icono { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: light-dark(#eadfce, #33291e); color: light-dark(#6b4e26, #e6c48c); }
+.ventanita { flex: none; display: grid; place-items: center; min-width: 64px; min-height: 52px; padding: 0 0.5rem; border-radius: 8px; background: var(--hora); color: var(--sobre-hora); font-size: 1.125rem; font-stretch: 85%; font-weight: 650; }
+.luces { margin-top: 0; }
+.colores.luces i { width: 12px; height: 12px; border: 1px solid color-mix(in srgb, var(--hora) 65%, #2a1c0c); background: var(--hora); }
+/* Con letra muy grande, el lugar es para el texto. */
+.mi summary.ajuste { container-type: inline-size; }
+@container (width < 12rem) { .ajuste > .icono { display: none; } }

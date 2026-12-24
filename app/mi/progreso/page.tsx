@@ -3,7 +3,7 @@ import Link from "next/link";
 import { TarjetaLogro } from "@/componentes/Compartir";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { leerPanel, leerProgreso } from "@/lib/alumna";
-import { diaSemana, diaYMes, fecha } from "@/lib/formato";
+import { diaSemana, diaYMes, fecha, luzDeHora, MOMENTOS } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Mi progreso", robots: { index: false } };
 
@@ -18,7 +18,8 @@ export default async function MiProgreso() {
   const [anio, mesHoy] = p.hoy.split("-").map(Number);
   const doce = Array.from({ length: 12 }, (_, i) => {
     const mes = new Date(Date.UTC(anio, mesHoy - 12 + i, 1)).toISOString().slice(0, 7);
-    return { mes, n: (meses.get(mes) ?? []).filter(fuiste).length };
+    const suyas = (meses.get(mes) ?? []).filter(fuiste);
+    return { mes, n: suyas.length, luces: suyas.map((c) => c.hora).sort().map(luzDeHora) };
   });
   // Los meses de antes de empezar no se dibujan, pero nunca menos de seis.
   const barras = doce.slice(Math.min(6, Math.max(0, doce.findIndex((b) => b.n > 0))));
@@ -37,25 +38,31 @@ export default async function MiProgreso() {
   const fui = p.historial.filter(fuiste).length;
   return (
     <PantallaAlumna p={p} titulo="Mi progreso">
-      <p className="bajada">
-        <strong>{p.anio === 1 ? "1 clase" : `${p.anio} clases`} en {p.hoy.slice(0, 4)}.</strong>
-        {p.racha > 1 && ` Hace ${p.racha} semanas que venís sin cortar.`}
+      <p className="cifra">
+        <strong>{p.anio}</strong>{" "}
+        <span>
+          {p.anio === 1 ? "clase" : "clases"} en {p.hoy.slice(0, 4)}.
+          {p.racha > 1 && ` Hace ${p.racha} semanas que venís sin cortar.`}
+        </span>
       </p>
       {mayor > 0 && (
         <section className="seccion" aria-labelledby="t-meses">
           <h2 id="t-meses">Tus clases por mes</h2>
           <div className="tarjeta">
             <ol className="pilas" style={{ "--alto": `${Math.min(10, 150 / mayor - 3)}px`, "--mayor": mayor } as React.CSSProperties}>
-              {barras.map(({ mes, n }) => (
+              {barras.map(({ mes, n, luces }) => (
                 <li key={mes}>
                   <span className="oculto">
                     {fecha(`${mes}-01`, { month: "long", year: "numeric" })}: {n === 1 ? "1 clase" : `${n} clases`}
                   </span>
-                  <div aria-hidden="true">{Array.from({ length: n }, (_, i) => <i key={i} />)}</div>
+                  <div aria-hidden="true">{luces.map((luz, i) => <i key={i} className={luz} />)}</div>
                   <small aria-hidden="true">{fecha(`${mes}-01`, { month: "short" }).slice(0, 3)}</small>
                 </li>
               ))}
             </ol>
+            <ul className="colores luces">
+              {Object.entries(MOMENTOS).map(([luz, nombre]) => <li key={luz}><i className={luz} /> {nombre}</li>)}
+            </ul>
             <p>
               Cada marca es una clase. Tu mejor mes: {fecha(`${mejor.mes}-01`, { month: "long" })}, con {mejor.n}. En los últimos 12 meses fuiste a {fui} de {dadas === 1 ? "1 clase" : `${dadas} clases`} ({Math.round((fui / dadas) * 100)} %).
             </p>
@@ -97,8 +104,10 @@ export default async function MiProgreso() {
               <ul className="historial ajuste-abierto">
                 {clases.map((c) => (
                   <li key={c.id}>
-                    <span>
-                      {diaSemana(c.fecha)} {diaYMes(c.fecha)}, {c.hora}
+                    <span className={`dia-hoja ${luzDeHora(c.hora)}`} aria-hidden="true">{diaSemana(c.fecha).slice(0, 3)}<b>{Number(c.fecha.slice(8))}</b></span>
+                    <span className="quien">
+                      <span className="oculto">{diaSemana(c.fecha)} {diaYMes(c.fecha)}, </span>
+                      <strong>{c.hora}</strong>
                       <small>Con {c.profe}</small>
                       {repetibles.has(c.id) && (
                         <Link className="enlace" href={`/mi/reservar?dia=${encodeURIComponent(diaSemana(c.fecha))}&hora=${c.hora}`}>

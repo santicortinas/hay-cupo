@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { cambiarAlerta } from "@/lib/acciones-alumna";
-import { diaSemana, diaYMes, fecha as escribir, type ClaseAgenda, type EstudioAlumna, type PanelAlumna } from "@/lib/formato";
+import { diaSemana, diaYMes, fecha as escribir, luzDeHora, type ClaseAgenda, type EstudioAlumna, type PanelAlumna } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { DetalleClase } from "./DetalleClase";
 import { Reservar } from "./Reservar";
@@ -94,8 +94,8 @@ export function Agenda({ agenda, opciones, estudio, horas, direccion, sinPagar, 
                 const p = estudio.profes.find((x) => x.id === c.profe);
                 return (
                   <li key={c.clase}>
+                    <strong className={`ventanita ${luzDeHora(c.hora)}`}>{c.hora}</strong>
                     <span className="quien">
-                      <strong>{c.hora}</strong>
                       <small>
                         Con {p?.nombre}. {c.va ? "Ya vas" : o?.libre ? <span className="con-lugar">Hay lugar</span> : c.lugar ? "" : o?.alerta ? "Completa, con alerta" : "Completa"}
                       </small>

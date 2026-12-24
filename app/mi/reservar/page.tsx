@@ -27,7 +27,7 @@ export default async function PaginaReservar({ searchParams }: PageProps<"/mi/re
   const repetir = dia && typeof pedido.hora === "string" && /^\d\d:\d\d$/.test(pedido.hora) ? { dia, hora: pedido.hora } : undefined;
   return (
     <PantallaAlumna p={progreso} titulo="Reservar">
-      <div className="explica">
+      <div className="explica madera">
         {p.pausa && (
           <p className="que-pasa">
             {p.pausa.desde > progreso.hoy ? "Vas a estar" : "Estás"} en pausa desde el {diaYMes(p.pausa.desde)}. Volvés el {diaYMes(p.pausa.vuelve)}: podés reservar para los días en que no estás en pausa.

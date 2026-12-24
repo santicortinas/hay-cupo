@@ -436,3 +436,11 @@ export function textoAviso({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas"
       return { titulo: "Tu resumen de hoy", texto: lineasResumen(c.datos!).map((l) => `${l.texto}.`).join(" ") };
   }
 }
+
+/** El color de cada clase es el de la luz a esa hora. Son las clases de globals.css. */
+export const MOMENTOS = { "luz-manana": "Mañana", "luz-tarde": "Tarde", "luz-noche": "Noche" };
+export const luzDeHora = (hora: string): keyof typeof MOMENTOS => (hora < "13" ? "luz-manana" : hora < "19" ? "luz-tarde" : "luz-noche");
+
+/** "lunes 08:00, con Romina; miércoles 08:00, con Romina" */
+export const textoFijos = (fijos: PanelAlumna["fijos"]) =>
+  fijos.map((f) => `${DIAS[f.dia - 1].toLowerCase()} ${f.hora}, con ${f.profe}${f.semanas ? ` (${SEMANAS[f.semanas]})` : ""}`).join("; ");

@@ -41,7 +41,7 @@ export default async function MiPlan() {
   return (
     <PantallaAlumna p={p} titulo="Mi plan">
       {quedan.length > 0 && (
-        <section className="tarjeta" aria-label="Lo que te queda">
+        <section className="tarjeta madera" aria-label="Lo que te queda">
           <dl className="te-queda">
             {quedan.map(([que, cuanto, hasta]) => (
               <div key={que}>
