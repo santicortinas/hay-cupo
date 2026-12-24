@@ -23,9 +23,11 @@ En un estudio de reformer hay pocas camas y cada alumna tiene la suya en un hora
 ## Qué decidí
 **Empezar por la próxima clase.** La pantalla Hoy muestra el salón visto de arriba, con un reformer por cama. Tocar a una alumna carga su falta y tocar un lugar libre lo ocupa.
 
+**Que se note que es para reformer.** El dibujo de la cama se repite en toda la app. En Hoy, la luz que entra por la ventana cambia con la hora de la clase y los carros se mueven unos segundos si la clase está en curso. En la app de la alumna, el carro avanza a medida que se acerca su día. Si alguien prefiere menos movimiento, queda todo quieto.
+
 **Que la app proponga, y la dueña decida.** Si a una alumna se le vence una clase, la app busca dónde puede venir y deja escrito el mensaje de WhatsApp. No manda nada sola.
 
-![En el celular, la próxima clase y las propuestas para ocupar lugares libres](hoy-celular.png)
+![En el celular, el salón de la próxima clase y las propuestas para ocupar lugares libres](hoy-celular.png)
 
 **El verde de las clases significa una sola cosa: libre.** Cada estudio pone su color y su logo, pero ese verde es igual para todos.
 
@@ -33,13 +35,15 @@ En un estudio de reformer hay pocas camas y cada alumna tiene la suya en un hora
 
 ![La app de la alumna: su próxima clase, su mes y su progreso](alumna.png)
 
+**Sacar peso de las pantallas.** La primera versión metía todo en tarjetas iguales y nada se destacaba. Ahora cada pantalla muestra una cosa en grande: la hora de la próxima clase, la plata cobrada. Lo demás va en listas simples, y las explicaciones largas se abren al tocarlas.
+
 **Cobrar sin abrir ventanas.** En computadora, la lista va a la izquierda y el cobro a la derecha. Al cargar un pago, pasa a la alumna que sigue.
 
 ![Cuotas en computadora, con la lista y el cobro al costado](cuotas-computadora.png)
 
 **Que cada estudio elija qué mostrar.** La página pública puede marcar en qué horarios hay lugar, pero viene apagado: también lo vería la competencia. Nunca dice cuántos lugares quedan ni quién va.
 
-![Página pública con los horarios que tienen lugar](pagina-publica.png)
+![Página pública con la foto del estudio, los precios y los horarios que tienen lugar](pagina-publica.png)
 
 **Dejar cosas afuera.** Sin cobros en línea, chat ni fichas médicas.
 
