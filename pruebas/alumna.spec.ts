@@ -259,6 +259,14 @@ test("la dueña la invita, y la alumna crea su cuenta, avisa que falta, reserva 
   await expect(ella.getByText("Ya vas", { exact: false }).first()).toBeVisible();
   await ella.goto("/mi");
   await expect(ella.getByText("Recuperás una clase", { exact: false })).toBeVisible();
+  // Según la hora, puede ser una clase que usan otras pruebas: se saca.
+  const db = new Client({ connectionString: process.env.BASE_ADMIN_URL });
+  await db.connect();
+  const { rows } = await db.query(`update recuperaciones r set usada_en = null from lugares l join alumnas a on a.id = l.alumna_id join clases c on c.id = l.clase_id
+    where l.id = r.usada_en and a.nombre = 'Lucía B.' and c.inicio > now() returning l.id`);
+  await db.query("delete from lugares where id = any($1)", [rows.map((r) => r.id)]);
+  await db.query("delete from cambios k using alumnas a where a.id = k.alumna_id and a.nombre = 'Lucía B.' and k.que like 'Recuperación %'");
+  await db.end();
 
   // Con la cuenta de alumna no se entra al panel del estudio.
   for (const ruta of ["hoy", "alumnas", "cuotas", "semana"]) {

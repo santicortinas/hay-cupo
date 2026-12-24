@@ -113,12 +113,13 @@ function ElegirPlan({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[]; 
 
 function VenderSueltas({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[]; alHacer: () => void }) {
   const paquetes = planes.filter((p) => p.sueltas && p.activo);
+  const [id, setId] = useState(paquetes.length === 1 ? paquetes[0].id : "");
   if (!paquetes.length) return <p>Todavía no ofrecés clases sueltas. Se cargan en Ajustes, Planes.</p>;
   return (
-    <Accion accion={venderSueltas} ocultos={{ alumna: a.id, antes: String(a.sueltas.length) }} quieta boton="Vender" onHecho={(r) => r.aviso && alHacer()}>
+    <Accion accion={venderSueltas} ocultos={{ alumna: a.id, antes: String(a.sueltas.length), precio: String(paquetes.find((p) => p.id === id)?.precio ?? "") }} quieta boton="Vender" onHecho={(r) => r.aviso && alHacer()}>
       <label>
         Qué compra
-        <select name="plan" required defaultValue={paquetes.length === 1 ? paquetes[0].id : ""}>
+        <select name="plan" required value={id} onChange={(e) => setId(e.target.value)}>
           <option value="" disabled>
             Elegí una opción
           </option>
@@ -148,7 +149,17 @@ function noCoincide({ plan, horarios }: Alumna) {
 
 const PASOS = { pausar: "Pausar", editar: "Editar datos", fijo: "Dar lugar fijo", enlace: "Su panel", plan: "Plan", lugar: "Buscar lugar", usar: "Buscar lugar", sueltas: "Vender clases sueltas", congelar: "Congelar reservas" };
 
-function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boolean; horarios: Horario[]; planes: PlanEstudio[] }) {
+type DeFicha = { cobraPausa: boolean; exigePago: boolean; horarios: Horario[]; planes: PlanEstudio[] };
+
+/** Con un plan por mes o pase libre y sin pagar, no reserva aunque no esté congelada. */
+function puedeReservar(a: Alumna, exigePago: boolean) {
+  if (a.congelada) return "Congeladas: no puede reservar";
+  if (exigePago && a.plan?.clases && a.conCuota && a.debe > 0) return "Todavía no puede: falta el pago";
+  if (exigePago && a.plan?.clases && !a.conCuota) return "Todavía no puede: falta crear la cuota de este mes";
+  return "Puede reservar desde su panel";
+}
+
+function Ficha({ a, cobraPausa, exigePago, horarios, planes, alta }: { a: Alumna; /** Recién agregada: muestra lo que falta, en orden. */ alta?: boolean } & DeFicha) {
   const [paso, setPaso] = useState<"" | keyof typeof PASOS>("");
   const movido = useRef(false);
   const ultimo = useRef("");
@@ -210,7 +221,7 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
         {paso === "pausar" && a.pausa && (
           <Accion accion={cambiarVuelta} ocultos={{ alumna: a.id, antes: a.pausa.vuelve }} boton="Guardar la vuelta" onHecho={(r) => r.aviso && volver()}>
             <p>Desde ese día vuelve a tener su lugar. Si vuelve antes, elegí la fecha nueva, que puede ser hoy.</p>
-            {!cobraPausa && <p>La cuota se ajusta a la fecha nueva, salvo que ya esté paga o le hayas cambiado el monto.</p>}
+            {!cobraPausa && <p>La cuota se ajusta a la fecha nueva, salvo que le hayas cambiado el monto. Si ya la pagó con el descuento, queda debiendo los días que vuelve a venir.</p>}
             <label>
               ¿Qué día vuelve?
               <input key={a.pausa.vuelve} name="vuelve" type="date" min={HOY()} defaultValue={a.pausa.vuelve} required />
@@ -230,8 +241,29 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
       </p>
     </Accion>
   );
+  const cuotas = `/panel/cuotas?${a.debe || !a.conCuota || !a.proxima ? "" : "mes=1&"}alumna=${a.id}`;
+  const pasos = [
+    { hecho: a.plan !== null, titulo: "Elegí su plan", boton: "Elegir plan", ir: "plan" as const },
+    // Con un plan por mes o pase libre reserva ella: no hace falta un turno fijo.
+    ...(a.plan?.clases ? [] : [{ hecho: a.horarios.length > 0, titulo: "Dale su turno fijo", boton: "Dar turno fijo", ir: "fijo" as const }]),
+    { hecho: a.plan !== null && a.conCuota && a.debe === 0, titulo: a.conCuota || !a.plan ? "Cargá su pago" : "Creá su cuota y cargá el pago", boton: "Ir a Cuotas", ir: null },
+    { hecho: a.cuenta || a.invitada !== null, titulo: "Invitala a su app", boton: "Crear invitación", ir: "enlace" as const },
+  ];
+  const sigue = pasos.findIndex((p) => !p.hecho);
   return (
     <div key="ficha" className="acciones-clase" tabIndex={-1} ref={foco}>
+      {alta && sigue >= 0 && (
+        <ol className="pasos de-alta" aria-label="Lo que falta">
+          {pasos.map((p, i) => (
+            <li key={p.titulo} aria-current={i === sigue ? "step" : undefined}>
+              <h3>{p.titulo} {p.hecho && <small>Listo</small>}</h3>
+              {!p.hecho && (p.ir ? (
+                <button type="button" className={i === sigue ? "boton" : "enlace"} data-ir={`alta-${p.ir}`} onClick={() => ir(p.ir)}>{p.boton}</button>
+              ) : a.plan && <Link className={i === sigue ? "boton" : "enlace"} href={`${cuotas}&alta=1`}>{p.boton}</Link>)}
+            </li>
+          ))}
+        </ol>
+      )}
       {a.baja && (
         <section className="que-pasa" aria-label="Pidió la baja">
           <p>
@@ -303,7 +335,7 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
         <div>
           <dt>Reservas</dt>
           <dd>
-            {a.congelada ? "Congeladas: no puede reservar" : "Puede reservar desde su panel"}
+            {puedeReservar(a, exigePago)}
             <button type="button" className="enlace" data-ir="congelar" onClick={() => ir("congelar")}>
               {a.congelada ? "Descongelar" : "Congelar"}
             </button>
@@ -315,7 +347,7 @@ function Ficha({ a, cobraPausa, horarios, planes }: { a: Alumna; cobraPausa: boo
             <span className={a.debe ? "pronto" : undefined}>{a.debe ? `Debe ${pesos(a.debe)}` : "No debe nada"}</span>
             {a.proxima && <small>Falta pagar la de {fecha(a.proxima.mes, { month: "long" })}: {pesos(a.proxima.falta)}</small>}
             {(a.debe > 0 || a.proxima) && (
-              <Link className="enlace" href={`/panel/cuotas?${a.debe ? "" : "mes=1&"}alumna=${a.id}`}>
+              <Link className="enlace" href={cuotas}>
                 Cargar pago
               </Link>
             )}
@@ -373,10 +405,37 @@ const FILTROS: { nombre: string; ver?: string; es: (a: Alumna) => boolean }[] = 
 
 const POR_PAGINA = 10;
 
-export function Alumnas({ alumnas, cobraPausa, horarios, planes, ver }: { alumnas: Alumna[]; cobraPausa: boolean; horarios: Horario[]; planes: PlanEstudio[]; /** El filtro con que se abre, desde un enlace. */ ver?: string }) {
+/** Agregarla y seguir con su plan, su turno y su pago en la misma ventana. */
+function Alta({ nombre, alumnas, alAgregar, ...resto }: { nombre?: string; alumnas: Alumna[]; alAgregar?: (id: string) => void } & DeFicha) {
+  const [id, setId] = useState("");
+  const a = alumnas.find((x) => x.id === id);
+  if (a)
+    return (
+      <>
+        <h3>{a.nombre}</h3>
+        <Ficha a={a} alta {...resto} />
+      </>
+    );
+  return (
+    <Accion accion={guardarAlumna} boton="Guardar alumna" limpiar onHecho={(r) => r.nueva && (alAgregar ?? setId)(r.nueva)}>
+      <label>
+        Nombre
+        <input name="nombre" defaultValue={nombre} required />
+      </label>
+      <label>
+        Teléfono (opcional)
+        <input name="telefono" type="tel" autoComplete="off" />
+      </label>
+    </Accion>
+  );
+}
+
+
+export function Alumnas({ alumnas, ver, abrir, alta, ...resto }: { alumnas: Alumna[]; /** El filtro con que se abre, desde un enlace. */ ver?: string; /** La ficha que se abre sola, y si todavía la están dando de alta. */ abrir?: string; alta?: boolean } & DeFicha) {
+  const [recien, setRecien] = useState(abrir);
   const [buscar, setBuscar] = useState("");
   const [filtro, setFiltro] = useState(() => Math.max(0, FILTROS.findIndex((f) => ver && f.ver === ver)));
-  const [pagina, setPagina] = useState(0);
+  const [pagina, setPagina] = useState(() => Math.max(0, Math.floor(alumnas.findIndex((a) => a.id === abrir) / POR_PAGINA)));
   const arriba = useRef<HTMLDivElement>(null);
   const buscador = useRef<HTMLInputElement>(null);
   const elegido = FILTROS[filtro];
@@ -389,23 +448,14 @@ export function Alumnas({ alumnas, cobraPausa, horarios, planes, ver }: { alumna
     setPagina(n);
     arriba.current?.focus();
   };
-  const agregar = (id: string, texto: string, nombre?: string) => (
+  const agregar = (id: string, texto: string, nombre?: string, alAgregar?: (id: string) => void) => (
     <Detalle
       id={id}
       titulo="Agregar alumna"
       perezoso
       className="boton"
       contenido={
-        <Accion accion={guardarAlumna} boton="Guardar alumna" limpiar>
-          <label>
-            Nombre
-            <input name="nombre" defaultValue={nombre} required />
-          </label>
-          <label>
-            Teléfono (opcional)
-            <input name="telefono" type="tel" autoComplete="off" />
-          </label>
-        </Accion>
+        <Alta nombre={nombre} alumnas={alumnas} alAgregar={alAgregar} {...resto} />
       }
     >
       {texto}
@@ -448,7 +498,7 @@ export function Alumnas({ alumnas, cobraPausa, horarios, planes, ver }: { alumna
               <button type="button" className="boton suave" onClick={() => (setBuscar(""), buscador.current?.focus())}>
                 Borrar la búsqueda
               </button>
-              {!alumnas.some((a) => sinTildes(a.nombre).includes(sinTildes(buscar.trim()))) && agregar("alumna-buscada", `Agregar a «${buscar.trim()}»`, buscar.trim())}
+              {!alumnas.some((a) => sinTildes(a.nombre).includes(sinTildes(buscar.trim()))) && agregar("alumna-buscada", `Agregar a «${buscar.trim()}»`, buscar.trim(), setRecien)}
             </div>
           )}
         </div>
@@ -461,7 +511,7 @@ export function Alumnas({ alumnas, cobraPausa, horarios, planes, ver }: { alumna
             return (
               <li key={a.id} className={primera ? "primera" : undefined}>
                 {primera && <h2>{inicial(a)}</h2>}
-                <Detalle id={`alumna-${a.id}`} titulo={a.nombre} perezoso className="fila" contenido={<Ficha a={a} cobraPausa={cobraPausa} horarios={horarios} planes={planes} />}>
+                <Detalle id={`alumna-${a.id}`} titulo={a.nombre} perezoso yaAbierto={a.id === recien} className="fila" contenido={<Ficha a={a} alta={a.id === recien && (alta || !abrir)} {...resto} />}>
                   <span className="quien">
                     <strong>{a.nombre}</strong>
                     <small>{a.plan?.clases && !a.horarios.length ? a.plan.nombre : textoHorarios(a)}</small>

@@ -9,8 +9,8 @@ import { Detalle } from "@/componentes/Detalle";
 import { EnCuanto } from "@/componentes/EnCuanto";
 import { Propuesta } from "@/componentes/Propuesta";
 import { VerClase } from "@/componentes/VerClase";
-import { contarDeudas, leerOpciones, leerPrimerosPasos, leerProfes, leerRecuperaciones, leerSemana } from "@/lib/consultas";
-import { claseCama, diaSemana, diaYMes, libres, comoEsta, pesos } from "@/lib/formato";
+import { contarDeudas, contarSinCuota, leerOpciones, leerPrimerosPasos, leerProfes, leerRecuperaciones, leerSemana } from "@/lib/consultas";
+import { claseCama, diaSemana, diaYMes, fecha, libres, comoEsta, pesos } from "@/lib/formato";
 import { exigirMiembro } from "@/lib/ingreso";
 import cama from "./cama.jpg";
 
@@ -19,12 +19,13 @@ export const metadata: Metadata = { title: "Hoy" };
 export default async function Hoy() {
   const { usuarioId, rol, nombre } = await exigirMiembro();
   const duena = rol === "duena";
-  const [{ hoy, clases }, recuperan, profes, deben, pasos] = await Promise.all([
+  const [{ hoy, clases }, recuperan, profes, deben, pasos, sinCuota] = await Promise.all([
     leerSemana(usuarioId, 0),
     duena ? leerRecuperaciones(usuarioId) : [],
     duena ? leerProfes(usuarioId) : undefined,
     duena ? contarDeudas(usuarioId) : { n: 0, falta: 0 },
     duena ? leerPrimerosPasos(usuarioId) : null,
+    duena ? contarSinCuota(usuarioId) : [],
   ]);
   const deHoy = clases.filter((c) => c.fecha === hoy);
   const vienen = deHoy.filter((c) => !c.termino);
@@ -61,7 +62,6 @@ export default async function Hoy() {
           <section id="clases" aria-label="Clases que vienen">
             {proxima && (
               <article className="clase proxima" data-clase>
-                <Image src={cama} alt="" preload placeholder="blur" sizes="(min-width: 960px) 800px, 100vw" />
                 <header>
                   <div>
                     <h2>{proxima.hora}</h2>
@@ -130,10 +130,20 @@ export default async function Hoy() {
           {duena && (
             <section className="resolver" aria-labelledby="t-resolver">
               <h2 id="t-resolver">Para resolver</h2>
-              {!recuperan.length && !deben.n && <p>Estás al día: nadie debe la cuota ni tiene clases para recuperar.</p>}
-              {(recuperan.length > 0 || deben.n > 0) && (
+              {!recuperan.length && !deben.n && !sinCuota.length && <p>Estás al día: no hay cuotas vencidas ni clases para recuperar.</p>}
+              {(recuperan.length > 0 || deben.n > 0 || sinCuota.length > 0) && (
               <ul className="tarjeta-ajustes">
                 {propuestas.map((r) => <Propuesta key={r.id} r={r} hoy={hoy} />)}
+                {sinCuota.map(({ mes, n }) => (
+                  <li key={mes}>
+                    <Link className="ajuste" href={mes > hoy ? "/panel/cuotas?mes=1" : "/panel/cuotas"}>
+                      <span className="quien">
+                        <strong>Falta crear las cuotas de {fecha(mes, { month: "long" })}</strong>
+                        <small>{n === 1 ? "1 alumna con plan no la tiene" : `${n} alumnas con plan no la tienen`}. Sin la cuota no les podés cargar el pago</small>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
                 {deben.n > 0 && (
                   <li>
                     <Link className="ajuste" href="/panel/cuotas">

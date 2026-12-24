@@ -1,6 +1,6 @@
 export type Cama =
   | { estado: "fija" | "recupera" | "plan" | "suelta"; nombre: string; lugar: string }
-  | { estado: "libre"; falta?: string; /** No tiene fija: se puede dar todas las semanas. Solo para la dueña. */ fijo?: boolean };
+  | { estado: "libre"; falta?: string; /** No tiene fija: se puede dar todas las semanas. Solo para la dueña. */ fijo?: boolean; /** Se puede dar fija solo esas semanas. */ mitad?: Semanas };
 
 export type Falta = {
   lugar: string;
@@ -34,7 +34,7 @@ export type Clase = {
   /** Hasta cuándo se puede avisar sin perder la clase, "2026-12-21T06:00". Solo para la dueña. */
   limite: string | null;
   /** Si está cancelada, las que iban a venir. Vacío para la profe. */
-  avisar: { id: string; nombre: string; telefono: string | null }[];
+  avisar: { id: string; nombre: string; telefono: string | null; /** El estudio cerró sin que la recupere. */ pierde: boolean }[];
   /** Se pueden cargar y corregir faltas: hasta una semana después. */
   cambiable: boolean;
   /** Si está cancelada y su horario se sigue dando. */
@@ -87,12 +87,15 @@ export function toca(semanas: Semanas | null, fecha: string) {
   return !semanas || (n <= 4 && n % 2 === semanas % 2);
 }
 /** Cuándo arranca una fija nueva, y qué días no tiene lugar porque la clase ya está completa. */
-export function arranque(h: Horario, semanas: Semanas | null) {
-  const suyas = h.vienen.filter((c) => toca(semanas, c.fecha));
-  return { arranca: suyas.find((c) => !c.llena)?.fecha, llenas: suyas.filter((c) => c.llena).map((c) => c.fecha) };
+export function arranque(h: Horario, semanas: Semanas | null, a?: Alumna) {
+  const enPausa = (f: string) => !!a?.pausa && f >= a.pausa.desde && f < a.pausa.vuelve;
+  // Donde ya reservó suelta tiene lugar, aunque la clase esté completa.
+  const llena = (c: Horario["vienen"][number]) => c.llena && !a?.reservas.some((r) => r.fecha === c.fecha && r.hora === h.hora);
+  const suyas = h.vienen.filter((c) => toca(semanas, c.fecha) && !enPausa(c.fecha));
+  return { arranca: suyas.find((c) => !llena(c))?.fecha, llenas: suyas.filter(llena).map((c) => c.fecha) };
 }
 /** Qué queda sin fija en una cama. 0: todas las semanas; null: nada. */
-export const quedaLibre = (fijas: Horario["camas"][number]): Semanas | 0 | null =>
+export const quedaLibre = (fijas: { semanas: Semanas | null }[]): Semanas | 0 | null =>
   !fijas.length ? 0 : fijas.length === 1 && fijas[0].semanas ? (fijas[0].semanas === 1 ? 2 : 1) : null;
 /** De los lugares libres de unas clases, cuáles se pueden dar como fijos y cuáles son solo por ese día. */
 export function libresPorTipo(clases: Clase[]) {
@@ -163,9 +166,13 @@ export type PanelAlumna = {
   frenada: boolean;
   /** Qué le falta pagar para reservar. Nada, si el estudio no pide el pago antes. */
   impago: { vencida: boolean; este: boolean; proximo: boolean; sueltas: number } | null;
+  /** Tiene una cuota vencida, si el estudio le muestra las cuotas. */
+  debeVencida: boolean;
+  /** Sus turnos fijos. */
+  fijos: { dia: number; hora: string; profe: string; semanas: Semanas | null }[];
   /** Cuándo pidió dejar el estudio. */
   baja: string | null;
-  clases: { lugar: string; fecha: string; hora: string; profe: string; recupera: boolean; suelta: boolean; cubierta: boolean; delPlan: boolean; cancelada: boolean; falta: boolean; /** Avisó que no va, y todavía se puede arrepentir. */ puedeVolver: boolean; /** Avisó a tiempo. Nada, si no avisó. */ sinPerder: boolean | null; aTiempo: boolean }[];
+  clases: { lugar: string; fecha: string; hora: string; profe: string; recupera: boolean; suelta: boolean; cubierta: boolean; delPlan: boolean; cancelada: boolean; falta: boolean; /** Avisó que no va, y todavía se puede arrepentir. */ puedeVolver: boolean; /** Por qué no puede. */ motivo: string | null; /** El estudio cerró y no se recupera. */ pierde: boolean; /** Avisó a tiempo. Nada, si no avisó. */ sinPerder: boolean | null; aTiempo: boolean }[];
   opciones: { clase: string; fecha: string; hora: string; profe: string; libre: boolean; alerta: boolean; /** Ya pasó el límite para arrepentirse. */ tarde: boolean }[];
 };
 
@@ -212,7 +219,7 @@ export type Progreso = {
   /** Las clases que le tocan este mes, en cuántas está anotada y a cuántas de esas ya fue. */
   mes: { total: number; anotadas: number; hechas: number };
   /** Las de este mes, de a una. Una recuperada lleva el día en que la recupera. */
-  dias: { fecha: string; estado: "hecha" | "anotada" | "falta" }[];
+  dias: { fecha: string; estado: "hecha" | "anotada" | "falta" | "cancelada" }[];
   anio: number;
   total: number;
   racha: number;
@@ -250,7 +257,7 @@ export function proporcional(precio: number, hoy: string) {
 }
 
 /** Lo que devuelve cada acción: un error para corregir o un aviso de que quedó hecho. */
-export type Resultado = { error?: string; aviso?: string; /** No se guardó: otra pantalla lo había cambiado. */ viejo?: boolean; clave?: { mail?: string; clave: string } } | null;
+export type Resultado = { error?: string; aviso?: string; /** No se guardó: otra pantalla lo había cambiado. */ viejo?: boolean; /** La alumna que se acaba de agregar. */ nueva?: string; clave?: { mail?: string; clave: string } } | null;
 
 export const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 
@@ -280,12 +287,20 @@ export function enlaceWhatsApp(
 }
 
 /** Aviso de una clase cancelada. No lleva el motivo: puede nombrar a alguien. */
-export const enlaceCancelada = (telefono: string, nombre: string, c: Pick<Clase, "fecha" | "hora">) =>
-  `https://wa.me/${telefono.replace(/\D/g, "")}?text=${encodeURIComponent(`Hola ${nombre.split(" ")[0]}! Se canceló la clase del ${diaSemana(c.fecha).toLowerCase()} ${diaYMes(c.fecha)}, ${c.hora}. No la perdés: la podés tomar otro día.`)}`;
+/** Un mensaje de la alumna a su estudio, listo para mandar. */
+export const escribirle = (whatsapp: string, texto: string) => `https://wa.me/${whatsapp.slice(1)}?text=${encodeURIComponent(`Hola! ${texto}`)}`;
+
+export const enlaceCancelada = (telefono: string, nombre: string, c: Pick<Clase, "fecha" | "hora">, pierde: boolean) =>
+  `https://wa.me/${telefono.replace(/\D/g, "")}?text=${encodeURIComponent(`Hola ${nombre.split(" ")[0]}! Se canceló la clase del ${diaSemana(c.fecha).toLowerCase()} ${diaYMes(c.fecha)}, ${c.hora}.${pierde ? " Ese día el estudio cierra y la clase no se recupera." : " No la perdés: la podés tomar otro día."}`)}`;
 
 /** Recordatorio de una cuota sin pagar. También lo manda la dueña. */
-export function enlaceRecordatorio(telefono: string, { nombre, mes, suelta, plan, monto, pagado, vence, vencida }: Cuota) {
-  const texto = `Hola ${nombre.split(" ")[0]}! Te recuerdo que ${pagado ? "falta pagar una parte de" : "está pendiente"} ${suelta ? `lo de tus clases (${plan})` : `la cuota de ${fecha(mes, { month: "long" })}`}: ${pesos(monto - pagado)}. ${vencida ? "Venció" : "Vence"} el ${diaYMes(vence)}. Si ya la pagaste, avisame. Gracias!`;
+export function enlaceRecordatorio(telefono: string, cuotas: Cuota[], alias: string | null) {
+  const [{ nombre, suelta, monto, pagado, vence, vencida }] = cuotas;
+  const que = (q: Cuota) => (q.suelta ? `tus clases (${q.plan})` : `la cuota de ${fecha(q.mes, { month: "long" })}`);
+  const total = cuotas.reduce((s, q) => s + q.monto - q.pagado, 0);
+  const debe = cuotas.length > 1 ? `están pendientes: ${cuotas.map((q) => `${que(q)}, ${pesos(q.monto - q.pagado)}`).join("; ")}. En total, ${pesos(total)}.`
+    : `${pagado ? "falta pagar una parte de" : "está pendiente"} ${suelta ? `lo de ${que(cuotas[0])}` : que(cuotas[0])}: ${pesos(monto - pagado)}. ${vencida ? "Venció" : "Vence"} el ${diaYMes(vence)}.`;
+  const texto = `Hola ${nombre.split(" ")[0]}! Te recuerdo que ${debe}${alias ? ` Podés transferir a ${alias}.` : ""} Si ya la pagaste, avisame. Gracias!`;
   return `https://wa.me/${telefono.replace(/\D/g, "")}?text=${encodeURIComponent(texto)}`;
 }
 
@@ -350,9 +365,9 @@ export function coloresDe(marca: MarcaEstudio) {
   } as React.CSSProperties;
 }
 
-type CosaAviso = { fecha: string | null; hora: string; dia: number | null; nuevoDia: number | null; nuevaHora: string | null; alumna: string | null; /** Solo en el resumen. */ datos?: ResumenDia | null };
+type CosaAviso = { fecha: string | null; hora: string; dia: number | null; nuevoDia: number | null; nuevaHora: string | null; alumna: string | null; /** El estudio cerró sin que se recupere. */ pierde?: boolean; /** Solo en el resumen y en los pagos. */ datos?: ResumenDia | null };
 export type AvisoGuardado = {
-  tipo: "cancelada" | "reabierta" | "asignada" | "sacada" | "falta" | "falta_tarde" | "horario_nuevo" | "horario_sacado" | "horario_baja" | "horario_cambio" | "horario_soltada" | "baja" | "resumen";
+  tipo: "cancelada" | "reabierta" | "asignada" | "sacada" | "falta" | "falta_tarde" | "horario_nuevo" | "horario_sacado" | "horario_baja" | "horario_cambio" | "horario_soltada" | "baja" | "resumen" | "pago" | "vuelve";
   creado: string;
   visto: boolean;
   /** Las clases o los horarios de un mismo cambio. */
@@ -373,6 +388,7 @@ export const lineasResumen = (r: ResumenDia) =>
 const lunesDe = (iso: string) => Math.floor((Date.parse(iso) / 86_400_000 + 3) / 7);
 /** Adónde lleva cada aviso de la campanita. */
 export function irDe({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas">, alumna: boolean, hoy: string): { ir: string; ver: string } {
+  if (alumna && tipo === "pago") return { ir: "/mi/reservar", ver: "Ver los horarios" };
   if (alumna) return tipo === "cancelada" || tipo === "horario_soltada" ? { ir: "/mi/reservar", ver: "Elegir otra clase" } : { ir: "/mi", ver: "Ver mis clases" };
   if (tipo === "baja") return { ir: "/panel/alumnas?ver=baja", ver: "Ver quién la pidió" };
   const semana = cosas[0].fecha ? lunesDe(cosas[0].fecha) - lunesDe(hoy) : 0;
@@ -387,7 +403,7 @@ export function textoAviso({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas"
   const cuales = cosas.slice(0, 3).map(cual).join("; ") + (n > 3 ? ` y ${n - 3} más.` : ".");
   switch (tipo) {
     case "cancelada":
-      return { titulo: n === 1 ? "Se canceló tu clase" : `Se cancelaron ${n} clases tuyas`, texto: cuales + (alumna ? " No la perdés: la podés tomar otro día." : "") };
+      return { titulo: n === 1 ? "Se canceló tu clase" : `Se cancelaron ${n} clases tuyas`, texto: cuales + (!alumna ? "" : cosas.every((x) => x.pierde) ? (n === 1 ? " Tu estudio cierra ese día y no se recupera." : " Tu estudio cierra esos días y no se recuperan.") : cosas.some((x) => x.pierde) ? " Entrá a ver cuáles podés tomar otro día." : " No la perdés: la podés tomar otro día.") };
     case "reabierta":
       return { titulo: n === 1 ? "Al final hay clase" : `Al final se dan ${n} clases`, texto: cuales + (alumna ? " Entrá a ver si seguís anotada." : "") };
     case "asignada":
@@ -408,6 +424,12 @@ export function textoAviso({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas"
       return { titulo: "Cambió un horario tuyo", texto: `Antes: ${cual(c)}. Ahora: ${cual({ ...c, dia: c.nuevoDia, hora: c.nuevaHora ?? c.hora })}.` };
     case "horario_soltada":
       return { titulo: "Se movió una clase que habías reservado", texto: `Era ${cuales.toLowerCase()} Ya no tenés ese lugar, pero la clase no la perdés: elegí otra en Reservar.` };
+    case "vuelve":
+      return { titulo: n === 1 ? "Se liberó tu lugar" : `Se liberó tu lugar en ${n} clases`, texto: `${cuales} Ya estás anotada de nuevo. Si no podés ir, avisá.` };
+    case "pago": {
+      const { mes, suelta } = c.datos as unknown as { mes: string; suelta: boolean };
+      return { titulo: "Tu estudio cargó tu pago", texto: suelta ? "Ya podés usar tus clases sueltas." : `Tu cuota de ${fecha(mes, { month: "long" })} está paga.` };
+    }
     case "baja":
       return { titulo: "Una alumna quiere dejar el estudio", texto: `${c.alumna} lo pidió desde su app. No cambia nada hasta que lo confirmes en su ficha.` };
     case "resumen":

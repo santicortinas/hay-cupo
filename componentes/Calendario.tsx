@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { buscarMes, ponerFija } from "@/lib/acciones";
-import { arranque, camaPara, comoEsta, DIAS, diaSemana, diaYMes, fecha, libresPorTipo, losDias, quedaLibre, SEMANAS, type Alumna, type Clase, type Horario, type Profe, type Semanas } from "@/lib/formato";
+import { arranque, camaPara, comoEsta, DIAS, diaSemana, diaYMes, fecha, libresPorTipo, losDias, quedaLibre, SEMANAS, type Alumna, type Clase, type Horario, type Profe } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { Avisos } from "./Avisos";
-import { CuandoViene } from "./Horarios";
+import { ComoArranca, CuandoViene } from "./Horarios";
 import { VerClase } from "./VerClase";
 
 const enFijos = (n: number) => (n === 1 ? "1 fijo" : `${n} fijos`);
@@ -76,23 +76,20 @@ function DarFijo({ h, alumnas, alumna, onHecho }: { h: Horario; alumnas: Alumna[
   const hay = ["", "1", "2"].filter((s) => camaPara(h, s));
   const [pedidas, pedir] = useState(hay[0]);
   const semanas = hay.includes(pedidas) ? pedidas : hay[0];
-  const { arranca, llenas } = arranque(h, (Number(semanas) || null) as Semanas | null);
+  const [quien, setQuien] = useState("");
   return (
     <Accion accion={ponerFija} ocultos={{ horario: h.id, cama: String(camaPara(h, semanas)), ...(alumna && { alumna: alumna.id }) }} boton="Dar turno fijo" onHecho={onHecho}>
       {!alumna && (
         <label>
           Alumna
-          <select name="alumna" required defaultValue="">
+          <select name="alumna" required value={quien} onChange={(e) => setQuien(e.target.value)}>
             <option value="" disabled>Elegí una alumna</option>
             {alumnas.filter((a) => !a.horarios.some((x) => x.id === h.id)).map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
           </select>
         </label>
       )}
       <CuandoViene hay={hay} value={semanas} onChange={(e) => pedir(e.target.value)} />
-      {arranca && <p>Arranca {losDias([arranca])}.</p>}
-      {llenas.length > 0 && (
-        <p>Sin lugar {losDias(llenas)}: la clase ya está completa. Le va a quedar {llenas.length === 1 ? "una clase" : `${llenas.length} clases`} para acomodarla en otro horario.</p>
-      )}
+      <ComoArranca h={h} semanas={semanas} alumna={alumna ?? alumnas.find((a) => a.id === quien)} />
     </Accion>
   );
 }
@@ -109,7 +106,7 @@ function TurnosFijos({ dia, titulo, horarios, alumnas = [], alumna, onHecho }: {
             const suyas = quedan(h);
             const enteras = suyas.filter((q) => q === 0).length;
             const medias = ([1, 2] as const).filter((s) => suyas.includes(s));
-            const { arranca } = arranque(h, enteras ? null : medias[0]);
+            const { arranca } = arranque(h, enteras ? null : medias[0], alumna);
             const quien = <span className="quien"><strong>{h.hora}</strong><small>Con {h.profe}{arranca && `. Puede arrancar ${losDias([arranca])}`}</small></span>;
             return (
               <li key={h.id}>

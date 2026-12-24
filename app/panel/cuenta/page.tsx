@@ -41,11 +41,12 @@ export default async function Cuenta() {
   const activos = planes?.filter((p) => p.activo).length ?? 0;
   return (
     <ViewTransition>
-      <div className="pagina-estrecha">
+      <div className={duena ? "pagina-estrecha con-columnas" : "pagina-estrecha"}>
         <header className="titulo">
           <h1>{duena ? "Ajustes" : "Mi cuenta"}</h1>
         </header>
         <Avisos>
+          <div className="columnas">
           {reglas && cobros && planes && (
             <>
             <Grupo titulo="Clases y cobros">
@@ -193,6 +194,7 @@ export default async function Cuenta() {
               <CambiarClave demo={DEMO} />
               </Ajuste>
             </Grupo>
+          </div>
         </Avisos>
       </div>
     </ViewTransition>

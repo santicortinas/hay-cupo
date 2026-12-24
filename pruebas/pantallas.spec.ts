@@ -183,7 +183,7 @@ test("desde Hoy se busca lugar, y el aviso queda aunque la fila desaparezca", as
 
 test("la lista de alumnas se filtra por lo que hay para resolver", async ({ page }) => {
   await ingresar(page, "duena@aljibe.test");
-  await page.getByRole("link", { name: "Alumnas" }).click();
+  await page.getByRole("link", { name: "Alumnas", exact: true }).click();
   const filas = page.locator(".fila");
   const paginas = page.getByRole("navigation", { name: "Páginas de alumnas" });
   await expect(filas).toHaveCount(10);
@@ -232,7 +232,7 @@ test("la dueña cancela un día entero y lo vuelve a abrir", async ({ page }) =>
   const panel = page.getByRole("dialog");
   await panel.locator("summary", { hasText: "Cancelar el día" }).click();
   await panel.getByLabel("Día").first().selectOption({ index: 6 });
-  await panel.getByLabel("Motivo").fill("Feriado");
+  await panel.getByLabel("Motivo").first().fill("Feriado");
   await panel.getByRole("button", { name: "Sí, cancelar el día" }).click();
   await expect(panel.getByText(/Día cancelado\. Dimos \d+ clases para recuperar\./)).toBeVisible();
   // No queda otro día elegido, a un toque de cancelarlo sin querer.

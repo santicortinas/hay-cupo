@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ViewTransition } from "react";
+import { Pasar } from "@/componentes/Pasar";
 import { leerResumen } from "@/lib/consultas";
 import { DIAS, fecha, pesos, type HorarioDelMes } from "@/lib/formato";
 import { exigirDuena } from "@/lib/ingreso";
@@ -24,24 +25,18 @@ export default async function Resumen({ searchParams }: PageProps<"/panel/resume
       <div className="pagina-estrecha">
         <header className="titulo con-acciones">
           <div>
-            <h1>Resumen de {fecha(r.mes, { month: "long", year: "numeric" })}</h1>
+            <div className="con-flechas">
+              <h1>Resumen de {fecha(r.mes, { month: "long", year: "numeric" })}</h1>
+              <Pasar que="Cambiar de mes" antes={{ a: `?mes=${n - 1}`, texto: "Anterior" }} despues={n < 0 ? { a: `?mes=${n + 1}`, texto: "Siguiente" } : undefined} />
+            </div>
             {n === 0 && <p>Hasta hoy.</p>}
           </div>
-          <nav aria-label="Cambiar de mes">
-            <Link className="boton suave" href={`?mes=${n - 1}`}>
-              Anterior
-            </Link>
-            {n < 0 && (
-              <Link className="boton suave" href={`?mes=${n + 1}`}>
-                Siguiente
-              </Link>
-            )}
-          </nav>
         </header>
         <section className="seccion" aria-labelledby="t-plata">
           <h2 id="t-plata">Cuotas</h2>
-          <div className="tarjeta">
-            <p className="grande">Cobraste {pesos(r.cobrado)}</p>
+          <div>
+            <p className="plata">Cobraste <strong>{pesos(r.cobrado)}</strong></p>
+            {r.cobrado + r.falta > 0 && <div className="cobrado" aria-hidden="true"><i style={{ width: `${(r.cobrado / (r.cobrado + r.falta)) * 100}%` }} /></div>}
             <p>
               {r.falta ? `Faltan ${pesos(r.falta)}, de ${plural(r.deben, "alumna", "alumnas")}. ` : r.cobrado ? "No falta nada. " : "No hay cuotas cobradas de este mes. "}
               <Link href={`/panel/cuotas?mes=${n}`}>Ver las cuotas</Link>
@@ -77,8 +72,10 @@ export default async function Resumen({ searchParams }: PageProps<"/panel/resume
         </section>
         {r.clases > 0 && (
           <>
+            <div className="dos-listas">
             <Lista id="vacios" titulo="Horarios con más lugar" horarios={vacios} nada="Ninguno: todos pasaron el 70 % de los lugares." />
             <Lista id="llenos" titulo="Horarios que se llenan" horarios={llenos} nada="Ninguno llegó al 90 % de los lugares." />
+            </div>
           </>
         )}
       </div>
@@ -90,18 +87,20 @@ function Lista({ id, titulo, horarios, nada }: { id: string; titulo: string; hor
   return (
     <section className="seccion" aria-labelledby={`t-${id}`}>
       <h2 id={`t-${id}`}>{titulo}</h2>
+      {horarios.length > 0 && <p className="nota">Lugares ocupados por clase, en promedio.</p>}
       {horarios.length === 0 ? (
         <p>{nada}</p>
       ) : (
-        <ul className="historial">
+        <ul className="historial con-barras">
           {horarios.map((h) => (
             <li key={`${h.dia} ${h.hora}`}>
               <span>
                 {DIAS[h.dia - 1]} {h.hora}
                 <small>{plural(h.clases, "clase", "clases")}</small>
               </span>
+              <i className="ocupacion" aria-hidden="true"><i style={{ width: `${parte(h) * 100}%` }} /></i>
               <span>
-                {promedio(h.ocupados / h.clases)} de {promedio(h.lugares / h.clases)} lugares
+                {promedio(h.ocupados / h.clases)} de {promedio(h.lugares / h.clases)}<span className="oculto"> lugares</span>
               </span>
             </li>
           ))}

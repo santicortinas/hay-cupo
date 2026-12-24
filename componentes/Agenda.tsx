@@ -15,12 +15,15 @@ type Props = {
   direccion?: string | null;
   /** Los meses de su plan sin pagar, como "2027-01". */
   sinPagar: string[];
+  /** Solo si todo lo que reserva sale de su plan del mes. */
+  plan: PanelAlumna["plan"];
+  hoy: string;
   /** Viene de "Reservar de nuevo": solo ese día de la semana, a esa hora. */
   repetir?: { dia: string; hora: string };
 };
 
 /** Todos los horarios del estudio. En cada uno, lo que ella puede hacer. */
-export function Agenda({ agenda, opciones, estudio, horas, direccion, sinPagar, repetir }: Props) {
+export function Agenda({ agenda, opciones, estudio, horas, direccion, sinPagar, plan, hoy, repetir }: Props) {
   const [profe, setProfe] = useState("");
   const [elegido, setElegido] = useState("");
   const puede = new Map(opciones.map((o) => [o.clase, o]));
@@ -38,6 +41,17 @@ export function Agenda({ agenda, opciones, estudio, horas, direccion, sinPagar, 
     setElegido(dias[a][0]);
     (e.currentTarget.children[a] as HTMLElement).focus();
   };
+  /** Hay lugar y no aparece ningún botón: por qué. */
+  const porQue = () => {
+    if (!dia || !plan || conLugar(dia[1]) || !dia[1].some((c) => c.lugar && !c.va)) return null;
+    const mes = dia[0].slice(0, 7);
+    if (sinPagar.includes(mes)) return null;
+    const lejos = (Number(mes.slice(0, 4)) - Number(hoy.slice(0, 4))) * 12 + Number(mes.slice(5)) - Number(hoy.slice(5, 7));
+    const nombre = escribir(dia[0], { month: "long" });
+    if (lejos > 1) return `Las reservas de ${nombre} se abren el 1 de ${escribir(new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5)) - 2, 1)).toISOString().slice(0, 10), { month: "long" })}.`;
+    return (lejos ? plan.proximo : plan.usadas) >= plan.clases ? `Ya usaste o reservaste todas las clases de tu plan de ${nombre}.` : null;
+  };
+  const motivo = porQue();
   const profes = estudio.profes.filter((p) => agenda.some((c) => c.profe === p.id));
   return (
     <>
@@ -73,6 +87,7 @@ export function Agenda({ agenda, opciones, estudio, horas, direccion, sinPagar, 
           <section className="por-dia" aria-labelledby="t-dia">
             <h2 id="t-dia">{diaSemana(dia[0])} {diaYMes(dia[0])}</h2>
             {sinPagar.includes(dia[0].slice(0, 7)) && !conLugar(dia[1]) && <p className="nota">Las clases de tu plan de {escribir(dia[0], { month: "long" })} se habilitan cuando esté pago ese mes.</p>}
+            {motivo && <p className="nota">{motivo}</p>}
             <ul className="lista-camas">
               {dia[1].map((c) => {
                 const o = puede.get(c.clase);

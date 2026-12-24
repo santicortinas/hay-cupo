@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { cambiarProfe, cancelarClase, cargarFalta, quitarFalta, quitarRecuperacion, reabrirClase } from "@/lib/acciones";
-import { fecha, diaSemana, diaYMes, comoEsta, enlaceCancelada, type Clase, type Falta, type Profe } from "@/lib/formato";
+import { fecha, diaSemana, diaYMes, comoEsta, enlaceCancelada, SEMANAS, type Clase, type Falta, type Profe } from "@/lib/formato";
 import { Motivo } from "./Motivo";
 import { Accion } from "./Accion";
 import { BuscarLugar } from "./BuscarLugar";
@@ -75,9 +75,10 @@ function Avisales({ clase }: { clase: Clase }) {
             <span className="quien">
               <strong>{a.nombre}</strong>
               {!a.telefono && <small>Sin teléfono cargado</small>}
+              {a.pierde && <small>No la recupera</small>}
             </span>
             {a.telefono && (
-              <a className="boton suave" href={enlaceCancelada(a.telefono, a.nombre, clase)} target="_blank" rel="noopener noreferrer" onClick={() => setEscritas([...escritas, a.id])}>
+              <a className="boton suave" href={enlaceCancelada(a.telefono, a.nombre, clase, a.pierde)} target="_blank" rel="noopener noreferrer" onClick={() => setEscritas([...escritas, a.id])}>
                 {escritas.includes(a.id) ? "Escribirle de nuevo" : "Escribirle"}<span className="oculto"> a {a.nombre} por WhatsApp</span>
               </a>
             )}
@@ -117,7 +118,7 @@ function Contenido({ clase, duena, profes, inicial }: { clase: Clase; duena: boo
                 {k.estado === "suelta" && <small>Usa una clase suelta</small>}
                 {duena && k.estado === "fija" && <small>Turno fijo</small>}
                 {libre && k.falta && <small>Falta {k.falta}</small>}
-                {libre && k.fijo !== undefined && <small>{k.fijo ? "Sin alumna fija: la podés dar todas las semanas" : "Solo ese día: tiene alumna fija"}</small>}
+                {libre && k.fijo !== undefined && <small>{k.fijo ? `Sin alumna fija: la podés dar ${k.mitad ? `la ${SEMANAS[k.mitad]}` : "todas las semanas"}` : "Solo ese día: tiene alumna fija"}</small>}
               </span>
             </>
           );

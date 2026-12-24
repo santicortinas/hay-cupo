@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ViewTransition } from "react";
 import { Calendario } from "@/componentes/Calendario";
+import { Pasar, VistasTurnos } from "@/componentes/Pasar";
 import { leerAlumnas, leerHorarios, leerMes, leerProfes } from "@/lib/consultas";
 import { fecha, quedaLibre } from "@/lib/formato";
 import { exigirDuena } from "@/lib/ingreso";
@@ -23,7 +24,10 @@ export default async function PaginaCalendario({ searchParams }: PageProps<"/pan
       <div className="pagina-calendario">
         <header className="titulo con-acciones">
           <div>
-            <h1>{nombre[0].toUpperCase() + nombre.slice(1)}</h1>
+            <div className="con-flechas">
+              <h1>{nombre[0].toUpperCase() + nombre.slice(1)}</h1>
+              <Pasar que="Cambiar de mes" antes={n ? { a: "/panel/calendario", texto: "Este mes" } : undefined} despues={n ? undefined : { a: "?mes=1", texto: "Mes que viene" }} />
+            </div>
             <p>
               {quedan.length === 0 ? "No quedan turnos fijos libres." : (
                 <>
@@ -34,10 +38,7 @@ export default async function PaginaCalendario({ searchParams }: PageProps<"/pan
               )}
             </p>
           </div>
-          <nav aria-label="Cambiar de mes">
-            <Link className="boton suave" href="/panel/turnos">Ver la lista</Link>
-            <Link className="boton suave" href={n ? "/panel/calendario" : "?mes=1"}>{n ? "Este mes" : "Mes que viene"}</Link>
-          </nav>
+          <VistasTurnos />
         </header>
         {horarios.length ? (
           <Calendario key={mes} hoy={hoy} mes={mes} clases={clases} horarios={horarios} alumnas={alumnas} profes={profes} />

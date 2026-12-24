@@ -36,7 +36,11 @@ test("se entra con un botón como dueña o como profe, y avisa que es una demo",
 test("en la demo no se cambian contraseñas, profes, página ni logo", async ({ page }) => {
   await entrar(page, "dueña");
   await page.goto("/panel/cuenta");
-  await expect(page.getByRole("heading", { name: "Cambiar contraseña" })).toHaveCount(0);
+  await page.locator(".ajuste", { hasText: "Cambiar contraseña" }).click();
+  await page.getByLabel(/actual/).fill("una-clave-cualquiera");
+  await page.getByLabel(/nueva/).first().fill("otra-clave-cualquiera");
+  await page.getByRole("button", { name: "Cambiar contraseña" }).click();
+  await expect(page.getByText("En la demo no se puede cambiar", { exact: false })).toBeVisible();
   await page.goto("/panel/pagina");
   await page.getByRole("region", { name: "Datos de la página" }).locator(".ajuste").click();
   await page.getByLabel("Descripción").fill("Texto de una visita");

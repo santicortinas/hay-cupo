@@ -3,13 +3,14 @@ import { Accion } from "@/componentes/Accion";
 import { AvisosCelular, PonerEnInicio } from "@/componentes/AvisosCelular";
 import { CambiarClave } from "@/componentes/CambiarClave";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
+import { PedirPausa } from "@/componentes/PedirPausa";
 import { Salir } from "@/componentes/Salir";
 import { Tema } from "@/componentes/Tema";
-import { guardarTelefono, pedirBaja } from "@/lib/acciones-alumna";
+import { guardarTelefono, opinar, pedirBaja } from "@/lib/acciones-alumna";
 import { leerEstudio, leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
 import { CLAVE_AVISOS } from "@/lib/avisos";
 import { DEMO } from "@/lib/demo";
-import { mapa } from "@/lib/formato";
+import { diaSemana, diaYMes, mapa, PUNTAJES } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Mi perfil", robots: { index: false } };
 
@@ -34,6 +35,34 @@ export default async function MiPerfil() {
   const [marca, estudio] = await Promise.all([leerMarca(), leerEstudio()]);
   return (
     <PantallaAlumna p={progreso} titulo="Mi perfil">
+      {estudio?.opinar && (
+        <details className="tarjeta-ajustes opinar" key={estudio.opinar.lugar}>
+          <summary className="ajuste">
+            <span className="quien">
+              <strong>¿Cómo estuvo tu última clase?</strong>
+              <small>{`${diaSemana(estudio.opinar.fecha)} ${diaYMes(estudio.opinar.fecha)}`}, con {estudio.opinar.profe}</small>
+            </span>
+          </summary>
+          <div className="ajuste-abierto">
+            <Accion accion={opinar} ocultos={{ lugar: estudio.opinar.lugar }} boton="Mandar opinión">
+              <fieldset className="grupo">
+                <legend>La clase fue</legend>
+                {PUNTAJES.map((nombre, i) => (
+                  <label key={nombre} className="opcion">
+                    <input type="radio" name="puntaje" value={i + 1} required />
+                    {nombre}
+                  </label>
+                ))}
+              </fieldset>
+              <label>
+                ¿Querés contar algo más? (opcional)
+                <textarea name="texto" maxLength={300} rows={3} />
+                <small>La lee solo la dueña, con tu nombre. No escribas datos de salud.</small>
+              </label>
+            </Accion>
+          </div>
+        </details>
+      )}
       <section className="seccion" aria-labelledby="t-datos">
         <h2 id="t-datos">Tus datos</h2>
         <div className="tarjeta-ajustes">
@@ -74,6 +103,26 @@ export default async function MiPerfil() {
           </div>
         </section>
       )}
+      {estudio?.invitar && (
+        <section className="seccion" aria-labelledby="t-invitar">
+          <h2 id="t-invitar">Invitá a una amiga</h2>
+          <p>Mandale la página de tu estudio para que pida su clase de prueba.</p>
+          <a className="boton suave" target="_blank" rel="noopener noreferrer"
+            href={`https://wa.me/?text=${encodeURIComponent(`Hola! Voy a ${p.estudio} y podés venir a una clase de prueba. Mirá los horarios acá: ${process.env.BETTER_AUTH_URL}/${estudio.invitar}`)}`}>
+            Invitar por WhatsApp
+          </a>
+        </section>
+      )}
+      {marca?.whatsapp && !p.pausa && !p.baja && (
+        <section className="seccion" aria-labelledby="t-pausa">
+          <h2 id="t-pausa">Me voy unos días</h2>
+          <div className="tarjeta-ajustes">
+            <Ajuste titulo="Pedir una pausa" detalle="Por un viaje o vacaciones, sin perder tu lugar">
+              <PedirPausa whatsapp={marca.whatsapp} nombre={p.nombre} hoy={progreso.hoy} />
+            </Ajuste>
+          </div>
+        </section>
+      )}
       <section className="seccion" aria-labelledby="t-cuenta">
         <h2 id="t-cuenta">Tu cuenta</h2>
         <div className="botones">
@@ -81,7 +130,7 @@ export default async function MiPerfil() {
           {!p.baja && (
             <Accion accion={pedirBaja} ocultos={{ pedir: "si" }} boton="Quiero dejar el estudio" confirmar="Sí, pedir la baja">
               <p>Le avisamos a tu estudio y ellos la confirman. Hasta entonces seguís teniendo tu lugar y tu cuota.</p>
-              <p>Si es por un tiempo, pediles una pausa.</p>
+              <p>Si es por un tiempo, no hace falta: {marca?.whatsapp ? "más arriba, en «Me voy unos días», pedís una pausa." : "pediles una pausa."}</p>
             </Accion>
           )}
         </div>

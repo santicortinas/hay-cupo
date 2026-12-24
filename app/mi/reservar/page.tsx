@@ -43,7 +43,7 @@ export default async function PaginaReservar({ searchParams }: PageProps<"/mi/re
             {p.plan && !libre && (
               <p>
                 Tu plan es de {p.plan.clases === 1 ? "1 clase" : `${p.plan.clases} clases`} por mes. Este mes {p.plan.usadas === 0 ? "no usaste ninguna" : `usaste o reservaste ${p.plan.usadas}`}
-                {p.plan.proximo > 0 && `, y del próximo reservaste ${p.plan.proximo}`}. Las que no uses no pasan al mes siguiente.
+                {p.plan.proximo > 0 && `, y del próximo reservaste ${p.plan.proximo}`}.
               </p>
             )}
             {p.plan && !p.impago?.vencida && !p.impago?.este && p.impago?.proximo && <p className="nota">Las clases del mes que viene se habilitan cuando pagues ese mes.</p>}
@@ -53,21 +53,27 @@ export default async function PaginaReservar({ searchParams }: PageProps<"/mi/re
                 <p>
                   <strong>{n === 1 ? "Tenés 1 clase para recuperar, hasta" : `Tenés ${n} clases para recuperar. La primera vence`} el {diaYMes(p.recuperar[0])}.</strong>
                 </p>
-                <p className="nota">Podés recuperar hasta {p.max} por mes. Este mes {p.recuperadas === 0 ? "todavía no usaste ninguna" : `ya usaste o reservaste ${p.recuperadas}`}. No cuentan las de clases que canceló el estudio.</p>
               </>
             )}
             {s > 0 && (
               <p>
                 <strong>Te {s === 1 ? "queda" : "quedan"} {enSueltas(s)}, {s === 1 ? "hasta" : "y la primera vence"} el {diaYMes(p.sueltas[0])}.</strong>
-                {(p.plan || n > 0) && " Se usan al final, después de lo demás."}
               </p>
             )}
-            {!p.plan && n + s === 0 && !falta.length && (sinPlan ? <p>Todavía no tenés un plan. <Link href="/mi/plan">Pedilo en Mi plan</Link>. Mientras tanto, podés mirar los horarios.</p> : <p>Ahora no tenés clases para reservar, pero podés mirar los horarios. Si avisás con {horas} o más que no podés ir a una, la recuperás acá.</p>)}
+            {(n > 0 || (p.plan && !libre)) && (
+              <details className="plegable">
+                <summary>Cómo se usan</summary>
+                {n > 0 && <p>Podés recuperar hasta {p.max} por mes. Este mes {p.recuperadas === 0 ? "todavía no usaste ninguna" : `ya usaste o reservaste ${p.recuperadas}`}. No cuentan las de clases que canceló el estudio.</p>}
+                {p.plan && !libre && <p>Las clases de tu plan que no uses no pasan al mes siguiente.</p>}
+                {s > 0 && <p>Las clases sueltas se usan al final, después de lo demás.</p>}
+              </details>
+            )}
+            {!p.plan && n + s === 0 && !falta.length && <p>Ahora no tenés clases para reservar. {progreso.vePlan ? <>Pedí un plan o clases sueltas en <Link href="/mi/plan">Mi plan</Link>.</> : "Para sumar clases, hablá con tu estudio."}{!sinPlan && ` Si avisás con ${horas} o más que no podés ir a una, la recuperás acá.`} Mientras tanto, podés mirar los horarios.</p>}
           </>
         )}
       </div>
       {agenda?.length && estudio ? (
-        <Agenda agenda={agenda} opciones={p.opciones} estudio={estudio} horas={p.horas} direccion={marca?.direccion} sinPagar={p.plan && !i?.vencida ? meses : []} repetir={repetir} />
+        <Agenda agenda={agenda} opciones={p.opciones} estudio={estudio} horas={p.horas} direccion={marca?.direccion} sinPagar={p.plan && !i?.vencida ? meses : []} plan={p.frenada || p.pausa || i?.vencida || n + s > 0 ? null : p.plan} hoy={progreso.hoy} repetir={repetir} />
       ) : (
         <p>Tu estudio todavía no cargó horarios.</p>
       )}

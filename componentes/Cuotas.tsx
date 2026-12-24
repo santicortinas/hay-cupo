@@ -15,14 +15,14 @@ function estado(q: Cuota) {
   return q.pagado < q.monto ? `Debe ${pesos(q.monto - q.pagado)}` : `Pagó ${pesos(q.monto)}`;
 }
 
-function Datos({ q, hoy, siguiente, alPagar }: { q: Cuota; hoy: string; /** En computadora, a quién se pasa después de cobrar. */ siguiente?: string; alPagar?: () => void }) {
+function Datos({ q, hoy, alias, siguiente, alPagar }: { q: Cuota; hoy: string; alias: string | null; /** En computadora, a quién se pasa después de cobrar. */ siguiente?: string; alPagar?: () => void }) {
   const debe = q.monto - q.pagado;
   return (
     <div className="acciones-clase">
       {q.plan && !q.suelta && <p>Plan: {q.plan}</p>}
       {debe > 0 &&
         (q.telefono ? (
-          <a className="boton suave" href={enlaceRecordatorio(q.telefono, q)} target="_blank" rel="noopener noreferrer" onClick={() => void marcarRecordada(q.id).catch(() => {})}>
+          <a className="boton suave" href={enlaceRecordatorio(q.telefono, [q], alias)} target="_blank" rel="noopener noreferrer" onClick={() => void marcarRecordada(q.id).catch(() => {})}>
             {q.recordada ? "Recordarle de nuevo por WhatsApp" : "Recordarle por WhatsApp"}
           </a>
         ) : (
@@ -92,7 +92,7 @@ function Datos({ q, hoy, siguiente, alPagar }: { q: Cuota; hoy: string; /** En c
       )}
       {!q.anulada && <details className="plegable">
         <summary>{q.suelta ? "Cambiar el monto" : "Cambiar el monto de esta cuota"}</summary>
-        <Accion key={`monto-${q.monto}`} accion={cambiarCuota} ocultos={{ cuota: q.id }} boton="Guardar monto">
+        <Accion key={`monto-${q.monto}`} accion={cambiarCuota} ocultos={{ cuota: q.id, antes: String(q.monto) }} boton="Guardar monto">
           <p>{q.suelta ? "Cambia solo esta venta." : "Cambia solo este mes."} Con 0, no la paga.</p>
           <label>
             Monto
@@ -136,9 +136,9 @@ const Titulo = ({ q }: { q: Cuota }) => (
   </>
 );
 
-type Lista = { titulo: string; cuotas: Cuota[]; hoy: string; conMes?: boolean; plegadas?: boolean; /** La cuota que se abre sola. */ abrir?: string; /** En computadora: cuál se ve al costado, y cómo elegir otra. */ cual?: string; elegir?: (id: string) => void };
+type Lista = { titulo: string; cuotas: Cuota[]; hoy: string; alias: string | null; conMes?: boolean; plegadas?: boolean; /** La cuota que se abre sola. */ abrir?: string; /** En computadora: cuál se ve al costado, y cómo elegir otra. */ cual?: string; elegir?: (id: string) => void };
 
-function Lista({ titulo, cuotas, hoy, conMes, plegadas, abrir, cual, elegir }: Lista) {
+function Lista({ titulo, cuotas, hoy, alias, conMes, plegadas, abrir, cual, elegir }: Lista) {
   if (!cuotas.length) return null;
   // Si a todas les venció el mismo día, se dice una vez arriba.
   const vencio = cuotas.length > 1 && cuotas.every((q) => q.vencida && q.vence === cuotas[0].vence) ? cuotas[0].vence : null;
@@ -170,7 +170,7 @@ function Lista({ titulo, cuotas, hoy, conMes, plegadas, abrir, cual, elegir }: L
                   {fila}
                 </button>
               ) : (
-                <Detalle id={`cuota-${q.id}`} titulo={q.nombre} subtitulo={<Titulo q={q} />} perezoso yaAbierto={q.id === abrir} className="fila" contenido={<Datos q={q} hoy={hoy} />}>
+                <Detalle id={`cuota-${q.id}`} titulo={q.nombre} subtitulo={<Titulo q={q} />} perezoso yaAbierto={q.id === abrir} className="fila" contenido={<Datos q={q} hoy={hoy} alias={alias} />}>
                   {fila}
                 </Detalle>
               )}
@@ -195,6 +195,39 @@ function Lista({ titulo, cuotas, hoy, conMes, plegadas, abrir, cual, elegir }: L
   );
 }
 
+/** Una por una, sin entrar a cada cuota. Si debe más de una, va todo en el mismo mensaje. */
+function RecordarTodas({ cuotas, alias }: { cuotas: Cuota[]; alias: string | null }) {
+  const quienes = [...Map.groupBy(cuotas, (q) => q.alumna).values()];
+  if (quienes.length < 2) return null;
+  return (
+    <Detalle id="recordar-todas" titulo="Recordarles a todas" subtitulo="Tocá una por una: se abre WhatsApp con el mensaje escrito." perezoso className="boton suave" contenido={
+      <ul className="lista-camas">
+        {quienes.map((suyas) => {
+          const [q] = suyas;
+          const ultima = suyas.map((x) => x.recordada ?? "").sort()[0];
+          return (
+            <li key={q.alumna}>
+              <span className="quien">
+                <strong>{q.nombre}</strong>
+                <small>Debe {pesos(suyas.reduce((s, x) => s + x.monto - x.pagado, 0))}{ultima && `. Recordada el ${diaYMes(ultima)}`}</small>
+                {!q.telefono && <small>Sin teléfono cargado</small>}
+              </span>
+              {q.telefono && (
+                <a className="boton suave" href={enlaceRecordatorio(q.telefono, suyas, alias)} target="_blank" rel="noopener noreferrer"
+                  onClick={() => suyas.forEach((x) => void marcarRecordada(x.id).catch(() => {}))}>
+                  {ultima ? "Recordarle de nuevo" : "Recordarle"}<span className="oculto"> a {q.nombre} por WhatsApp</span>
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    }>
+      Recordarles a todas
+    </Detalle>
+  );
+}
+
 const ANCHA = "(min-width: 1100px)";
 const alCambiar = (f: () => void) => {
   const m = matchMedia(ANCHA);
@@ -203,13 +236,15 @@ const alCambiar = (f: () => void) => {
 };
 
 /** En el celular cada cuota se abre en una ventana. En computadora se cobra al costado, y al cargar un pago se pasa a la que sigue. */
-export function Cuotas({ anteriores, deben, alDia, hoy, abrir }: { anteriores: Cuota[]; deben: Cuota[]; alDia: Cuota[]; hoy: string; abrir?: string }) {
+export function Cuotas({ anteriores, deben, alDia, hoy, alias, abrir }: { alias: string | null; anteriores: Cuota[]; deben: Cuota[]; alDia: Cuota[]; hoy: string; abrir?: string }) {
   // null: todavía no se sabe. Sin esto, llegar desde una ficha abriría la ventana también en computadora.
   const ancha = useSyncExternalStore<boolean | null>(alCambiar, () => matchMedia(ANCHA).matches, () => null);
   const [cual, setCual] = useState(abrir);
   const titulo = useRef<HTMLHeadingElement>(null);
   const orden = [...anteriores, ...deben];
   const q = [...orden, ...alDia].find((x) => x.id === cual) ?? orden[0] ?? alDia[0];
+  // La elegida queda fija: si la lista cambia de orden, el cobro no salta a otra alumna.
+  if (q && cual !== q.id) setCual(q.id);
   if (!q) return null;
   const elegir = (id: string) => {
     setCual(id);
@@ -218,10 +253,11 @@ export function Cuotas({ anteriores, deben, alDia, hoy, abrir }: { anteriores: C
   };
   const debe = q.pagado < q.monto;
   const sigue = debe ? (orden[orden.indexOf(q) + 1] ?? (orden[0] === q ? undefined : orden[0])) : undefined;
-  const comun = { hoy, ...(ancha ? { cual: q.id, elegir } : { abrir: ancha === false ? abrir : undefined }) };
+  const comun = { hoy, alias, ...(ancha ? { cual: q.id, elegir } : { abrir: ancha === false ? abrir : undefined }) };
   return (
     <div className="cobros" key={String(ancha)}>
       <div>
+        <RecordarTodas cuotas={orden} alias={alias} />
         <Lista titulo="Deben de meses anteriores" cuotas={anteriores} conMes {...comun} />
         <Lista titulo="Deben" cuotas={deben} {...comun} />
         <Lista titulo="Al día" cuotas={alDia} plegadas={orden.length > 0} {...comun} />
@@ -230,7 +266,7 @@ export function Cuotas({ anteriores, deben, alDia, hoy, abrir }: { anteriores: C
         <section className="cobro" aria-labelledby="t-cobro" onKeyDown={(e) => e.key === "Escape" && document.getElementById(`fila-${q.id}`)?.focus()}>
           <h2 id="t-cobro" ref={titulo} tabIndex={-1}>{q.nombre}</h2>
           <p><Titulo q={q} /></p>
-          <Datos key={q.id} q={q} hoy={hoy} siguiente={sigue?.nombre} alPagar={sigue && (() => elegir(sigue.id))} />
+          <Datos key={q.id} q={q} hoy={hoy} alias={alias} siguiente={sigue?.nombre} alPagar={sigue && (() => elegir(sigue.id))} />
         </section>
       )}
     </div>

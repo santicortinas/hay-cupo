@@ -65,7 +65,7 @@ export function BuscarLugar({ recuperacion }: { recuperacion: string }) {
                 onHecho={(r) => {
                   setError(r.error ?? "");
                   // Otra persona pudo ocupar la cama: se vuelven a pedir los lugares.
-                  if (r.error) setIntento((n) => n + 1);
+                  if (r.error || r.viejo) setIntento((n) => n + 1);
                 }}
               />
             </li>

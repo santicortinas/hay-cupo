@@ -114,7 +114,7 @@ test.describe("reglas", () => {
     ];
     for (const [que, id, bien, vieja] of casos) {
       expect(await uno("select sin_cambios($1, $2, $3)", [que, id, bien]), que).toBe(true);
-      await falla("select sin_cambios($1, $2, $3)", [que, id, vieja], /cambió en otra pantalla/);
+      await falla("select sin_cambios($1, $2, $3)", [que, id, vieja], que === "sueltas" ? /Fijate si ya está antes de venderla/ : /cambió en otra pantalla/);
     }
   });
 

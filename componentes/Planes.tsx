@@ -81,22 +81,44 @@ function Fila({ t, p }: { t: (typeof TIPOS)[number]; p: PlanEstudio }) {
 }
 
 export function Planes({ planes }: { planes: PlanEstudio[] }) {
-  return TIPOS.map((t) => {
-    const suyos = planes.filter((p) => tipoDe(p) === t.tipo);
-    return (
-      <section key={t.tipo} className="seccion" aria-label={t.titulo}>
-        <h2>{t.titulo}</h2>
-        <p className="nota">{t.que}</p>
-        {suyos.length > 0 && <ul className="planes">{suyos.map((p) => <Fila key={p.id} t={t} p={p} />)}</ul>}
-        {(t.tipo !== "libre" || !suyos.length) && (
-          <details className="plegable">
-            <summary className="boton suave">Agregar<span className="oculto"> {t.titulo.toLowerCase()}</span></summary>
-            <Accion key={suyos.length} accion={guardarPlan} ocultos={{ tipo: t.tipo }} boton="Agregar plan" limpiar>
-              <Campos t={t} />
-            </Accion>
-          </details>
-        )}
-      </section>
-    );
-  });
+  const usados = TIPOS.filter((t) => planes.some((p) => tipoDe(p) === t.tipo));
+  const otros = TIPOS.filter((t) => !usados.includes(t));
+  return (
+    <div className="columnas">
+        {usados.map((t) => {
+          const suyos = planes.filter((p) => tipoDe(p) === t.tipo);
+          return (
+            <section key={t.tipo} className="seccion tipo-plan" aria-label={t.titulo}>
+              <h2>{t.titulo}</h2>
+              {t.tipo !== "libre" && <Agregar key={suyos.length} t={t} />}
+              <p className="nota">{t.que}</p>
+              <ul className="planes">{suyos.map((p) => <Fila key={p.id} t={t} p={p} />)}</ul>
+            </section>
+          );
+        })}
+      {otros.length > 0 && (
+        <section className="seccion" aria-labelledby="t-otros">
+          <h2 id="t-otros">{usados.length ? "Otros tipos que podés ofrecer" : "Qué planes podés ofrecer"}</h2>
+          {otros.map((t) => (
+            <section key={t.tipo} className="tipo-plan sin-usar" aria-label={t.titulo}>
+              <h3>{t.titulo}</h3>
+              <Agregar t={t} />
+              <p className="nota">{t.que}</p>
+            </section>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Agregar({ t }: { t: (typeof TIPOS)[number] }) {
+  return (
+    <details className="plegable">
+      <summary className="boton suave">Agregar<span className="oculto"> {t.titulo.toLowerCase()}</span></summary>
+      <Accion accion={guardarPlan} ocultos={{ tipo: t.tipo }} boton="Agregar plan" limpiar>
+        <Campos t={t} />
+      </Accion>
+    </details>
+  );
 }

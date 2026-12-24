@@ -224,7 +224,7 @@ test("la dueña publica una novedad y la alumna usa Inicio, Reservar y Perfil", 
   await db.query(`with c as (insert into clases (estudio_id, horario_id, inicio, profe_id, cupo) select h.estudio_id, h.id, now() - interval '2 hours', h.profe_id, 6
     from horarios h join miembros m on m.id = h.profe_id and m.nombre = 'Belén' limit 1 returning *)
     insert into lugares (estudio_id, clase_id, alumna_id, cama, tipo) select c.estudio_id, c.id, a.id, 1, 'fija' from c join alumnas a on a.nombre = 'Flor A.' and a.estudio_id = c.estudio_id`);
-  await ella.goto("/mi");
+  await ella.goto("/mi/perfil");
   await ella.locator("summary", { hasText: "¿Cómo estuvo tu última clase?" }).click();
   await ella.getByLabel("Muy buena").check();
   await ella.getByLabel(/contar algo más/).fill("Me gustó");

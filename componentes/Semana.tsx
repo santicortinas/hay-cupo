@@ -1,11 +1,18 @@
 "use client";
 import { startTransition, useState, ViewTransition } from "react";
-import { claseCama, comoEsta, diaSemana, fecha, libres, textoLibres, type Clase, type Profe } from "@/lib/formato";
+import { claseCama, comoEsta, diaSemana, diaYMes, fecha, libres, textoLibres, type Clase, type Profe } from "@/lib/formato";
+import { Copiar } from "./Copiar";
 import { VerClase } from "./VerClase";
 
 export function Semana({ dias, hoy, clases, duena, profes }: { dias: string[]; hoy: string; clases: Clase[]; duena: boolean; profes?: Profe[] }) {
   const [elegido, setElegido] = useState(dias.includes(hoy) ? hoy : dias[0]);
   const horas = [...new Set(clases.map((c) => c.hora))].sort();
+  const lista = new Intl.ListFormat("es");
+  // Para pegar en WhatsApp: qué día y a qué hora hay lugar, sin nombres.
+  const conLugar = dias.flatMap((d) => {
+    const suyas = clases.filter((c) => c.fecha === d && libres(c) > 0).map((c) => c.hora);
+    return suyas.length ? [`${diaSemana(d)} ${diaYMes(d)}: ${lista.format(suyas)}`] : [];
+  });
   return (
     <>
       <div className="dias" role="group" aria-label="Elegir día">
@@ -89,6 +96,7 @@ export function Semana({ dias, hoy, clases, duena, profes }: { dias: string[]; h
         <li><i className="libre" /> {duena ? "Libre para dar fijo" : "Libre"}</li>
         {duena && <li><i className="libre solo-hoy" /> Libre solo ese día</li>}
       </ul>
+      {duena && conLugar.length > 0 && <Copiar texto={["Lugares libres:", ...conLugar].join("\n")}>Copiar los lugares libres de la semana</Copiar>}
     </>
   );
 }

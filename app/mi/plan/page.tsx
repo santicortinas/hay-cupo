@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Copiar } from "@/componentes/Copiar";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { leerMarca, leerPanel, leerPlan, leerProgreso } from "@/lib/alumna";
-import { diaYMes, enDias, fecha, LIBRE, pesos } from "@/lib/formato";
+import { diaYMes, enDias, escribirle, fecha, LIBRE, pesos } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Mi plan", robots: { index: false } };
 
@@ -30,6 +30,14 @@ export default async function MiPlan() {
   const whatsapp = (await leerMarca())?.whatsapp;
   const conPlan = plan.planes.some((x) => x.suyo);
   const cambio = whatsapp && `https://wa.me/${whatsapp.slice(1)}?text=${encodeURIComponent(`Hola! Soy ${p.nombre.replace(/\.$/, "")}. ${conPlan ? "Quiero cambiar de plan" : "Quiero elegir un plan"}.`)}`;
+  const nombre = p.nombre.replace(/\.$/, "");
+  const lasQueDebe = debe.map((q) => (q.suelta ? q.plan! : `la cuota de ${fecha(q.mes, { month: "long" })}`));
+  const yaPague = whatsapp && debe.length > 0 && escribirle(whatsapp, `Soy ${nombre}. Ya pagué ${new Intl.ListFormat("es").format(lasQueDebe)}: ${pesos(debe.reduce((s, q) => s + q.monto - q.pagado, 0))}. Te mando el comprobante.`);
+  // Le piden pagar un mes que el estudio todavía no creó: sin esto dice que está al día.
+  const [anio, este] = p.hoy.split("-").map(Number);
+  const sinCrear = panel?.impago
+    ? [panel.impago.este && `${p.hoy.slice(0, 7)}-01`, panel.impago.proximo && new Date(Date.UTC(anio, este, 1)).toISOString().slice(0, 10)].filter((m): m is string => !!m && !plan.cuotas.some((q) => !q.suelta && q.mes === m))
+    : [];
   return (
     <PantallaAlumna p={p} titulo="Mi plan">
       {quedan.length > 0 && (
@@ -59,6 +67,7 @@ export default async function MiPlan() {
             {plan.cuotas.length ? "No tenés cuotas para pagar." : conPlan ? "Cuando tu estudio cree la del mes, la ves acá." : "Todavía no tenés un plan."}
           </p>
         )}
+        {sinCrear.map((m) => <p key={m}>La cuota de {fecha(m, { month: "long" })} todavía no está. Cuando tu estudio la cree, la ves acá.</p>)}
         {plan.alias && (
           <div className="alias">
             <span>
@@ -67,6 +76,12 @@ export default async function MiPlan() {
             </span>
             <Copiar texto={plan.alias} />
           </div>
+        )}
+        {yaPague && (
+          <>
+            <a className="boton" href={yaPague} target="_blank" rel="noopener noreferrer">Avisar que ya pagué</a>
+            <p className="nota">Se abre WhatsApp con el mensaje escrito. Cuando tu estudio cargue el pago, te llega un aviso.</p>
+          </>
         )}
       </section>
       {plan.planes.length > 0 && (

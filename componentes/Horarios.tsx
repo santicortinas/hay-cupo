@@ -1,7 +1,7 @@
 "use client";
 import { Fragment, useState } from "react";
 import { cambiarHorario, crearHorario, ponerFija, sacarFija, terminarHorario } from "@/lib/acciones";
-import { DIAS, quedaLibre, SEMANAS, type Alumna, type Horario, type Profe } from "@/lib/formato";
+import { arranque, DIAS, losDias, quedaLibre, SEMANAS, type Alumna, type Horario, type Profe, type Semanas } from "@/lib/formato";
 import { Accion } from "./Accion";
 import { Avisos } from "./Avisos";
 
@@ -33,6 +33,37 @@ export const CuandoViene = ({ hay = ["", "1", "2"], ...p }: { /** Las opciones q
     </select>
   </label>
 );
+
+/** Antes de confirmar: desde cuándo tiene su cama, y qué días la clase ya está completa. */
+export function ComoArranca({ h, semanas, alumna }: { h: Horario; semanas: string; alumna?: Alumna }) {
+  const { arranca, llenas } = arranque(h, (Number(semanas) || null) as Semanas | null, alumna);
+  return (
+    <>
+      {arranca && <p>Arranca {losDias([arranca])}.</p>}
+      {llenas.length > 0 && (
+        <p>Sin lugar {losDias(llenas)}: la clase ya está completa. {llenas.length === 1 ? "Le va a quedar una clase para acomodarla" : `Le van a quedar ${llenas.length} clases para acomodarlas`} en otro horario.</p>
+      )}
+    </>
+  );
+}
+
+function DejarFija({ h, cama, libre, alumnas }: { h: Horario; cama: number; libre: Semanas | 0; alumnas: Alumna[] }) {
+  const [quien, setQuien] = useState("");
+  const [semanas, setSemanas] = useState(libre ? String(libre) : "");
+  return (
+    <Accion accion={ponerFija} ocultos={{ horario: h.id, cama: String(cama), ...(libre ? { semanas: String(libre) } : {}) }} boton="Dejar como fija">
+      <label>
+        Alumna fija en la cama {cama}{libre ? `, ${SEMANAS[libre]}` : ""}
+        <select name="alumna" required value={quien} onChange={(e) => setQuien(e.target.value)}>
+          <option value="" disabled>Elegí una alumna</option>
+          {alumnas.filter((a) => !a.horarios.some((x) => x.id === h.id)).map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+        </select>
+      </label>
+      {libre === 0 && <CuandoViene value={semanas} onChange={(e) => setSemanas(e.target.value)} />}
+      {quien && <ComoArranca h={h} semanas={semanas} alumna={alumnas.find((a) => a.id === quien)} />}
+    </Accion>
+  );
+}
 
 export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; alumnas: Alumna[]; profes: Profe[] }) {
   const [elegida, setElegida] = useState<{ horario: string; cama: number } | null>(null);
@@ -117,6 +148,8 @@ export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; a
                           aria-pressed={cama === j + 1}
                           onClick={() => setElegida(cama === j + 1 ? null : { horario: h.id, cama: j + 1 })}
                         >
+                          <i className="reformer" aria-hidden="true" />
+                          <span className="de-quien">
                           {k.length === 0 && <strong>Libre</strong>}
                           {k.map((f) => (
                             <span key={f.alumnaId}>
@@ -127,6 +160,7 @@ export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; a
                           ))}
                           {queda(k) && <small className="queda">Libre {queda(k)}</small>}
                           <span className="oculto">, cama {j + 1}, {h.hora}</span>
+                          </span>
                         </button>
                       </li>
                     ))}
@@ -148,29 +182,7 @@ export function Horarios({ horarios, alumnas, profes }: { horarios: Horario[]; a
                         </Accion>
                       ))}
                       {libre !== null && (
-                        <Accion
-                          key={`${h.id}-${cama}-${libre}`}
-                          accion={ponerFija}
-                          ocultos={{ horario: h.id, cama: String(cama), ...(libre ? { semanas: String(libre) } : {}) }}
-                          boton="Dejar como fija"
-                        >
-                          <label>
-                            Alumna fija en la cama {cama}{libre ? `, ${SEMANAS[libre]}` : ""}
-                            <select name="alumna" required defaultValue="">
-                              <option value="" disabled>
-                                Elegí una alumna
-                              </option>
-                              {alumnas
-                                .filter((a) => !a.horarios.some((x) => x.id === h.id))
-                                .map((a) => (
-                                  <option key={a.id} value={a.id}>
-                                    {a.nombre}
-                                  </option>
-                                ))}
-                            </select>
-                          </label>
-                          {libre === 0 && <CuandoViene />}
-                        </Accion>
+                        <DejarFija key={`${h.id}-${cama}-${libre}`} h={h} cama={cama} libre={libre} alumnas={alumnas} />
                       )}
                     </div>
                   )}

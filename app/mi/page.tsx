@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { Fragment } from "react";
-import cama from "@/app/panel/hoy/cama.jpg";
+import { luzDe } from "@/componentes/Camas";
 import { Accion } from "@/componentes/Accion";
 import { DetalleClase } from "@/componentes/DetalleClase";
 import { Pestanas } from "@/componentes/Pestanas";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { Reservar } from "@/componentes/Reservar";
-import { avisarFalta, opinar, pedirBaja, volverAVenir } from "@/lib/acciones-alumna";
+import { avisarFalta, pedirBaja, volverAVenir } from "@/lib/acciones-alumna";
 import { leerEstudio, leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
-import { diaSemana, diaYMes, enSueltas, fecha, LIBRE, porPagar, PUNTAJES } from "@/lib/formato";
+import { DIAS, diaSemana, diaYMes, enSueltas, escribirle, fecha, LIBRE, porPagar, SEMANAS } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Inicio", robots: { index: false } };
 
@@ -30,6 +29,7 @@ export default async function MisClases() {
   const cuando = (c: { fecha: string; hora: string }) => `${diaSemana(c.fecha)} ${diaYMes(c.fecha)}, ${c.hora}`;
   const liberadas = p.opciones.filter((o) => o.alerta && o.libre);
   const horas = p.horas === 1 ? "1 hora" : `${p.horas} horas`;
+  const whatsapp = marca?.whatsapp;
   const n = p.recuperar.length;
   const s = p.sueltas.length;
   const libre = p.plan?.clases === LIBRE;
@@ -37,14 +37,16 @@ export default async function MisClases() {
   const dias = proxima && (Date.parse(proxima.fecha) - Date.parse(progreso.hoy)) / 86_400_000;
   const { anotadas, total } = progreso.mes;
   const sinReservar = p.plan ? Math.max(0, total - anotadas) : 0;
-  const nombres = { hecha: "Ya fuiste", anotada: "Te quedan", falta: p.plan ? "Usada sin ir" : "Faltaste o no vas" };
+  const nombres = { hecha: "Ya fuiste", anotada: "Por venir", falta: p.plan ? "Usada sin ir" : "Faltaste o no vas", cancelada: "La canceló tu estudio" };
   const esteMes = (f: string) => f.slice(0, 7) === progreso.hoy.slice(0, 7);
   // Congelada o en pausa no hay opciones: no se le promete lo que no puede hacer.
   const puedeEsteMes = p.opciones.some((o) => o.libre && esteMes(o.fecha));
   // Una por día, para que haya de dónde elegir. Las que se liberaron ya están arriba.
   const sugeridas = [...Map.groupBy(p.opciones.filter((o) => o.libre && !o.alerta), (o) => o.fecha).values()].slice(0, 3).map((g) => g[0]);
+  /** Si no hay un pago pendiente que frene lo que reserva para ese día. */
+  const pago = (f: string) => !p.impago?.vencida && !(p.plan && (esteMes(f) ? p.impago?.este : p.impago?.proximo));
   /** Si al devolver la clase de ese día le queda lugar en su plan. */
-  const puedeOtra = (f: string) => !p.frenada && !!p.plan && (esteMes(f) ? p.plan.usadas : p.plan.proximo) <= p.plan.clases;
+  const puedeOtra = (f: string) => pago(f) && !p.frenada && !!p.plan && (esteMes(f) ? p.plan.usadas : p.plan.proximo) <= p.plan.clases;
   // Con el lugar fijo no reserva: la cuota solo importa si tiene clases para usar.
   const falta = p.frenada || !(p.plan || p.recuperar.length || p.impago?.sueltas) ? [] : porPagar(p, progreso.hoy);
   const canceladas = p.clases.filter((c) => c.cancelada || c.falta);
@@ -65,12 +67,12 @@ export default async function MisClases() {
             ? !p.plan
               ? "La reservaste con tu plan anterior. Avisanos igual y hablá con tu estudio por esta clase."
               : `Estás a tiempo: la clase vuelve a tu plan${puedeOtra(c.fecha) ? " y podés reservar otra del mismo mes" : ""}.`
-            : `Falta menos de ${horas}, así que cuenta como usada. Igual avisá: otra puede usar tu lugar.`
+            : `${p.horas === 1 ? "Falta" : "Faltan"} menos de ${horas}, así que cuenta como usada. Igual avisá: otra puede usar tu lugar.`
           : c.aTiempo
           ? `Estás a tiempo: ${p.frenada ? "la clase te queda para recuperar, pero tus reservas están congeladas. Para usarla, hablá con tu estudio." : c.suelta ? "la clase vuelve a tus clases sueltas." : "vas a poder recuperar esta clase otro día."} Tu lugar queda libre para otra.`
-          : `Falta menos de ${horas}: perdés esta clase y se cobra igual. Avisá de todos modos, así otra puede usar tu lugar.`}
+          : `${p.horas === 1 ? "Falta" : "Faltan"} menos de ${horas}: perdés esta clase y se cobra igual. Avisá de todos modos, así otra puede usar tu lugar.`}
       </p>
-      {(!c.delPlan || p.plan) && <p>Si al final podés, tocá «Al final voy» mientras tu lugar siga libre.</p>}
+      {(!c.delPlan || p.plan) && (!(c.recupera || c.delPlan) || (c.delPlan ? pago(c.fecha) : !p.impago?.vencida)) && <p>Si al final podés, tocá «Al final voy» mientras tu lugar siga libre.</p>}
     </Accion>
   );
   /** En `nombrado`, el mes que ya se tituló más arriba: no se repite. */
@@ -89,9 +91,12 @@ export default async function MisClases() {
               <span className="estado">
                 {c.cancelada ? "La canceló tu estudio" : c.cubierta ? "Otra tiene tu lugar" : "Avisaste que no vas"}
                 <small>
-                  {c.cubierta && !c.cancelada ? "Ese día tu lugar ya estaba ocupado. Te dimos una clase para recuperar."
-                    : c.sinPerder === false ? "Fue tarde: la clase se pierde." : "No la perdés."}
-                  {c.falta && !c.cancelada && !c.cubierta && (c.puedeVolver ? " Tu lugar sigue libre." : " Si fue un error, escribile a tu estudio.")}
+                  {c.cubierta && !c.cancelada && c.puedeVolver ? "Te dimos una clase para recuperar."
+                    : c.cubierta && !c.cancelada ? "Ese día tu lugar ya estaba ocupado. Te dimos una clase para recuperar."
+                    : c.pierde ? "El estudio cierra ese día y no se recupera."
+                    : c.sinPerder === false && !c.cancelada ? "Fue tarde: la clase se pierde."
+                    : c.delPlan && c.falta && !p.plan ? "Era de tu plan anterior: hablalo con tu estudio." : "No la perdés."}
+                  {c.falta && !c.cancelada && (c.puedeVolver ? (c.cubierta ? " Ahora tu lugar se liberó." : " Tu lugar sigue libre.") : !c.cubierta && ` ${c.motivo ?? "Si fue un error, escribile a tu estudio."}`)}
                 </small>
                 {c.puedeVolver && <Accion accion={volverAVenir} ocultos={{ lugar: c.lugar }} boton={<>Al final voy<span className="oculto"> el {cuando(c)}</span></>} />}
               </span>
@@ -105,10 +110,20 @@ export default async function MisClases() {
   ));
   return (
     <PantallaAlumna p={progreso} titulo={`Hola, ${p.nombre.split(" ")[0]}`}>
+        {liberadas.map((o) => (
+          <section key={o.clase} className="liberada" aria-label="Se liberó un lugar">
+            <p>
+              <strong>Se liberó un lugar</strong>
+              {cuando(o)}, con {o.profe}
+            </p>
+            <Reservar o={o} />
+          </section>
+        ))}
         {proxima && (
           <section className="mi-proxima" aria-label="Tu próxima clase">
-            <Image src={cama} alt="" preload placeholder="blur" sizes="(min-width: 620px) 588px, 100vw" />
             <div className="cuando">
+              {/* Su cama, con la luz de esa hora. El carro avanza a medida que se acerca el día. */}
+              <span className="mi-cama" style={{ "--cerca": 1 - Math.min(dias!, 7) / 7, ...luzDe(proxima.hora) } as React.CSSProperties} aria-hidden="true"><i className="reformer" /></span>
               <p>Te esperamos {dias === 0 ? "hoy" : dias === 1 ? "mañana" : `el ${diaSemana(proxima.fecha).toLowerCase()} ${diaYMes(proxima.fecha)}`}</p>
               <strong>{proxima.hora}</strong>
               <p>Con {proxima.profe}{dias! > 1 && `, en ${dias} días`}{deQue(proxima)}</p>
@@ -148,7 +163,7 @@ export default async function MisClases() {
             {/* Qué es cada cuadrado. Solo los que están. */}
             <ul className="colores">
               {([
-                ...(["hecha", "anotada", "falta"] as const).map((e) => [e, nombres[e], progreso.dias.filter((d) => d.estado === e).length] as const),
+                ...(["hecha", "anotada", "falta", "cancelada"] as const).map((e) => [e, nombres[e], progreso.dias.filter((d) => d.estado === e).length] as const),
                 ["", "Sin reservar", sinReservar] as const,
               ]).filter(([, , n]) => n > 0).map(([estado, nombre, n]) => (
                 <li key={nombre} className={estado || undefined}>
@@ -157,7 +172,7 @@ export default async function MisClases() {
                 </li>
               ))}
             </ul>
-            {p.plan && !libre && (total <= anotadas || puedeEsteMes) && (
+            {p.plan && !libre && !p.impago?.este && !p.impago?.vencida && (total <= anotadas || puedeEsteMes) && (
               <p>{total <= anotadas ? "Ya reservaste todas." : `Podés reservar ${total - anotadas} más.`}</p>
             )}
           </section>
@@ -176,16 +191,12 @@ export default async function MisClases() {
         {p.frenada && (
           <p className="que-pasa">Tu estudio congeló tus reservas. Escribiles para resolverlo. Las clases que ya tenés siguen igual.</p>
         )}
-        {falta.map((t) => <p key={t} className="que-pasa">{t}</p>)}
-        {liberadas.map((o) => (
-          <section key={o.clase} className="liberada" aria-label="Se liberó un lugar">
-            <p>
-              <strong>Se liberó un lugar</strong>
-              {cuando(o)}, con {o.profe}
-            </p>
-            <Reservar o={o} />
-          </section>
-        ))}
+        {(falta.length > 0 || p.debeVencida) && (
+          <div className="que-pasa">
+            {falta.length > 0 ? falta.map((t) => <p key={t}>{t}</p>) : <p>Tenés una cuota vencida.</p>}
+            {progreso.vePlan && <Link className="enlace" href="/mi/plan">Ver cuánto debo y cómo pagar</Link>}
+          </div>
+        )}
         {n + s > 0 && !p.frenada && !p.impago?.vencida && (
           <section className="seccion" aria-labelledby="t-usar">
             <h2 id="t-usar">{n > 0 ? `Tenés ${n === 1 ? "1 clase" : `${n} clases`} para recuperar` : `Te ${s === 1 ? "queda" : "quedan"} ${enSueltas(s)}`}</h2>
@@ -193,7 +204,7 @@ export default async function MisClases() {
               {(n || s) === 1 ? "Tenés hasta" : "La primera vence"} el {diaYMes((n ? p.recuperar : p.sueltas)[0])}.{sugeridas.length > 0 && " Hay lugar en:"}
             </p>
             {sugeridas.length > 0 && (
-              <ul className="mis-clases">
+              <ul className="mis-clases sugeridas">
                 {sugeridas.map((o) => (
                   <li key={o.clase}>
                     <Dia fecha={o.fecha} />
@@ -211,6 +222,16 @@ export default async function MisClases() {
         )}
         <section className="seccion" aria-labelledby="t-clases">
           <h2 id="t-clases">Tus próximas clases</h2>
+          {p.fijos.length > 0 && (
+            <div className="tu-fijo">
+              <p><strong>{p.fijos.length === 1 ? "Tu turno fijo" : "Tus turnos fijos"}:</strong> {p.fijos.map((f) => `${DIAS[f.dia - 1].toLowerCase()} ${f.hora}, con ${f.profe}${f.semanas ? ` (${SEMANAS[f.semanas]})` : ""}`).join("; ")}.</p>
+              {whatsapp && (
+                <a className="enlace" target="_blank" rel="noopener noreferrer" href={escribirle(whatsapp, `Soy ${p.nombre.replace(/\.$/, "")}. Quiero cambiar mi turno fijo (${p.fijos.map((f) => `${DIAS[f.dia - 1].toLowerCase()} ${f.hora}`).join(", ")}). ¿Qué otros horarios tenés?`)}>
+                  Pedir otro horario
+                </a>
+              )}
+            </div>
+          )}
           <Pestanas
             cuantas={canceladas.length}
             agendadas={
@@ -219,11 +240,11 @@ export default async function MisClases() {
                 {(proxima || agendadas.length > 0) && !libre && (
                   <p>{p.horas ? `Si no podés ir, avisá al menos ${horas} antes. Con menos, perdés la clase y se cobra igual.` : "Si no podés ir, avisá antes de que empiece: después, perdés la clase y se cobra igual."}</p>
                 )}
-                {porMes(agendadas.slice(0, 4))}
-                {agendadas.length > 4 && (
+                {porMes(agendadas.slice(0, 3))}
+                {agendadas.length > 3 && (
                   <details className="plegable">
-                    <summary>{agendadas.length === 5 ? "Ver 1 clase más" : `Ver ${agendadas.length - 4} clases más`}</summary>
-                    {porMes(agendadas.slice(4), agendadas[3].fecha.slice(0, 7))}
+                    <summary>{agendadas.length === 4 ? "Ver 1 clase más" : `Ver ${agendadas.length - 3} clases más`}</summary>
+                    {porMes(agendadas.slice(3), agendadas[2].fecha.slice(0, 7))}
                   </details>
                 )}
               </>
@@ -237,44 +258,6 @@ export default async function MisClases() {
             <div className="tarjeta novedades">
               {estudio.novedades.map((n) => <p key={n} className="con-saltos">{n}</p>)}
             </div>
-          </section>
-        )}
-        {estudio?.opinar && (
-          <details className="tarjeta-ajustes opinar" key={estudio.opinar.lugar}>
-            <summary className="ajuste">
-              <span className="quien">
-                <strong>¿Cómo estuvo tu última clase?</strong>
-                <small>{cuando(estudio.opinar)}, con {estudio.opinar.profe}</small>
-              </span>
-            </summary>
-            <div className="ajuste-abierto">
-              <Accion accion={opinar} ocultos={{ lugar: estudio.opinar.lugar }} boton="Mandar opinión">
-                <fieldset className="grupo">
-                  <legend>La clase fue</legend>
-                  {PUNTAJES.map((nombre, i) => (
-                    <label key={nombre} className="opcion">
-                      <input type="radio" name="puntaje" value={i + 1} required />
-                      {nombre}
-                    </label>
-                  ))}
-                </fieldset>
-                <label>
-                  ¿Querés contar algo más? (opcional)
-                  <textarea name="texto" maxLength={300} rows={3} />
-                  <small>La lee solo la dueña, con tu nombre. No escribas datos de salud.</small>
-                </label>
-              </Accion>
-            </div>
-          </details>
-        )}
-        {estudio?.invitar && (
-          <section className="seccion" aria-labelledby="t-invitar">
-            <h2 id="t-invitar">Invitá a una amiga</h2>
-            <p>Mandale la página de tu estudio para que pida su clase de prueba.</p>
-            <a className="boton suave" target="_blank" rel="noopener noreferrer"
-              href={`https://wa.me/?text=${encodeURIComponent(`Hola! Voy a ${p.estudio} y podés venir a una clase de prueba. Mirá los horarios acá: ${process.env.BETTER_AUTH_URL}/${estudio.invitar}`)}`}>
-              Invitar por WhatsApp
-            </a>
           </section>
         )}
     </PantallaAlumna>

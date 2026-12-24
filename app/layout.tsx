@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import { Instrument_Sans } from "next/font/google";
 import { BarraTema } from "@/componentes/Tema";
 import { MARCA } from "@/lib/marca";
 import "./globals.css";
 
-const geist = Geist({ subsets: ["latin"], variable: "--fuente" });
+const letra = Instrument_Sans({ subsets: ["latin"], axes: ["wdth"], variable: "--fuente" });
 
 export const metadata: Metadata = {
   title: { default: MARCA, template: `%s | ${MARCA}` },
@@ -18,7 +18,7 @@ export const viewport: Viewport = { themeColor: [
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // El guion pone el tema elegido antes de dibujar: por eso <html> puede diferir de lo que mandó el servidor.
-    <html lang="es-AR" className={geist.variable} suppressHydrationWarning>
+    <html lang="es-AR" className={letra.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("tema");if(t)document.documentElement.dataset.tema=t}catch(e){}` }} />
       </head>

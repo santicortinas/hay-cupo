@@ -13,10 +13,10 @@ export default async function PaginaPlanes() {
   const [planes, cobros] = await Promise.all([leerPlanes(usuarioId), leerCobros(usuarioId)]);
   return (
     <ViewTransition>
-      <div className="pagina-estrecha">
+      <div className="pagina-estrecha con-columnas">
         <header className="titulo">
           <h1>Planes</h1>
-          <p>Agregá solo los que ofrecés. Con «La ven» prendido, el plan aparece en la app de las alumnas y en tu página pública, si ahí mostrás los precios.</p>
+          <p>Con «La ven» prendido, el plan aparece en la app de las alumnas y en tu página pública, si ahí mostrás los precios.</p>
         </header>
         {!cobros.alumnaVe && (
           <p className="que-pasa">

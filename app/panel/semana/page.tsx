@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ViewTransition } from "react";
 import { CancelarDia } from "@/componentes/CancelarDia";
+import { Pasar } from "@/componentes/Pasar";
 import { Semana } from "@/componentes/Semana";
 import { leerProfes, leerSemana } from "@/lib/consultas";
 import { diaYMes, fecha } from "@/lib/formato";
@@ -30,25 +31,15 @@ export default async function PaginaSemana({ searchParams }: PageProps<"/panel/s
     <ViewTransition>
       <div>
         <header className="titulo con-acciones">
+          <div className="con-flechas">
           <h1>
             {dias[0].slice(0, 7) === ultimo.slice(0, 7) ? fecha(dias[0], { day: "numeric" }) : diaYMes(dias[0])} al {diaYMes(ultimo)}
           </h1>
+          <Pasar que="Cambiar de semana" antes={{ a: `?semana=${semana - 1}`, texto: "Anterior" }} despues={{ a: `?semana=${semana + 1}`, texto: "Siguiente" }} hoy={semana !== 0 ? { a: "/panel/semana", texto: "Esta semana" } : undefined} />
+          </div>
           <div className="acciones-titulo">
           {duena && <Link className="boton suave" href="/panel/calendario">Ver el mes</Link>}
           {duena && (cancelables.length > 0 || cerrados.length > 0) && <CancelarDia cancelables={cancelables} cerrados={cerrados} />}
-          <nav aria-label="Cambiar de semana">
-            <Link className="boton suave" href={`?semana=${semana - 1}`}>
-              Anterior
-            </Link>
-            {semana !== 0 && (
-              <Link className="boton suave" href="/panel/semana">
-                Esta semana
-              </Link>
-            )}
-            <Link className="boton suave" href={`?semana=${semana + 1}`}>
-              Siguiente
-            </Link>
-          </nav>
           </div>
         </header>
         {clases.length ? (

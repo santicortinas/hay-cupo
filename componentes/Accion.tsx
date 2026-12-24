@@ -58,7 +58,7 @@ export function Accion({
     }
     if (r?.aviso) {
       avisar(r.aviso);
-      if (limpiar) form.current?.reset();
+      if (limpiar && !r.viejo) form.current?.reset();
     }
     if (r) onHecho?.(r);
     return r && { ...r, en: ahora.current };

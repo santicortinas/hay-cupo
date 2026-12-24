@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { comoUsuario } from "./base";
 import type { Alumna, Cama, Candidata, Clase, Cobros, Cuota, Falta, Horario, HorarioDelMes, Opcion, Profe, Reglas, PlanEstudio, Semanas } from "./formato";
-import { toca } from "./formato";
+import { quedaLibre, toca } from "./formato";
 
 const ZONA = "America/Argentina/Buenos_Aires";
 
@@ -14,8 +14,10 @@ type Fija = { cama: number; semanas: Semanas | null };
 const armarCamas = (cupo: number, lugares: Lugar[], fijas: Fija[] | null, fecha: string): Cama[] =>
   Array.from({ length: cupo }, (_, i) => {
     const deEsta = lugares.filter((l) => l.cama === i + 1);
+    // En una quinta semana no viene ninguna de las quincenales, pero la cama no se puede dar.
+    const queda = fijas && quedaLibre(fijas.filter((f) => f.cama === i + 1));
     const ocupa = deEsta.find((l) => !l.falta);
-    return ocupa ? { estado: ocupa.tipo, nombre: ocupa.nombre, lugar: ocupa.lugar } : { estado: "libre", falta: deEsta[0]?.nombre, fijo: fijas ? !fijas.some((f) => f.cama === i + 1 && toca(f.semanas, fecha)) : undefined };
+    return ocupa ? { estado: ocupa.tipo, nombre: ocupa.nombre, lugar: ocupa.lugar } : { estado: "libre", falta: deEsta[0]?.nombre, fijo: fijas ? queda !== null && toca(queda || null, fecha) : undefined, mitad: queda || undefined };
   });
 
 /** Lunes a domingo; `semana` 0 es la actual. */
@@ -53,7 +55,9 @@ async function clasesDesde(db: PoolClient, desde: string, dias: number): Promise
               c.cancelada is null and c.inicio > now() - interval '7 days' as cambiable,
               c.cancelada is not null and (select h.activo from horarios h where h.id = c.horario_id) as reabrible,
               case when (select soy_duena()) then to_char(c.inicio at time zone $1 - make_interval(hours => (select horas_aviso from estudios)), 'YYYY-MM-DD"T"HH24:MI') end as limite,
-              case when c.cancelada is not null and (select soy_duena()) then coalesce((select json_agg(json_build_object('id', a.id, 'nombre', a.nombre, 'telefono', t.telefono) order by a.nombre collate castellano)
+              case when c.cancelada is not null and (select soy_duena()) then coalesce((select json_agg(json_build_object('id', a.id, 'nombre', a.nombre, 'telefono', t.telefono,
+                  'pierde', c.sin_recuperar and exists (select from lugares l where l.clase_id = c.id and l.alumna_id = a.id and l.tipo <> 'recupera') and not exists (select from recuperaciones r join lugares l on l.id = r.lugar_id where l.clase_id = c.id and l.alumna_id = a.id)
+                    and not exists (select from lugares l join planes_alumna x on x.alumna_id = l.alumna_id join planes q on q.id = x.plan_id where l.clase_id = c.id and l.alumna_id = a.id and l.tipo = 'plan' and q.clases is not null)) order by a.nombre collate castellano)
                 from alumnas a left join contactos t on t.alumna_id = a.id
                 where a.activa and (exists (select from lugares l where l.clase_id = c.id and l.alumna_id = a.id and l.falta_avisada is null)
                   or exists (select from cambios k where k.clase_id = c.id and k.alumna_id = a.id and k.que = 'Recuperación suelta por cancelar la clase'))), '[]') else '[]' end as avisar,
@@ -122,6 +126,15 @@ export function leerPrimerosPasos(usuarioId: string) {
 export function contarDeudas(usuarioId: string) {
   return comoUsuario(usuarioId, async (db) => (await db.query<{ n: number; falta: number }>(
     "select count(distinct alumna_id)::int as n, coalesce(sum(monto - p), 0)::int as falta from cuotas cross join lateral (select pagado(id) as p) x where vence < hoy() and p < monto")).rows[0]);
+}
+
+/** Las que tienen plan y no tienen la cuota: de este mes y, en los últimos diez días, del que viene. */
+export function contarSinCuota(usuarioId: string) {
+  return comoUsuario(usuarioId, async (db) => (await db.query<{ mes: string; n: number }>(
+    `select m::date::text as mes, count(*)::int as n
+     from generate_series(date_trunc('month', hoy()::timestamp), date_trunc('month', (hoy() + 10)::timestamp), interval '1 month') m
+     join alumnas a on a.activa and exists (select from planes_alumna x where x.alumna_id = a.id) and not exists (select from cuotas q where q.alumna_id = a.id and q.mes = m::date and not q.suelta)
+     group by m order by m`)).rows);
 }
 
 export function leerProfes(usuarioId: string) {

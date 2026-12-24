@@ -130,6 +130,17 @@ export default async function PaginaPublica({ params }: PageProps<"/[estudio]">)
               </a>
             </section>
           )}
+          {p.preguntas.length > 0 && (
+            <section className="preguntas" aria-labelledby="t-preguntas">
+              <h2 id="t-preguntas">Preguntas frecuentes</h2>
+              {p.preguntas.map((q) => (
+                <details key={q.pregunta}>
+                  <summary>{q.pregunta}</summary>
+                  <p>{q.respuesta}</p>
+                </details>
+              ))}
+            </section>
+          )}
           </div>
           {p.fotos.length > 1 && (
             <section className="ancha" aria-labelledby="t-fotos">
@@ -142,17 +153,6 @@ export default async function PaginaPublica({ params }: PageProps<"/[estudio]">)
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
-          {p.preguntas.length > 0 && (
-            <section className="ancha preguntas" aria-labelledby="t-preguntas">
-              <h2 id="t-preguntas">Preguntas frecuentes</h2>
-              {p.preguntas.map((q) => (
-                <details key={q.pregunta}>
-                  <summary>{q.pregunta}</summary>
-                  <p>{q.respuesta}</p>
-                </details>
-              ))}
             </section>
           )}
         </div>
