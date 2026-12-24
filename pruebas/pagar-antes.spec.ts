@@ -184,7 +184,7 @@ test("la dueña prende y apaga el pago antes de reservar, y ella ve por qué no 
   await ella.goto("/mi/reservar");
   await expect(ella.getByText(/todavía no está pago/)).toBeVisible();
   await expect(ella.getByRole("link", { name: "Ver cuánto debo y cómo pagar" })).toBeVisible();
-  await expect(ella.getByRole("button", { name: /^(Reservar|Poner alerta)/ })).toHaveCount(0);
+  await expect(ella.getByRole("button", { name: /^(Reservar|Avisarme)/ })).toHaveCount(0);
   await expect(ella.getByText("Hay lugar")).toHaveCount(0);
   expect((await new AxeBuilder({ page: ella }).analyze()).violations.map((v) => v.id)).toEqual([]);
   if (process.env.FOTOS) await ella.screenshot({ path: `${process.env.FOTOS}/p-reservar.png` });

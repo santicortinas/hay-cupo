@@ -256,7 +256,7 @@ export function ParaOfrecer({ horarios, alumnas }: { horarios: Horario[]; alumna
               {formulario}
             </details>
           )}
-          <Copiar key={`copiar-${h.id}`} texto={`Tengo un lugar fijo ${enPlural(h.dia)} a las ${h.hora}, con ${h.profe}${enteras ? "" : ` (${medias.map((s) => SEMANAS[s]).join(" o ")} del mes)`}.${arranca ? ` Podés arrancar ${losDias([arranca])}.` : ""} ¿Te sirve?`}>Copiar mensaje</Copiar>
+          <Copiar key={`copiar-${h.id}`} texto={`Tengo un turno fijo ${enPlural(h.dia)} a las ${h.hora}, con ${h.profe}${enteras ? "" : ` (${medias.map((s) => SEMANAS[s]).join(" o ")} del mes)`}.${arranca ? ` Podés arrancar ${losDias([arranca])}.` : ""} ¿Te sirve?`}>Copiar mensaje</Copiar>
         </section>
       </div>
     </Avisos>

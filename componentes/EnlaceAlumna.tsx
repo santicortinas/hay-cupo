@@ -19,13 +19,14 @@ export function EnlaceAlumna({ a }: { a: Alumna }) {
   const enlace = resultado?.aviso;
   if (enlace && a.invitada) {
     const para = a.cuenta ? "Con este enlace elegís una contraseña nueva." : "Creá tu cuenta para ver tus clases, avisar si no venís y elegir cuándo recuperar.";
-    const mensaje = `Hola ${a.nombre.split(" ")[0]}! ${para} Es personal, no lo compartas: ${enlace}`;
+    const mensaje = `Hola ${a.nombre.split(" ")[0]}! ${para} Este enlace es solo tuyo, no lo compartas: ${enlace}`;
     return (
       <div className="formulario">
-        <p role="status">Invitación lista. Sirve una vez y vence en 30 días. Mandásela ahora: por seguridad no la volvemos a mostrar.</p>
+        <p role="status">La invitación de {a.nombre} está lista. Mandásela ahora: por seguridad no la volvemos a mostrar. Sirve una sola vez y vence en 30 días.</p>
+        <p><strong>Es solo para {a.nombre}.</strong> Si se la mandás a otra, esa persona entra como si fuera ella.</p>
         {a.telefono && (
           <a className="boton" href={`https://wa.me/${a.telefono.replace(/\D/g, "")}?text=${encodeURIComponent(mensaje)}`} target="_blank" rel="noopener noreferrer">
-            Mandarla por WhatsApp
+            Mandársela a {a.nombre} por WhatsApp
           </a>
         )}
         <label>
@@ -41,7 +42,7 @@ export function EnlaceAlumna({ a }: { a: Alumna }) {
       <p>
         {a.cuenta
           ? "Ya tiene su cuenta y entra con su mail. Si se olvidó la contraseña, mandale una invitación nueva para elegir otra."
-          : "Le mandás una invitación y ella crea su cuenta. Ve sus clases, avisa si no viene, elige cuándo recuperar y pone alertas en clases completas."}
+          : "Creás un enlace que es solo de ella y se lo mandás. Ella lo abre, pone su mail y una contraseña, y queda unida a esta ficha. Después ve sus clases, avisa si no viene, elige cuándo recuperar y pide que le avisemos si se libera un lugar."}
       </p>
       {a.invitada && <p>Tiene una invitación sin usar. Si la perdió, hacé otra: la anterior deja de servir.</p>}
       <form

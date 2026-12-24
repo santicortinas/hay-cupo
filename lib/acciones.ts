@@ -147,11 +147,12 @@ export async function guardarPlan(_: Resultado, d: FormData) {
   // Si nunca le cambió el nombre, sigue a la cantidad: «4 veces por semana» no queda en un plan de 5.
   const escrito = texto(d, "nombre");
   const nombre = escrito && escrito !== d.get("automatico") ? escrito : nombrePlan(tipo, Number(cuantas));
-  const guardar = "guardar_plan($1, $2, $3, $4, $5, $6, $7, $8)";
+  const guardar = d.has("plan") ? "guardar_plan($1, $2, $3, $4, $5, $6, $7, $8, $10)" : "guardar_plan($1, $2, $3, $4, $5, $6, $7, $8)";
+  const desde = texto(d, "desde");
   return ejecutar(d.has("plan") ? `con_pasadas(case when sin_cambios('plan', $1, $9) then to_json(${guardar}) end, $1)` : guardar,
     [texto(d, "plan"), nombre, texto(d, "descripcion"), tipo === "semana" ? cuantas : null, precio,
-      tipo === "mes" || tipo === "libre" ? cuantas : null, tipo === "sueltas" ? cuantas : null, texto(d, "dias"), ...(d.has("plan") ? [d.get("antes")] : [])],
-    d.has("plan") ? conPasadas(tipo === "sueltas" ? "Guardamos el plan. Vale para las próximas ventas." : "Guardamos el plan. El precio vale para las cuotas que crees desde ahora.") : "Agregamos el plan. Ya se lo podés dar a tus alumnas.");
+      tipo === "mes" || tipo === "libre" ? cuantas : null, tipo === "sueltas" ? cuantas : null, texto(d, "dias"), ...(d.has("plan") ? [d.get("antes"), desde] : [])],
+    d.has("plan") ? conPasadas(tipo === "sueltas" ? "Guardamos el plan. Vale para las próximas ventas." : desde ? `Guardamos el plan. El precio nuevo rige desde ${fecha(desde, { month: "long" })}. Las que tienen cuenta se enteran en su app.` : "Guardamos el plan.") : "Agregamos el plan. Ya se lo podés dar a tus alumnas.");
 }
 
 export async function activarPlan(_: Resultado, d: FormData) {
@@ -196,7 +197,7 @@ export async function ponerPlan(_: Resultado, d: FormData) {
   const plan = texto(d, "plan");
   return ejecutar("con_pasadas(case when sin_cambios('plan_alumna', $1, $4) then plan_puesto($1, $2, $3) end, $1)", [texto(d, "alumna"), plan, plan ? monto : null, antes(d)],
     conPasadas((r: PlanPuesto) => [
-      !plan ? "Quedó sin plan. No se le crean más cuotas." : monto === null ? "Guardamos su plan. Vale para las cuotas que crees desde ahora." : "Guardamos su plan y creamos la cuota de este mes.",
+      !plan ? "Quedó sin plan. No se le crean más cuotas." : monto === null ? "Guardamos su plan. Vale desde su próxima cuota." : "Guardamos su plan y creamos la cuota de este mes.",
       ...cuotasYaCreadas(r, !plan)].join(" ")));
 }
 

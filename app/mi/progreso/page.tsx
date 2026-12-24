@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Mi progreso", robots: { index: false
 export default async function MiProgreso() {
   const p = await leerProgreso();
   if (!p) return <NoEsAlumna />;
-  // En su lugar fijo ya va todas las semanas: ahí no hay nada para reservar.
+  // En su turno fijo ya va todas las semanas: ahí no hay nada para reservar.
   const fijas = new Set((await leerPanel())?.clases.filter((c) => !c.recupera && !c.delPlan).map((c) => `${diaSemana(c.fecha)} ${c.hora}`));
   const proximo = [10, 25, 50, 100].find((n) => n > p.total) ?? (Math.floor(p.total / 100) + 1) * 100;
   const meses = Map.groupBy(p.historial, (c) => c.fecha.slice(0, 7));

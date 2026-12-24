@@ -75,7 +75,7 @@ async function clasesDesde(db: PoolClient, desde: string, dias: number): Promise
                 from lugares l join alumnas a on a.id = l.alumna_id
                 -- Al cancelar se van las que recuperaban: ver quién queda le diría a la profe quiénes eran.
                 where l.clase_id = c.id and (c.cancelada is null or (select soy_duena()))), '[]') as lugares,
-              coalesce((select json_agg(json_build_object('que', k.que, 'alumna', a.nombre, 'quien', coalesce(q.nombre, 'La alumna, desde su panel'),
+              coalesce((select json_agg(json_build_object('que', k.que, 'alumna', a.nombre, 'quien', coalesce(q.nombre, 'La alumna, desde su app'),
                   'cuando', to_char(k.cuando at time zone $1, 'YYYY-MM-DD"T"HH24:MI'),
                   'avisada', to_char(k.avisada at time zone $1, 'YYYY-MM-DD"T"HH24:MI')) order by k.id desc)
                 from cambios k join alumnas a on a.id = k.alumna_id left join miembros q on q.id = k.miembro_id
@@ -228,9 +228,10 @@ export function leerAlumnas(usuarioId: string) {
                 from lugares l join clases c on c.id = l.clase_id where l.alumna_id = a.id and l.tipo <> 'fija' and l.falta_avisada is null and c.cancelada is null and c.inicio > now()), '[]') as reservas,
               (select coalesce(sum(q.monto - pagado(q.id)), 0)::int from cuotas q where q.alumna_id = a.id and q.mes <= hoy() and pagado(q.id) < q.monto) as debe,
               (select json_build_object('mes', q.mes, 'falta', q.monto - pagado(q.id)) from cuotas q where q.alumna_id = a.id and q.mes > hoy() and not q.suelta and pagado(q.id) < q.monto order by q.mes limit 1) as proxima,
-              (select json_build_object('id', p.id, 'nombre', p.nombre, 'veces', p.veces, 'clases', p.clases, 'precio', p.precio,
+              (select json_build_object('id', p.id, 'nombre', p.nombre, 'veces', p.veces, 'clases', p.clases, 'precio', case when r.rige > hoy() then p.precio else precio_en(p, hoy()) end,
+                  'nuevo', case when r.rige > hoy() then json_build_object('precio', p.precio_nuevo, 'desde', r.rige) end,
                   'usadas', case when p.clases is null then 0 else clases_usadas(a.id, hoy()) end)
-                from planes_alumna x join planes p on p.id = x.plan_id where x.alumna_id = a.id) as plan,
+                from planes_alumna x join planes p on p.id = x.plan_id cross join lateral (select precio_rige(a.id, p) as rige) r where x.alumna_id = a.id) as plan,
               exists (select from reservas_frenadas f where f.alumna_id = a.id) as congelada,
               exists (select from cuotas q where q.alumna_id = a.id and q.mes = date_trunc('month', hoy()::timestamp)::date and not q.suelta) as "conCuota"
               , (select dia_de(x.creado)::text from accesos x where x.alumna_id = a.id and x.creado > now() - interval '30 days') as invitada,
@@ -283,7 +284,11 @@ export function leerCobros(usuarioId: string) {
 /** Primero los que se ofrecen. */
 export function leerPlanes(usuarioId: string) {
   return comoUsuario(usuarioId, async (db) => (await db.query<PlanEstudio>(
-    `select p.id, p.nombre, p.descripcion, p.veces, p.clases, p.precio, p.activo, p.visible, p.sueltas, p.dias,
+    `select p.id, p.nombre, p.descripcion, p.veces, p.clases, precio_en(p, hoy()) as precio, p.activo, p.visible, p.sueltas, p.dias,
+            case when p.precio_desde > hoy() then json_build_object('precio', p.precio_nuevo, 'desde', p.precio_desde) end as nuevo,
+            coalesce((select json_agg(json_build_object('id', a.id, 'nombre', a.nombre, 'telefono', t.telefono, 'desde', precio_rige(a.id, p)) order by a.nombre collate castellano)
+              from planes_alumna x join alumnas a on a.id = x.alumna_id left join contactos t on t.alumna_id = a.id
+              where x.plan_id = p.id and a.activa and p.precio_desde > hoy() and not exists (select from cuentas_alumna k where k.alumna_id = a.id)), '[]') as "sinCuenta",
             (select count(*)::int from planes_alumna x join alumnas a on a.id = x.alumna_id where x.plan_id = p.id and a.activa) as alumnas
      from planes p order by not p.activo, p.veces nulls last, p.clases nulls last, p.sueltas, p.precio`)).rows);
 }

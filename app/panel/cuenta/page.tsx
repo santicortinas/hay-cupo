@@ -56,14 +56,14 @@ export default async function Cuenta() {
                 <label>
                   Con cuántas horas de anticipación tienen que avisar
                   <input name="horas" type="number" inputMode="numeric" min={0} max={168} defaultValue={reglas.horas} required />
-                  <small>Si avisan más tarde, pierden la clase y se cobra igual. La app se lo dice antes de cancelar.</small>
+                  <small>Por ejemplo, con 12 horas: para faltar a una clase de las 18:00, tienen que avisar antes de las 6:00 de ese día. Si avisan más tarde, pierden la clase y se cobra igual. La app se lo dice antes de cancelar.</small>
                 </label>
                 <label>
-                  Días para usar la recuperación
+                  Cuántos días tienen para recuperar una clase
                   <input name="dias" type="number" inputMode="numeric" min={1} max={365} defaultValue={reglas.dias} required />
                 </label>
                 <label>
-                  Máximo de recuperaciones por mes
+                  Cuántas clases puede recuperar cada una por mes
                   <input name="max" type="number" inputMode="numeric" min={1} max={31} defaultValue={reglas.max} required />
                 </label>
                 </Fragment>
@@ -77,8 +77,8 @@ export default async function Cuenta() {
               </Link>
               <Ajuste titulo="Pagar antes de reservar" detalle={cobros.exigePago ? "Reservan solo lo que ya pagaron" : "Pueden reservar aunque deban"}>
               <Accion accion={exigirPago} ocultos={{ exige: cobros.exigePago ? "no" : "si" }} prendido={cobros.exigePago} boton="Pedir el pago antes de reservar" />
-              <p>Con esto prendido, la alumna elige sus clases cuando cargás el pago completo en Cuotas. Cada mes del plan y cada paquete de clases sueltas se habilita por separado. Con una cuota vencida no reserva nada.</p>
-              <p>Su lugar fijo y lo que ya reservó no cambian. Vos la podés anotar igual.</p>
+              <p>Con esto prendido, la alumna puede elegir sus clases recién cuando cargás el pago completo en Cuotas. Por ejemplo: si pagó enero, reserva en enero, pero no en febrero. Si debe una cuota vencida, no reserva nada.</p>
+              <p>Su turno fijo y lo que ya reservó no cambian. Vos la podés anotar igual.</p>
               </Ajuste>
               <Ajuste titulo="Cuotas" detalle={cobros.cobraPausa ? "En pausa se paga completa" : "En pausa no se paga"}>
               <Accion accion={cobrarPausa} ocultos={{ antes: String(cobros.cobraPausa) }} boton="Guardar">
@@ -94,7 +94,7 @@ export default async function Cuenta() {
                     No paga los días en pausa
                   </label>
                 </fieldset>
-                <p>Si no paga la pausa, la cuota baja sola cuando la cargás. Si ya la había pagado o le cambiaste el monto, no cambia. Las pausas que ya cargaste siguen con la regla que tenían.</p>
+                <p>Si elegís que no paga, la cuota baja sola. Por ejemplo: si no viene medio mes, paga la mitad. No cambia si ya la había pagado o si le pusiste un monto a mano. Las pausas que ya cargaste siguen como estaban.</p>
               </Accion>
               </Ajuste>
             </Grupo>

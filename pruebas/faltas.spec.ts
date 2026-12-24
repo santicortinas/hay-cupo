@@ -195,7 +195,7 @@ test("la alumna fija que estaba afuera vuelve a su clase apenas se libera la cam
   expect(await uno("select cama from lugares where id = $1", [await lugar(c, "Sol M.")])).toBe(cama);
 });
 
-test("darle lugar fijo donde ya venía a recuperar no le gasta la recuperación", async () => {
+test("darle turno fijo donde ya venía a recuperar no le gasta la recuperación", async () => {
   const c = await lunes9(2);
   const r = await recuperacion("Paula G.", "hoy() + 60");
   await db.query("select asignar($1, $2, 5)", [r, c]);

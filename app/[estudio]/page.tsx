@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import imagen from "@/app/ingresar/estudio.jpg";
 import { Lugares } from "@/componentes/Lugares";
 import { PedirPrueba } from "@/componentes/PedirPrueba";
-import { bordeDe, DIAS, enDias, letraSobre, pesos } from "@/lib/formato";
+import { bordeDe, DIAS, enDias, fecha, letraSobre, pesos } from "@/lib/formato";
 import { MARCA } from "@/lib/marca";
 import { leerPagina } from "@/lib/pagina";
 
@@ -110,7 +110,7 @@ export default async function PaginaPublica({ params }: PageProps<"/[estudio]">)
                       {!x.sueltas && planes.some((y) => y.sueltas) && <small>Por mes</small>}
                       {x.descripcion && <small>{x.descripcion}</small>}
                     </dt>
-                    <dd>{pesos(x.precio)}</dd>
+                    <dd>{pesos(x.precio)}{x.nuevo && <small>Desde {fecha(x.nuevo.desde, { month: "long" })}: {pesos(x.nuevo.precio)}</small>}</dd>
                   </div>
                 ))}
               </dl>

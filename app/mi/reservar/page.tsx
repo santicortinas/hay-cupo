@@ -46,7 +46,7 @@ export default async function PaginaReservar({ searchParams }: PageProps<"/mi/re
                 {p.plan.proximo > 0 && `, y del próximo reservaste ${p.plan.proximo}`}.
               </p>
             )}
-            {p.plan && !p.impago?.vencida && !p.impago?.este && p.impago?.proximo && <p className="nota">Las clases del mes que viene se habilitan cuando pagues ese mes.</p>}
+            {p.plan && !p.impago?.vencida && !p.impago?.este && p.impago?.proximo && <p className="nota">Para reservar clases del mes que viene, primero tiene que estar pago ese mes.</p>}
             {p.plan && !p.impago?.vencida && !p.impago?.proximo && p.plan.usadas >= p.plan.clases && <p className="nota">Ya usaste o reservaste todas las de este mes. Lo que reserves ahora sale de tu plan del mes que viene.</p>}
             {n > 0 && (
               <>
@@ -64,7 +64,7 @@ export default async function PaginaReservar({ searchParams }: PageProps<"/mi/re
               <details className="plegable">
                 <summary>Cómo se usan</summary>
                 {n > 0 && <p>Podés recuperar hasta {p.max} por mes. Este mes {p.recuperadas === 0 ? "todavía no usaste ninguna" : `ya usaste o reservaste ${p.recuperadas}`}. No cuentan las de clases que canceló el estudio.</p>}
-                {p.plan && !libre && <p>Las clases de tu plan que no uses no pasan al mes siguiente.</p>}
+                {p.plan && !libre && <p>Las clases de tu plan que no uses se pierden al terminar el mes.</p>}
                 {s > 0 && <p>Las clases sueltas se usan al final, después de lo demás.</p>}
               </details>
             )}

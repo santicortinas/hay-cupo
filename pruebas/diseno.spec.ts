@@ -41,7 +41,7 @@ test.describe("«Al final voy»", () => {
     }
   };
 
-  test("devuelve el lugar fijo y saca la recuperación, salvo que otra ya lo tenga", async () => {
+  test("devuelve el turno fijo y saca la recuperación, salvo que otra ya lo tenga", async () => {
     await db.query("select poner_fija($1, 1, $2)", [horario, carla]);
     const l = await lugarDe(carla, clases[0]);
     await soy("u-dis");

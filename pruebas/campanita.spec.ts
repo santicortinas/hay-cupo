@@ -188,7 +188,7 @@ test.describe("a quién le llega cada aviso", () => {
     expect(mas).toEqual([]);
     expect(r.endpoint).toBe("https://fcm.googleapis.com/duena");
     expect(r.datos).toMatchObject({ vencidas: 1, recuperan: 1, libres: 3, bajas: 1 });
-    // Carla tiene lugar fijo y no tiene plan.
+    // Carla tiene turno fijo y no tiene plan.
     expect(r.datos.sinPlan).toBeGreaterThanOrEqual(1);
     expect(await mandar()).toEqual([]);
     expect(await resumen(ids.duena)).toEqual([r.datos]);

@@ -46,7 +46,7 @@ export function OcuparLugar({ clase, cuando, cama, alHacer }: { clase: string; c
         </>
       )}
       <p className="ayuda">
-        ¿Es una alumna que va a venir siempre? Dale su lugar fijo en <Link href="/panel/horarios">Horarios</Link>.
+        ¿Es una alumna que va a venir siempre? Dale su turno fijo en <Link href="/panel/horarios">Horarios</Link>.
       </p>
     </>
   );

@@ -73,7 +73,7 @@ function ElegirPlan({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[]; 
           <option value="">Sin plan</option>
           {opciones.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.nombre}, {pesos(p.precio)}
+              {p.nombre}, {pesos(p.precio)}{p.nuevo && ` (desde ${fecha(p.nuevo.desde, { month: "long" })}, ${pesos(p.nuevo.precio)})`}
             </option>
           ))}
         </select>
@@ -139,15 +139,15 @@ function VenderSueltas({ a, planes, alHacer }: { a: Alumna; planes: PlanEstudio[
 function noCoincide({ plan, horarios }: Alumna) {
   const n = horarios.length;
   if (plan?.clases === LIBRE) return null;
-  if (plan?.clases && n > 0) return `${n === 1 ? "Tiene 1 lugar fijo: esas clases cuentan" : `Tiene ${n} lugares fijos: esas clases cuentan`} dentro de su plan por mes.`;
+  if (plan?.clases && n > 0) return `${n === 1 ? "Tiene 1 turno fijo: esas clases cuentan" : `Tiene ${n} turnos fijos: esas clases cuentan`} dentro de su plan por mes.`;
   if (!plan?.veces) return null;
   if (horarios.some((h) => h.semanas)) return "Tiene un turno de dos semanas por mes y su plan es por semana. Le va mejor un plan por mes.";
   // «3 veces por semana o más» también vale para quien viene 4.
   if (n === plan.veces || (n > plan.veces && /o más$/i.test(plan.nombre))) return null;
-  return `El plan es de ${plan.veces === 1 ? "1 vez" : `${plan.veces} veces`} por semana y tiene ${n === 0 ? "0 lugares fijos" : n === 1 ? "1 lugar fijo" : `${n} lugares fijos`}.`;
+  return `El plan es de ${plan.veces === 1 ? "1 vez" : `${plan.veces} veces`} por semana y tiene ${n === 0 ? "0 turnos fijos" : n === 1 ? "1 turno fijo" : `${n} turnos fijos`}.`;
 }
 
-const PASOS = { pausar: "Pausar", editar: "Editar datos", fijo: "Dar lugar fijo", enlace: "Su panel", plan: "Plan", lugar: "Buscar lugar", usar: "Buscar lugar", sueltas: "Vender clases sueltas", congelar: "Congelar reservas" };
+const PASOS = { pausar: "Pausar", editar: "Editar datos", fijo: "Dar turno fijo", enlace: "Su app", plan: "Plan", lugar: "Buscar lugar", usar: "Buscar lugar", sueltas: "Vender clases sueltas", congelar: "Congelar reservas" };
 
 type DeFicha = { cobraPausa: boolean; exigePago: boolean; horarios: Horario[]; planes: PlanEstudio[] };
 
@@ -156,7 +156,7 @@ function puedeReservar(a: Alumna, exigePago: boolean) {
   if (a.congelada) return "Congeladas: no puede reservar";
   if (exigePago && a.plan?.clases && a.conCuota && a.debe > 0) return "Todavía no puede: falta el pago";
   if (exigePago && a.plan?.clases && !a.conCuota) return "Todavía no puede: falta crear la cuota de este mes";
-  return "Puede reservar desde su panel";
+  return "Puede reservar desde su app";
 }
 
 function Ficha({ a, cobraPausa, exigePago, horarios, planes, alta }: { a: Alumna; /** Recién agregada: muestra lo que falta, en orden. */ alta?: boolean } & DeFicha) {
@@ -194,11 +194,11 @@ function Ficha({ a, cobraPausa, exigePago, horarios, planes, alta }: { a: Alumna
             onHecho={(r) => r.aviso && volver()}
           >
             {a.congelada ? (
-              <p>Va a poder reservar y poner alertas de nuevo.</p>
+              <p>Va a poder reservar de nuevo desde su app.</p>
             ) : (
               <>
-                <p>Desde su panel no va a poder reservar clases ni poner alertas. Le va a aparecer que hable con el estudio.</p>
-                <p>Conserva su lugar fijo y lo que ya reservó, y la cuota se sigue cobrando. Vos la podés anotar igual. Si no viene por un tiempo, usá Pausar.</p>
+                <p>Desde su app no va a poder reservar clases nuevas. Le va a decir que hable con el estudio.</p>
+                <p>Conserva su turno fijo y lo que ya reservó, y la cuota se sigue cobrando. Vos la podés anotar igual. Si no viene por un tiempo, usá Pausar.</p>
               </>
             )}
           </Accion>
@@ -279,7 +279,7 @@ function Ficha({ a, cobraPausa, exigePago, horarios, planes, alta }: { a: Alumna
           <dd>
             {textoHorarios(a)}
             <button type="button" className="enlace" data-ir="fijo" onClick={() => ir("fijo")}>
-              Dar lugar fijo
+              Dar turno fijo
             </button>
           </dd>
         </div>
@@ -325,6 +325,7 @@ function Ficha({ a, cobraPausa, exigePago, horarios, planes, alta }: { a: Alumna
           <dt>Plan</dt>
           <dd>
             {a.plan ? `${a.plan.nombre}, ${pesos(a.plan.precio)}` : "Sin plan: no se le crea la cuota"}
+            {a.plan?.nuevo && <small>Desde {fecha(a.plan.nuevo.desde, { month: "long" })} paga {pesos(a.plan.nuevo.precio)}</small>}
             {noCoincide(a) && <small>{noCoincide(a)}</small>}
             {a.plan?.clases && a.plan.clases !== LIBRE && <small>Usó o reservó {a.plan.usadas} de {a.plan.clases} {a.plan.clases === 1 ? "clase" : "clases"} este mes.</small>}
             <button type="button" className="enlace" data-ir="plan" onClick={() => ir("plan")}>
@@ -369,7 +370,7 @@ function Ficha({ a, cobraPausa, exigePago, horarios, planes, alta }: { a: Alumna
           </dd>
         </div>
         <div>
-          <dt>Su panel</dt>
+          <dt>Su app</dt>
           <dd>
             {a.cuenta ? "Tiene cuenta" : a.invitada ? `Invitada el ${diaYMes(a.invitada)}` : "Todavía no entra"}
             <button type="button" className="enlace" data-ir="enlace" onClick={() => ir("enlace")}>
@@ -476,6 +477,11 @@ export function Alumnas({ alumnas, ver, abrir, alta, ...resto }: { alumnas: Alum
           <input ref={buscador} type="search" value={buscar} onChange={(e) => (setBuscar(e.target.value), setPagina(0))} autoComplete="off" />
         </label>
       </div>
+      {alumnas.some((a) => !a.cuenta) && (
+        <p>
+          {alumnas.filter((a) => !a.cuenta).length === 1 ? "1 alumna todavía no tiene" : `${alumnas.filter((a) => !a.cuenta).length} alumnas todavía no tienen`} cuenta en la app. <Link className="enlace" href="/panel/invitar">Invitarlas una por una</Link>
+        </p>
+      )}
       {alumnas.length > 0 && (
         <div className="filtros" role="group" aria-label="Mostrar">
           {FILTROS.map((f, i) => (f.nombre !== "Piden la baja" || i === filtro || alumnas.some(f.es)) && (

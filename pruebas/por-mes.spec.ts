@@ -121,7 +121,7 @@ test.describe("planes por mes y reservas congeladas", () => {
     expect((await uno("select alumna_panel()")).clases.map((x: { lugar: string }) => x.lugar)).toContain(l);
   });
 
-  test("las clases de su lugar fijo cuentan en el plan, y una cancelada con recuperación también", async () => {
+  test("las clases de su turno fijo cuentan en el plan, y una cancelada con recuperación también", async () => {
     const c = await clase(5);
     await db.query("insert into lugares (estudio_id, clase_id, alumna_id, cama, tipo) select estudio_id, id, $2, 30, 'fija' from clases where id = $1", [c, id]);
     expect(await usadas()).toBe(1);

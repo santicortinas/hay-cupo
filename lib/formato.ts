@@ -136,7 +136,7 @@ export type Alumna = {
   /** Lo que falta pagar de la cuota del mes que viene, si ya está creada. No cuenta como deuda. */
   proxima: { mes: string; falta: number } | null;
   /** Por semana (veces) o por mes (clases); usadas es de este mes. */
-  plan: { id: string; nombre: string; veces: number | null; clases: number | null; usadas: number; precio: number } | null;
+  plan: { id: string; nombre: string; veces: number | null; clases: number | null; usadas: number; precio: number; nuevo: PrecioNuevo | null } | null;
   /** No puede reservar sola. */
   congelada: boolean;
   /** Si ya tiene la cuota de este mes. */
@@ -231,14 +231,23 @@ export type Progreso = {
 export type Plan = {
   planes: (PlanPublico & { suyo: boolean })[];
   alias: string | null;
-  cuotas: { mes: string; suelta: boolean; anulada: boolean; plan: string | null; monto: number; pagado: number; vence: string; vencida: boolean; pagos: { monto: number; fecha: string; medio: string }[] }[];
+  cuotas: { mes: string; suelta: boolean; anulada: boolean; plan: string | null; monto: number; pagado: number; vence: string; /** El día que empezó, si no paga el mes entero. */ desde: string | null; /** Por qué no es el precio del plan. */ porque: "mano" | "pausa" | "parte" | "antes" | null; vencida: boolean; pagos: { monto: number; fecha: string; medio: string }[] }[];
 };
 
 /** Un plan como lo ven las alumnas. Con `sueltas` es un paquete: se paga una vez y vence a los `dias`. */
-export type PlanPublico = { nombre: string; descripcion: string | null; precio: number; sueltas: number | null; dias: number | null };
+export type PlanPublico = { nombre: string; descripcion: string | null; precio: number; /** El que rige más adelante, si ya se anunció. */ nuevo: PrecioNuevo | null; sueltas: number | null; dias: number | null };
+export type PrecioNuevo = { precio: number; desde: string };
 
 /** Un plan que ofrece el estudio, y cuántas alumnas lo tienen. Es por semana (veces), por mes (clases) o un paquete (sueltas). */
-export type PlanEstudio = PlanPublico & { id: string; veces: number | null; clases: number | null; activo: boolean; visible: boolean; alumnas: number };
+export type PlanEstudio = PlanPublico & { id: string; veces: number | null; clases: number | null; activo: boolean; visible: boolean; alumnas: number; /** Con un precio nuevo por delante: a quiénes no les llega el aviso, porque no tienen cuenta. */ sinCuenta: { id: string; nombre: string; telefono: string | null; desde: string }[] };
+
+type CambioPrecio = { plan: string; /** Nada si al final no cambia. */ desde: string | null; /** Nada si el estudio no muestra los precios. */ antes: number | null; ahora: number | null };
+/** El primer día del mes que está `n` meses después. */
+export const primeroDe = (iso: string, n: number) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1 + n, 1)).toISOString().slice(0, 10);
+const mesAntes = (iso: string) => primeroDe(iso, -1);
+/** Para la que no tiene cuenta y no recibe el aviso en la app. */
+export const mensajePrecio = (nombre: string, plan: string, antes: number, ahora: number, desde: string) =>
+  `Hola ${nombre.split(" ")[0]}! Te aviso con tiempo: desde ${fecha(desde, { month: "long" })}, tu plan «${plan}» pasa de ${pesos(antes)} a ${pesos(ahora)} por mes. Hasta ${fecha(mesAntes(desde), { month: "long" })} seguís pagando ${pesos(antes)}.`;
 
 /** Clases por mes de un pase libre: sin tope. */
 export const LIBRE = 999;
@@ -367,7 +376,7 @@ export function coloresDe(marca: MarcaEstudio) {
 
 type CosaAviso = { fecha: string | null; hora: string; dia: number | null; nuevoDia: number | null; nuevaHora: string | null; alumna: string | null; /** El estudio cerró sin que se recupere. */ pierde?: boolean; /** Solo en el resumen y en los pagos. */ datos?: ResumenDia | null };
 export type AvisoGuardado = {
-  tipo: "cancelada" | "reabierta" | "asignada" | "sacada" | "falta" | "falta_tarde" | "horario_nuevo" | "horario_sacado" | "horario_baja" | "horario_cambio" | "horario_soltada" | "baja" | "resumen" | "pago" | "vuelve" | "cuotas";
+  tipo: "cancelada" | "reabierta" | "asignada" | "sacada" | "falta" | "falta_tarde" | "horario_nuevo" | "horario_sacado" | "horario_baja" | "horario_cambio" | "horario_soltada" | "baja" | "resumen" | "pago" | "vuelve" | "cuotas" | "precio";
   creado: string;
   visto: boolean;
   /** Las clases o los horarios de un mismo cambio. */
@@ -389,6 +398,7 @@ const lunesDe = (iso: string) => Math.floor((Date.parse(iso) / 86_400_000 + 3) /
 /** Adónde lleva cada aviso de la campanita. */
 export function irDe({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas">, alumna: boolean, hoy: string): { ir: string; ver: string } {
   if (alumna && tipo === "pago") return { ir: "/mi/reservar", ver: "Ver los horarios" };
+  if (alumna && tipo === "precio" && (cosas[0].datos as unknown as CambioPrecio).ahora !== null) return { ir: "/mi/plan", ver: "Ver mi plan" };
   if (alumna) return tipo === "cancelada" || tipo === "horario_soltada" ? { ir: "/mi/reservar", ver: "Elegir otra clase" } : { ir: "/mi", ver: "Ver mis clases" };
   if (tipo === "cuotas") return { ir: (cosas[0].datos as unknown as { mes: string }).mes > hoy ? "/panel/cuotas?mes=1" : "/panel/cuotas", ver: "Ver las cuotas" };
   if (tipo === "baja") return { ir: "/panel/alumnas?ver=baja", ver: "Ver quién la pidió" };
@@ -396,7 +406,7 @@ export function irDe({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas">, alu
   return { ir: semana ? `/panel/semana?semana=${semana}` : "/panel/semana", ver: "Ver la semana" };
 }
 
-/** Lo que dice un aviso, igual en la app y en el celular. Sin motivos ni montos: se ve con la pantalla bloqueada. */
+/** Lo que dice un aviso, igual en la app y en el celular. Sin motivos ni deudas: se ve con la pantalla bloqueada. */
 export function textoAviso({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas">, alumna: boolean): { titulo: string; texto: string } {
   const [c] = cosas;
   const n = cosas.length;
@@ -430,6 +440,15 @@ export function textoAviso({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas"
     case "pago": {
       const { mes, suelta } = c.datos as unknown as { mes: string; suelta: boolean };
       return { titulo: "Tu estudio cargó tu pago", texto: suelta ? "Ya podés usar tus clases sueltas." : `Tu cuota de ${fecha(mes, { month: "long" })} está paga.` };
+    }
+    case "precio": {
+      const { plan, desde, antes, ahora } = c.datos as unknown as CambioPrecio;
+      if (!desde) return { titulo: "Tu plan no cambia de precio", texto: `Tu estudio dejó sin efecto el cambio de «${plan}».${ahora === null ? "" : ` Seguís pagando ${pesos(ahora)} por mes.`}` };
+      const mes = fecha(desde, { month: "long" });
+      return {
+        titulo: `Tu plan cambia de precio en ${mes}`,
+        texto: ahora === null ? `«${plan}» cambia de precio desde ${mes}. Preguntale a tu estudio cuánto vas a pagar.` : `Hasta ${fecha(mesAntes(desde), { month: "long" })} pagás ${pesos(antes!)} por mes. Desde ${mes}, ${pesos(ahora)}.`,
+      };
     }
     case "cuotas": {
       const { mes, n: creadas } = c.datos as unknown as { mes: string; n: number };

@@ -9,7 +9,7 @@ import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { Reservar } from "@/componentes/Reservar";
 import { avisarFalta, pedirBaja, volverAVenir } from "@/lib/acciones-alumna";
 import { leerEstudio, leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
-import { diaSemana, diaYMes, enSueltas, fecha, LIBRE, luzDeHora, porPagar } from "@/lib/formato";
+import { DIAS, diaSemana, diaYMes, enSueltas, fecha, LIBRE, luzDeHora, porPagar } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Inicio", robots: { index: false } };
 
@@ -44,11 +44,17 @@ export default async function MisClases() {
   const pago = (f: string) => !p.impago?.vencida && !(p.plan && (esteMes(f) ? p.impago?.este : p.impago?.proximo));
   /** Si al devolver la clase de ese día le queda lugar en su plan. */
   const puedeOtra = (f: string) => pago(f) && !p.frenada && !!p.plan && (esteMes(f) ? p.plan.usadas : p.plan.proximo) <= p.plan.clases;
-  // Con el lugar fijo no reserva: la cuota solo importa si tiene clases para usar.
+  // Con el turno fijo no reserva: la cuota solo importa si tiene clases para usar.
   const falta = p.frenada || !(p.plan || p.recuperar.length || p.impago?.sueltas) ? [] : porPagar(p, progreso.hoy);
   const canceladas = p.clases.filter((c) => c.cancelada || c.falta);
   const agendadas = p.clases.filter((c) => c !== proxima && !c.cancelada && !c.falta);
   const deQue = (c: (typeof p.clases)[number]) => (c.delPlan ? ". De tu plan del mes" : !c.recupera ? "" : c.suelta ? ". Clase suelta" : ". Recuperás una clase");
+  /** Avisar un día no toca su turno fijo: hay que decírselo antes de que confirme. */
+  const turnoDe = (c: (typeof p.clases)[number]) => {
+    const dia = diaSemana(c.fecha);
+    const fijo = !c.recupera && !c.delPlan && p.fijos.some((f) => DIAS[f.dia - 1] === dia && f.hora === c.hora);
+    return fijo && `Tu turno fijo de los ${dia.toLowerCase().replace(/o$/, "os")} a las ${c.hora} sigue siendo tuyo. Solo faltás el ${dia.toLowerCase()} ${diaYMes(c.fecha)}.`;
+  };
   const noPuedoIr = (c: (typeof p.clases)[number]) => (
     // Con la clave, la confirmación abierta no queda para la clase que sigue.
     <Accion
@@ -69,6 +75,7 @@ export default async function MisClases() {
           ? `Estás a tiempo: ${p.frenada ? "la clase te queda para recuperar, pero tus reservas están congeladas. Para usarla, hablá con tu estudio." : c.suelta ? "la clase vuelve a tus clases sueltas." : "vas a poder recuperar esta clase otro día."} Tu lugar queda libre para otra.`
           : `${p.horas === 1 ? "Falta" : "Faltan"} menos de ${horas}: perdés esta clase y se cobra igual. Avisá de todos modos, así otra puede usar tu lugar.`}
       </p>
+      {turnoDe(c) && <p>{turnoDe(c)}</p>}
       {(!c.delPlan || p.plan) && (!(c.recupera || c.delPlan) || (c.delPlan ? pago(c.fecha) : !p.impago?.vencida)) && <p>Si al final podés, tocá «Al final voy» mientras tu lugar siga libre.</p>}
     </Accion>
   );

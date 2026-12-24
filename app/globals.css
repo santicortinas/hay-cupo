@@ -1046,3 +1046,6 @@ a.ajuste::after { transform: rotate(-45deg); }
 .cobraste a { display: inline-flex; align-items: center; min-height: 44px; color: var(--tinta); }
 .recordar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; margin-bottom: 0.75rem; }
 .recordar .vencio { margin: 0; }
+/* El nombre manda: que no se mande a una el enlace de otra. */
+#invitada { font-size: 1.75rem; line-height: 1.2; font-weight: 650; overflow-wrap: anywhere; }
+.planes > li > .boton { margin-bottom: 1rem; }

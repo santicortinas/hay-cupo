@@ -203,7 +203,7 @@ test("la dueña la invita, y la alumna crea su cuenta, avisa que falta, reserva 
   await dialogo.getByRole("button", { name: "Darle acceso" }).click();
   await dialogo.getByRole("button", { name: "Crear invitación" }).click();
   const enlace = await dialogo.getByLabel("Invitación de Lucía B.").inputValue();
-  expect(await dialogo.getByRole("link", { name: "Mandarla por WhatsApp" }).getAttribute("href")).toContain(encodeURIComponent(enlace));
+  expect(await dialogo.getByRole("link", { name: /^Mandársela a / }).getAttribute("href")).toContain(encodeURIComponent(enlace));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await revisar(page, "enlace en la ficha");
 
@@ -243,14 +243,14 @@ test("la dueña la invita, y la alumna crea su cuenta, avisa que falta, reserva 
   await expect(ella.getByText(/^No puedo ir/).filter({ visible: true })).toHaveCount(1);
   await revisar(ella, "canceladas aparte");
 
-  const poner = ella.getByRole("button", { name: /^Poner alerta/ });
+  const poner = ella.getByRole("button", { name: /^Avisarme/ });
   await ella.getByRole("link", { name: "Elegir horario" }).click();
   await expect(ella.getByRole("heading", { name: "Reservar" })).toBeVisible();
   const dias = ella.getByRole("toolbar", { name: "Qué día" }).getByRole("button");
   for (let i = 0; !(await poner.count()); i++) await dias.nth(i).click();
   await poner.first().click();
-  await expect(ella.getByText("Alerta puesta.", { exact: false })).toBeVisible();
-  await expect(ella.getByRole("button", { name: /^Sacar alerta/ })).toHaveCount(1);
+  await expect(ella.getByText("Listo. Si se libera un lugar", { exact: false })).toBeVisible();
+  await expect(ella.getByRole("button", { name: /^No avisarme/ })).toHaveCount(1);
   await revisar(ella, "mis clases");
   // Un día que no sea hoy: según la hora, primero pregunta.
   await ella.getByRole("button", { name: /con lugar para vos$/ }).nth(2).click();
@@ -305,7 +305,7 @@ test("la dueña la invita, y la alumna crea su cuenta, avisa que falta, reserva 
   await contexto.close();
 });
 
-test("la dueña le da un lugar fijo desde la ficha", async ({ page }) => {
+test("la dueña le da un turno fijo desde la ficha", async ({ page }) => {
   await ingresar(page, "duena@aljibe.test");
   await page.goto("/panel/alumnas");
   await page.getByRole("button", { name: /^Sin horario/ }).click();
@@ -313,7 +313,7 @@ test("la dueña le da un lugar fijo desde la ficha", async ({ page }) => {
   const nombre = await fila.locator("strong").innerText();
   await fila.click();
   const ficha = page.getByRole("dialog");
-  await ficha.getByRole("button", { name: "Dar lugar fijo" }).click();
+  await ficha.getByRole("button", { name: "Dar turno fijo" }).click();
   // El último: el lunes a las 9 lo usan otras pruebas.
   await expect(ficha.getByText("Libre solo ese día", { exact: false })).toBeVisible();
   await ficha.getByRole("button", { name: /fijos? libres?$/ }).last().click();

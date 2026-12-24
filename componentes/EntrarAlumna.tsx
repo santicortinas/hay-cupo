@@ -49,6 +49,7 @@ export function EntrarAlumna() {
     <>
       <h1>{inv.mail ? "Elegí otra contraseña" : `Hola, ${inv.nombre.split(" ")[0]}. Creá tu cuenta`}</h1>
       <p>{inv.mail ? `Para entrar a ${inv.estudio} con ${inv.mail}.` : `Con ella vas a ver tus clases en ${inv.estudio}, avisar si no podés ir y elegir cuándo recuperar.`}</p>
+      {!inv.mail && <p>¿No sos {inv.nombre.replace(/\.$/, "")}? No crees la cuenta: pedile tu enlace a tu estudio.</p>}
       <form action={crear} className="formulario" key={escrito.vez}>
         {!inv.mail && (
           <label>

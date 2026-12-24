@@ -49,14 +49,14 @@ test("una pantalla vieja de Ajustes no pisa el precio ni las reglas, y muestra l
   await vieja.goto("/panel/cuenta");
   await page.getByRole("region", { name: "Cancelar y recuperar" }).locator(".ajuste").click();
   await vieja.getByRole("region", { name: "Cancelar y recuperar" }).locator(".ajuste").click();
-  await page.getByLabel("Días para usar la recuperación").fill("1");
+  await page.getByLabel("Cuántos días tienen para recuperar una clase").fill("1");
   await page.getByRole("button", { name: "Guardar reglas" }).click();
   await expect(page.getByText(/Vence al día siguiente/)).toBeVisible();
-  await vieja.getByLabel("Máximo de recuperaciones por mes").fill("9");
+  await vieja.getByLabel("Cuántas clases puede recuperar cada una por mes").fill("9");
   await vieja.getByRole("button", { name: "Guardar reglas" }).click();
   await expect(vieja.getByText(/Esto cambió en otra pantalla/)).toBeVisible();
-  await expect(vieja.getByLabel("Días para usar la recuperación")).toHaveValue("1");
-  await vieja.getByLabel("Días para usar la recuperación").fill("30");
+  await expect(vieja.getByLabel("Cuántos días tienen para recuperar una clase")).toHaveValue("1");
+  await vieja.getByLabel("Cuántos días tienen para recuperar una clase").fill("30");
   await vieja.getByRole("button", { name: "Guardar reglas" }).click();
   await expect(vieja.getByText(/Guardamos las reglas/)).toBeVisible();
 });

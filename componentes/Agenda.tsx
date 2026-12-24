@@ -86,7 +86,7 @@ export function Agenda({ agenda, opciones, estudio, horas, direccion, sinPagar, 
           </div>
           <section className="por-dia" aria-labelledby="t-dia">
             <h2 id="t-dia">{diaSemana(dia[0])} {diaYMes(dia[0])}</h2>
-            {sinPagar.includes(dia[0].slice(0, 7)) && !conLugar(dia[1]) && <p className="nota">Las clases de tu plan de {escribir(dia[0], { month: "long" })} se habilitan cuando esté pago ese mes.</p>}
+            {sinPagar.includes(dia[0].slice(0, 7)) && !conLugar(dia[1]) && <p className="nota">Las clases de tu plan de {escribir(dia[0], { month: "long" })} las reservás cuando esté pago ese mes.</p>}
             {motivo && <p className="nota">{motivo}</p>}
             <ul className="lista-camas">
               {dia[1].map((c) => {
@@ -98,7 +98,7 @@ export function Agenda({ agenda, opciones, estudio, horas, direccion, sinPagar, 
                       <strong className={`ventanita ${luzDeHora(c.hora)}`}>{c.hora}</strong>
                       <span className="quien">
                         <u>Con {p?.nombre}</u>
-                        <small>{c.va ? "Ya vas" : o?.libre ? <span className="con-lugar">Hay lugar</span> : c.lugar ? "" : o?.alerta ? "Completa, con alerta" : "Completa"}</small>
+                        <small>{c.va ? "Ya vas" : o?.libre ? <span className="con-lugar">Hay lugar</span> : c.lugar ? "" : o?.alerta ? "Completa. Te avisamos si se libera" : "Completa"}</small>
                         <span className="oculto">. Ver la clase</span>
                       </span>
                     </DetalleClase>
@@ -110,7 +110,7 @@ export function Agenda({ agenda, opciones, estudio, horas, direccion, sinPagar, 
                           key="alerta"
                           accion={cambiarAlerta}
                           ocultos={{ clase: o.clase, poner: o.alerta ? "no" : "si" }}
-                          boton={<>{o.alerta ? "Sacar alerta" : "Poner alerta"}<span className="oculto"> {diaSemana(c.fecha)} {diaYMes(c.fecha)}, {c.hora}</span></>}
+                          boton={<>{o.alerta ? "No avisarme" : "Avisarme"}<span className="oculto"> {diaSemana(c.fecha)} {diaYMes(c.fecha)}, {c.hora}</span></>}
                         />
                       </div>
                     )}

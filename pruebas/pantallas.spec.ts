@@ -439,7 +439,7 @@ test("la dueña ve en el calendario del mes los turnos fijos y los lugares libre
 test("la dueña ve qué turnos fijos ofrecer y desde cuándo, y en Semana distingue fijas de sueltas; la profe no", async ({ page, browser }) => {
   const admin = new Client({ connectionString: process.env.BASE_ADMIN_URL });
   await admin.connect();
-  // Un horario con lugar fijo, y su primera clase que viene completada con una prueba.
+  // Un horario con turno fijo, y su primera clase que viene completada con una prueba.
   const { rows: [h] } = await admin.query(`select h.id, h.dia, to_char(h.hora, 'HH24:MI') as hora, c.id as clase, c.cupo, dia_de(c.inicio)::text as fecha from horarios h join estudios e on e.id = h.estudio_id
     cross join lateral (select * from clases x where x.horario_id = h.id and x.inicio > now() and x.cancelada is null order by x.inicio limit 1) c
     where e.slug = 'estudio-aljibe' and h.activo and (select count(*) from fijas f where f.horario_id = h.id) < h.cupo order by h.dia, h.hora limit 1`);

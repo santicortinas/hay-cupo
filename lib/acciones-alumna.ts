@@ -109,5 +109,5 @@ export async function pedirBaja(_: Resultado, d: FormData) {
 export async function cambiarAlerta(_: Resultado, d: FormData) {
   const poner = d.get("poner") === "si";
   return comoAlumna("alumna_alerta($1, $2)", [d.get("clase"), poner],
-    poner ? "Alerta puesta. Si se libera un lugar, te avisamos en Inicio." : "Sacamos la alerta.");
+    poner ? "Listo. Si se libera un lugar, te avisamos en Inicio." : "Listo, no te avisamos más por esa clase.");
 }

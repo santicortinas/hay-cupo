@@ -84,7 +84,7 @@ test.describe("reglas de cuotas", () => {
     expect(await uno(`select crear_cuotas(${MES})`)).toBe(0);
     await db.query("select poner_plan($1, (select id from planes where veces = 2 and estudio_id = mi_estudio()), null)", [nueva]);
     expect(await uno(`select crear_cuotas(${MES})`)).toBe(1);
-    // Paga su plan, aunque tenga un solo lugar fijo.
+    // Paga su plan, aunque tenga un solo turno fijo.
     expect(await uno("select plan || ' ' || monto from cuotas where alumna_id = $1", [nueva])).toBe("2 veces por semana 72000");
     expect(await uno("select vence >= hoy() from cuotas where alumna_id = $1", [nueva])).toBe(true);
   });
@@ -197,7 +197,7 @@ test.describe("reglas de cuotas", () => {
 
   test("un formulario viejo de Ajustes no pisa lo que cambió", async () => {
     const plan = await uno("select guardar_plan(null, 'Viejo', null, 2, 70000)");
-    const antes = "Viejo||2||70000||";
+    const antes = "Viejo||2||70000|||";
     expect(await uno("select sin_cambios('plan', $1, $2)", [plan, antes])).toBe(true);
     await db.query("select guardar_plan($1, 'Viejo', null, 2, 80000)", [plan]);
     await falla("select sin_cambios('plan', $1, $2)", [plan, antes], /cambió en otra pantalla/);
@@ -434,7 +434,7 @@ test("cambia los precios en Ajustes y crea las cuotas del mes que viene", async 
   await precio.fill("55.5");
   await guardar.click();
   await expect(page.getByText(/Escribí el monto en pesos/)).toBeVisible();
-  await expect(planes.getByText(/Si cambiás el precio, le cambia a \d+ alumnas/).filter({ visible: true })).toBeVisible();
+  await expect(planes.getByText(/\d+ alumnas pagan .* por mes/).filter({ visible: true })).toBeVisible();
   await precio.fill("55.000");
   await guardar.click();
   await expect(page.getByText(/Guardamos el plan/)).toBeVisible();

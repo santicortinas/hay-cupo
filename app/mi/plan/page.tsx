@@ -4,9 +4,13 @@ import { redirect } from "next/navigation";
 import { Copiar } from "@/componentes/Copiar";
 import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { leerMarca, leerPanel, leerPlan, leerProgreso } from "@/lib/alumna";
-import { diaYMes, enDias, escribirle, fecha, LIBRE, pesos } from "@/lib/formato";
+import { diaYMes, enDias, escribirle, fecha, LIBRE, pesos, primeroDe, type Plan } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Mi plan", robots: { index: false } };
+
+/** Por qué una cuota no es el precio del plan. */
+const porque = ({ porque: p, desde }: Plan["cuotas"][number]) =>
+  p === "pausa" ? "Tiene el descuento de los días que estuviste en pausa" : p === "parte" ? `Empezaste el ${diaYMes(desde!)}: tu estudio puso este monto` : p === "antes" ? "Se creó con otro precio o con tu plan anterior, y no cambió" : "Tu estudio puso este monto a mano";
 
 export default async function MiPlan() {
   const p = await leerProgreso();
@@ -15,20 +19,21 @@ export default async function MiPlan() {
   if (!plan) redirect("/mi");
   const debe = plan.cuotas.filter((q) => q.pagado < q.monto);
   const quedan: [string, string, string][] = [];
-  const sinPago = panel?.impago && (panel.impago.vencida || panel.impago.este) ? "Se habilitan cuando tu estudio cargue el pago" : null;
+  const sinPago = panel?.impago && (panel.impago.vencida || panel.impago.este) ? "Las podés reservar cuando tu estudio cargue el pago" : null;
   if (panel?.plan) {
     const { clases, usadas } = panel.plan;
     quedan.push(clases === LIBRE
       ? ["Pase libre", "Sin tope", sinPago ?? "Reservá las que quieras"]
-      : ["Clases de este mes", `${Math.max(0, clases - usadas)} de ${clases}`, sinPago ?? "Las que no uses no pasan al mes siguiente"]);
+      : ["Clases de este mes", `${Math.max(0, clases - usadas)} de ${clases}`, sinPago ?? "Las que no uses se pierden al terminar el mes"]);
   }
   const vence = (fechas: string[]) => `${fechas.length === 1 ? "Vence" : "La primera vence"} el ${diaYMes(fechas[0])}`;
   if (panel?.recuperar.length) quedan.push(["Para recuperar", String(panel.recuperar.length), vence(panel.recuperar)]);
   if (panel?.sueltas.length) quedan.push(["Clases sueltas", String(panel.sueltas.length), vence(panel.sueltas)]);
-  if (panel?.impago?.sueltas) quedan.push(["Clases sueltas sin pagar", String(panel.impago.sueltas), "Se habilitan cuando tu estudio cargue el pago"]);
+  if (panel?.impago?.sueltas) quedan.push(["Clases sueltas sin pagar", String(panel.impago.sueltas), "Las podés usar cuando tu estudio cargue el pago"]);
   const mes = (iso: string) => fecha(iso, { month: "long", year: "numeric" });
   const whatsapp = (await leerMarca())?.whatsapp;
-  const conPlan = plan.planes.some((x) => x.suyo);
+  const suyo = plan.planes.find((x) => x.suyo);
+  const conPlan = !!suyo;
   const cambio = whatsapp && `https://wa.me/${whatsapp.slice(1)}?text=${encodeURIComponent(`Hola! Soy ${p.nombre.replace(/\.$/, "")}. ${conPlan ? "Quiero cambiar de plan" : "Quiero elegir un plan"}.`)}`;
   const nombre = p.nombre.replace(/\.$/, "");
   const lasQueDebe = debe.map((q) => (q.suelta ? q.plan! : `la cuota de ${fecha(q.mes, { month: "long" })}`));
@@ -67,6 +72,14 @@ export default async function MiPlan() {
             {plan.cuotas.length ? "No tenés cuotas para pagar." : conPlan ? "Cuando tu estudio cree la del mes, la ves acá." : "Todavía no tenés un plan."}
           </p>
         )}
+        {suyo && !suyo.nuevo && <p>Tu plan es «{suyo.nombre}» y sale {pesos(suyo.precio)} por mes.</p>}
+        {suyo?.nuevo && (
+          <div className="que-pasa">
+            <p><strong>Tu plan cambia de precio en {fecha(suyo.nuevo.desde, { month: "long" })}</strong></p>
+            <p>Hasta {fecha(primeroDe(suyo.nuevo.desde, -1), { month: "long" })}: {pesos(suyo.precio)} por mes.</p>
+            <p>Desde {fecha(suyo.nuevo.desde, { month: "long" })}: {pesos(suyo.nuevo.precio)} por mes.</p>
+          </div>
+        )}
         {sinCrear.map((m) => <p key={m}>La cuota de {fecha(m, { month: "long" })} todavía no está. Cuando tu estudio la cree, la ves acá.</p>)}
         {plan.alias && (
           <div className="alias">
@@ -97,7 +110,10 @@ export default async function MiPlan() {
                   {x.descripcion && <small>{x.descripcion}</small>}
                   {x.suyo && <small>Tu plan</small>}
                 </span>
-                <strong>{pesos(x.precio)}</strong>
+                <span className="marcas">
+                  <strong>{pesos(x.precio)}</strong>
+                  {x.nuevo && <small>Desde {fecha(x.nuevo.desde, { month: "long" })}: {pesos(x.nuevo.precio)}</small>}
+                </span>
               </li>
             ))}
           </ul>
@@ -117,6 +133,7 @@ export default async function MiPlan() {
                 <span>
                   <span className="mes">{mes(q.mes)}</span>
                   {q.plan && <small>{q.plan}</small>}
+                  {q.porque && <small>{porque(q)}</small>}
                   {q.pagos.map((x, i) => (
                     <small key={i}>
                       Pagaste {pesos(x.monto)} el {diaYMes(x.fecha)}, {x.medio}
