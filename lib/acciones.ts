@@ -5,7 +5,8 @@ import { comoUsuario } from "./base";
 import { leerCandidatas, leerMes, leerOpciones } from "./consultas";
 import { DEMO, EN_DEMO } from "./demo";
 import { ejecutarComo } from "./ejecutar";
-import { fecha, leerMonto, LIBRE, losDias, nombrePlan, normalizarTelefono, pesos, type Resultado, type TipoPlan } from "./formato";
+import { leerFilas } from "./leer-planilla";
+import { comparar, fecha, leerMonto, LIBRE, losDias, nombrePlan, normalizarTelefono, pesos, type FilaPlantilla, type Resultado, type TipoPlan } from "./formato";
 import { auth, exigirMiembro } from "./ingreso";
 
 async function ejecutar(sql: string, datos: unknown[], aviso: string | ((r: any) => string)): Promise<Resultado> {
@@ -48,6 +49,41 @@ export async function guardarAlumna(_: Resultado, d: FormData) {
     return id ? "Guardamos los cambios." : "Alumna agregada.";
   });
   return r && { ...r, nueva };
+}
+
+/** Lee la plantilla y devuelve lo que dice, sin guardar nada. */
+export async function leerPlantilla(d: FormData): Promise<{ error: string } | { filas: FilaPlantilla[] }> {
+  await exigirMiembro();
+  const archivo = d.get("archivo");
+  const otro = { error: "Ese archivo no es nuestra plantilla. Descargala, copiá ahí tus datos y subila." };
+  if (!(archivo instanceof File) || archivo.size > 900_000) return otro;
+  let filas: string[][];
+  try {
+    filas = leerFilas(Buffer.from(await archivo.arrayBuffer()));
+  } catch {
+    return otro;
+  }
+  const titulos = filas.findIndex((f) => ["nombre", "telefono", "plan"].every((t, i) => comparar(f[i] ?? "") === t));
+  if (titulos < 0) return otro;
+  const datos = filas.slice(titulos + 1).map(([nombre = "", telefono = "", plan = ""]) => ({ nombre: nombre.replace(/\s+/g, " "), telefono, plan }))
+    .filter((f) => (f.nombre || f.telefono || f.plan) && !comparar(f.nombre).startsWith("ejemplo:"));
+  if (!datos.length) return { error: "La plantilla está vacía. Completala desde la fila que sigue al ejemplo." };
+  if (datos.length > 300) return { error: `Tiene ${datos.length} alumnas. Se pueden cargar hasta 300 por vez: partila en dos.` };
+  return { filas: datos };
+}
+
+export async function cargarAlumnas(_: Resultado, d: FormData) {
+  let filas: FilaPlantilla[];
+  try {
+    filas = JSON.parse(String(d.get("filas")));
+    filas = filas.map((f) => ({ nombre: String(f.nombre), telefono: String(f.telefono), plan: String(f.plan) }));
+  } catch {
+    return { error: "No pudimos leer la lista. Volvé a subir la plantilla." };
+  }
+  const mal = filas.find((f) => (f.telefono && !normalizarTelefono(f.telefono)) || (f.plan && !ID.test(f.plan)));
+  if (mal) return { error: `${mal.nombre}: revisá el teléfono y el plan.` };
+  return ejecutar("cargar_alumnas($1::jsonb)", [JSON.stringify(filas.map((f) => ({ nombre: f.nombre, telefono: f.telefono ? normalizarTelefono(f.telefono) : null, plan: f.plan || null })))],
+    (n) => (n === 1 ? "Cargamos 1 alumna." : `Cargamos ${n} alumnas.`));
 }
 
 export async function pausarAlumna(_: Resultado, d: FormData) {

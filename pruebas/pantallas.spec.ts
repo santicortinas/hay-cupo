@@ -363,7 +363,7 @@ test("si la sesión se cerró al guardar, la entrada lo explica", async ({ page,
 
 test("la dueña borra una alumna", async ({ page }) => {
   await ingresar(page, "duena@aljibe.test");
-  await page.getByRole("link", { name: "Alumnas" }).click();
+  await page.getByRole("link", { name: "Alumnas", exact: true }).click();
   await page.getByLabel("Buscar por nombre").fill("zoe");
   await page.getByRole("button", { name: /Zoe T\./ }).click();
   const ficha = page.getByRole("dialog");

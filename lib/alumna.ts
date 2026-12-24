@@ -28,9 +28,18 @@ async function leer<T>(funcion: "alumna_panel" | "alumna_progreso" | "alumna_pla
   }
 }
 
+const conTarde = (opciones: PanelAlumna["opciones"], horas: number) =>
+  opciones.map((o) => ({ ...o, tarde: Date.parse(`${o.fecha}T${o.hora}-03:00`) - Date.now() < horas * 3_600_000 }));
+
 export async function leerPanel() {
   const p = await leer<PanelAlumna>("alumna_panel");
-  return p && { ...p, opciones: p.opciones.map((o) => ({ ...o, tarde: Date.parse(`${o.fecha}T${o.hora}-03:00`) - Date.now() < p.horas * 3_600_000 })) };
+  return p && { ...p, opciones: conTarde(p.opciones, p.horas) };
+}
+
+/** Por qué clases puede cambiar una suya. Solo para una que todavía está a tiempo. */
+export async function leerCambios(lugar: string, horas: number) {
+  const usuario = await exigirSesion();
+  return conTarde(await comoUsuario(usuario, async (db) => (await db.query("select alumna_cambios($1) as r", [lugar])).rows[0].r), horas);
 }
 export const leerProgreso = () => leer<Progreso>("alumna_progreso");
 /** null también si el estudio eligió no mostrar cuotas ni precios. */

@@ -279,6 +279,10 @@ export function normalizarTelefono(texto: string) {
   return /^\s*\+(?!54)/.test(texto) && n.length >= 8 && n.length <= 15 ? `+${n}` : null;
 }
 
+/** Igual que sin_tildes en la base: la ñ sigue siendo otra letra. */
+export const comparar = (s: string) => s.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase().replace(/[áéíóúü]/g, (c) => "aeiouu"["áéíóúü".indexOf(c)]);
+export type FilaPlantilla = { nombre: string; telefono: string; plan: string };
+
 /** Mensaje para la alumna. Lo manda la dueña desde su WhatsApp. */
 export function enlaceWhatsApp(
   telefono: string,

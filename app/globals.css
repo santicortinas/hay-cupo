@@ -1049,3 +1049,14 @@ a.ajuste::after { transform: rotate(-45deg); }
 /* El nombre manda: que no se mande a una el enlace de otra. */
 #invitada { font-size: 1.75rem; line-height: 1.2; font-weight: 650; overflow-wrap: anywhere; }
 .planes > li > .boton { margin-bottom: 1rem; }
+
+/* Cargar varias alumnas */
+.pasos, .por-cargar { grid-template-columns: minmax(0, 1fr); }
+.pasos li { grid-template-columns: 2.25rem minmax(0, 1fr); }
+#revisar:focus, #listas:focus { outline: 0; }
+.pasos label.boton { cursor: pointer; }
+.pasos label.boton:focus-within { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.por-cargar { display: grid; gap: 1rem; margin: 0.75rem 0 1.5rem; padding: 0; list-style: none; }
+.por-cargar li { padding: 1rem; border: 1px solid var(--linea); border-radius: 16px; }
+.por-cargar .que-falta { color: var(--alerta); font-weight: 600; }
+.seccion h3 + .lista-camas { margin: 0.5rem 0 1.5rem; }

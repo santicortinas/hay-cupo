@@ -468,6 +468,7 @@ export function Alumnas({ alumnas, ver, abrir, alta, ...resto }: { alumnas: Alum
         <h1>Alumnas</h1>
         <div className="acciones-titulo">
           <Link className="boton suave" href="/panel/turnos">Turnos fijos libres</Link>
+          <Link className="boton suave" href="/panel/cargar">Cargar varias</Link>
           {agregar("alumna-nueva", "Agregar alumna")}
         </div>
       </div>
@@ -498,6 +499,7 @@ export function Alumnas({ alumnas, ver, abrir, alta, ...resto }: { alumnas: Alum
       {vistas.length === 0 && (
         <div className="vacio">
           <h2>{!alumnas.length ? "Todavía no hay alumnas" : buscar.trim() ? "Ninguna alumna se llama así" : "No hay alumnas acá"}</h2>
+          {!alumnas.length && <p>Agregalas de a una, o todas juntas con «Cargar varias».</p>}
           {buscar.trim() && filtro > 0 && <p>Estás buscando solo en «{elegido.nombre}».</p>}
           {buscar.trim() && alumnas.length > 0 && (
             <div className="botones">

@@ -87,6 +87,12 @@ export async function reservarClase(_: Resultado, d: FormData) {
   return comoAlumna("alumna_reservar($1)", [d.get("clase")], `Listo, el lugar es tuyo.${d.has("cuando") ? ` Te esperan el ${String(d.get("cuando")).slice(0, 80)}.` : ""}`);
 }
 
+export async function cambiarClase(_: Resultado, d: FormData) {
+  const clase = String(d.get("clase"));
+  if (!/^[0-9a-f-]{36}$/.test(clase)) return { error: "No encontramos esa clase." };
+  return comoAlumna("alumna_cambiar($1, $2)", [d.get("lugar"), clase], `Listo, cambiaste tu clase. Te esperan el ${String(d.get("cuando")).slice(0, 80)}.`);
+}
+
 export async function guardarTelefono(_: Resultado, d: FormData) {
   if (DEMO) return EN_DEMO;
   const telefono = normalizarTelefono(String(d.get("telefono") ?? ""));

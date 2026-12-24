@@ -76,6 +76,7 @@ export default async function MisClases() {
           : `${p.horas === 1 ? "Falta" : "Faltan"} menos de ${horas}: perdés esta clase y se cobra igual. Avisá de todos modos, así otra puede usar tu lugar.`}
       </p>
       {turnoDe(c) && <p>{turnoDe(c)}</p>}
+      {c.aTiempo && !p.frenada && (!c.delPlan || p.plan) && <Link className="boton suave" href={`/mi/cambiar/${c.lugar}`}>Cambiarla por otra clase</Link>}
       {(!c.delPlan || p.plan) && (!(c.recupera || c.delPlan) || (c.delPlan ? pago(c.fecha) : !p.impago?.vencida)) && <p>Si al final podés, tocá «Al final voy» mientras tu lugar siga libre.</p>}
     </Accion>
   );

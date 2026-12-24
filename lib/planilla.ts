@@ -3,7 +3,7 @@ import { crc32 } from "node:zlib";
 // Un .xlsx es un zip con XML adentro. Va escrito a mano: con cinco formatos alcanza y evita sumar una librería.
 type Valor = string | number | null;
 type Tipo = "texto" | "plata" | "fecha" | "mes";
-type Hoja = { nombre: string; titulo: string; nota: string; columnas: { titulo: string; ancho: number; tipo?: Tipo }[]; filas: Valor[][] };
+type Hoja = { nombre: string; titulo: string; nota: string; columnas: { titulo: string; ancho: number; tipo?: Tipo }[]; filas: Valor[][]; /** Qué se puede elegir en una columna, como lista desplegable. */ elegir?: { columna: number; valores: string[] } };
 
 // Excel rechaza el archivo entero si aparece un carácter de control.
 const xml = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
@@ -16,7 +16,7 @@ const ESTILO = { nada: 0, titulo: 1, nota: 2, cabecera: 3, texto: 4, plata: 5, f
 const texto = (ref: string, v: string, s: number) => `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
 
 /** Planilla con título, filtros, encabezado fijo y, si hay plata, una fila de totales. */
-export function planilla({ nombre, titulo, nota, columnas, filas }: Hoja) {
+export function planilla({ nombre, titulo, nota, columnas, filas, elegir }: Hoja) {
   const letra = (i: number) => String.fromCharCode(65 + i);
   const ultima = letra(columnas.length - 1);
   const celda = (v: Valor, i: number, fila: number) => {
@@ -38,8 +38,11 @@ export function planilla({ nombre, titulo, nota, columnas, filas }: Hoja) {
       // 109 suma solo lo que dejan ver los filtros.
       ? `<c r="${letra(i)}${fin + 2}" s="${ESTILO.totalPlata}"><f>SUBTOTAL(109,${letra(i)}5:${letra(i)}${fin})</f><v>${filas.reduce((s, f) => s + Number(f[i] ?? 0), 0)}</v></c>`
       : texto(`${letra(i)}${fin + 2}`, i ? "" : "Total", ESTILO.total)).join("")}</row>`);
+  const lista = elegir?.valores.join(",") ?? "";
+  // Excel no admite comas ni más de 255 letras en estas listas: en ese caso va sin lista, y el plan se elige al revisar.
+  const conLista = lista && lista.length <= 255 && !elegir!.valores.some((v) => /[,"]/.test(v));
   const hoja = `<worksheet xmlns="${NS}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${
-    columnas.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.ancho}" customWidth="1"/>`).join("")}</cols><sheetData>${renglones.join("")}</sheetData><autoFilter ref="A4:${ultima}${Math.max(fin, 5)}"/><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/></worksheet>`;
+    columnas.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.ancho}" customWidth="1"/>`).join("")}</cols><sheetData>${renglones.join("")}</sheetData><autoFilter ref="A4:${ultima}${Math.max(fin, 5)}"/>${conLista ? `<dataValidations count="1"><dataValidation type="list" errorStyle="warning" allowBlank="1" sqref="${letra(elegir!.columna)}5:${letra(elegir!.columna)}${fin}"><formula1>"${xml(lista)}"</formula1></dataValidation></dataValidations>` : ""}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/></worksheet>`;
   return zip({
     "[Content_Types].xml": `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${TIPO}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${TIPO}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${TIPO}.styles+xml"/></Types>`,
     "_rels/.rels": `<Relationships xmlns="${RELS}"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
