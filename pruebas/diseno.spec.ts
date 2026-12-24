@@ -151,12 +151,12 @@ test.describe("pantallas de la dueña", () => {
     await ficha.getByRole("link", { name: "Cargar pago" }).click();
     await expect(page).toHaveURL(/cuotas\?alumna=/);
     const cuota = page.getByRole("region", { name: q.nombre });
-    await expect(cuota.getByLabel("Cuánto pagó")).toBeVisible();
+    await expect(cuota.getByLabel("Cuánto pagó").first()).toBeVisible();
     // Sin abrir WhatsApp de verdad.
     await cuota.getByRole("link", { name: "Recordarle por WhatsApp" }).evaluate((a) => a.addEventListener("click", (e) => e.preventDefault()));
     await cuota.getByRole("link", { name: "Recordarle por WhatsApp" }).click();
     await expect(cuota.getByText(/^Último recordatorio:/)).toBeVisible();
-    await db.query("update cuotas set recordada = null where id = $1", [q.id]);
+    await db.query("update cuotas set recordada = null where alumna_id = (select alumna_id from cuotas where id = $1)", [q.id]);
   });
 
   test("una búsqueda sin resultados ofrece agregarla o borrar lo escrito", async ({ page }) => {

@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { Client } from "pg";
 
@@ -202,7 +203,8 @@ test("la lista de alumnas se filtra por lo que hay para resolver", async ({ page
   await expect(filas).toHaveCount(n - 10);
   await expect(paginas.getByRole("button", { name: "Siguiente" })).toBeDisabled();
   await page.getByRole("link", { name: "Cuotas" }).click();
-  await page.locator(".cuotas .fila").first().click();
+  // Una que deba un solo mes.
+  await page.locator(".cuotas .fila").filter({ hasNotText: / y / }).first().click();
   const enlace = await page.getByRole("link", { name: "Recordarle por WhatsApp" }).getAttribute("href");
   expect(decodeURIComponent(enlace!)).toMatch(/^https:\/\/wa\.me\/549\d+\?text=Hola \S+! Te recuerdo que .+ la cuota de [a-z]+: \$\s?[\d.]+\. (Venció|Vence) el \d+ de [a-z]+\./);
   await page.goto("/panel/alumnas");
@@ -448,11 +450,16 @@ test("la dueña ve qué turnos fijos ofrecer y desde cuándo, y en Semana distin
   await page.getByRole("link", { name: "Turnos fijos libres" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Turnos fijos libres" })).toBeVisible();
   const dia = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"][h.dia - 1];
-  const fila = page.getByRole("region", { name: dia }).locator("li", { hasText: h.hora });
+  // Toda la semana de un vistazo: se toca el horario y se ve desde cuándo puede arrancar.
+  await page.getByRole("button", { name: h.hora < "13" ? "Mañana" : h.hora < "19" ? "Tarde" : "Noche", exact: true }).click();
+  await page.getByRole("button", { name: new RegExp(`^${dia} ${h.hora}, .*libre`) }).click();
+  const fila = page.getByRole("region", { name: `${dia} ${h.hora}` });
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id} ${v.nodes[0].html.slice(0, 120)}`)).toEqual([]);
   const despues = new Date(Date.parse(h.fecha) + 7 * 86_400_000);
   const enPalabras = (f: Date) => new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "long", timeZone: "UTC" }).format(f);
   await expect(fila).toContainText(`Puede arrancar el ${dia.toLowerCase()} ${enPalabras(despues)}`);
-  await fila.locator("summary").click();
+  const dar = fila.getByText("Dar este turno");
+  if (await dar.count()) await dar.click();
   await expect(fila).toContainText(`Sin lugar el ${dia.toLowerCase()} ${enPalabras(new Date(h.fecha))}`);
   await admin.query("update clases set cupo = $2 where id = $1", [h.clase, h.cupo]);
   await admin.end();

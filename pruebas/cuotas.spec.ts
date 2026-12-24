@@ -310,6 +310,7 @@ test("si se corta la conexión después de guardar un pago, queda lo escrito y r
   try {
     await entrar(page);
     await page.goto("/panel/cuotas");
+    await page.getByLabel("Buscar por nombre").fill(nombre);
     await page.getByRole("region", { name: "Deben", exact: true }).getByRole("button", { name: nombre }).click();
     const panel = page.locator(".cobro");
     await panel.getByLabel("Cuánto pagó").fill("10.000");
@@ -319,11 +320,11 @@ test("si se corta la conexión después de guardar un pago, queda lo escrito y r
       await r.fetch();
       await r.abort();
     });
-    await panel.getByRole("button", { name: "Cargar pago" }).click();
+    await panel.getByRole("button", { name: /^Cobrar/ }).click();
     await expect(panel.getByText(/No pudimos confirmar si se guardó/)).toBeVisible();
     await expect(panel.getByLabel("Cuánto pagó")).toHaveValue("10.000");
     await page.unrouteAll();
-    await panel.getByRole("button", { name: "Cargar pago" }).click();
+    await panel.getByRole("button", { name: /^Cobrar/ }).click();
     await expect(page.getByText(/Esta cuota cambió y no cargamos el pago/)).toBeVisible();
     await expect(panel.getByLabel("Cuánto pagó")).not.toHaveValue("10.000");
     expect(await uno("select pagado($1)", [id])).toBe(10000);
@@ -347,11 +348,11 @@ test("en computadora se cobra al costado de la lista, y pasa a la que sigue", as
   await page.keyboard.press("Escape");
   await expect(filas.nth(i)).toBeFocused();
   // Sin elegir cómo pagó no se carga nada.
-  await cobro.getByRole("button", { name: `Cargar pago y pasar a ${sigue}` }).click();
+  await cobro.getByRole("button", { name: new RegExp(`^Cobrar .* y pasar a ${sigue}$`) }).click();
   await expect(cobro.getByRole("heading", { name: nombre })).toBeVisible();
   await cobro.getByLabel("Cuánto pagó").fill("1.000");
   await cobro.getByText("Tarjeta", { exact: true }).click();
-  await cobro.getByRole("button", { name: `Cargar pago y pasar a ${sigue}` }).click();
+  await cobro.getByRole("button", { name: `Cobrar $ 1.000 y pasar a ${sigue}` }).click();
   await expect(cobro.getByRole("heading", { name: sigue })).toBeFocused();
   await expect(page.getByText(`Pago de ${nombre} cargado. Le quedan`, { exact: false })).toBeVisible();
   const { rowCount } = await db.query("delete from pagos where medio = 'tarjeta' and monto = 1000 and fecha = hoy() returning id");
@@ -362,27 +363,39 @@ test("en el celular carga una parte, el resto, y anula un pago", async ({ page }
   await page.setViewportSize({ width: 375, height: 812 });
   await entrar(page);
   await page.getByRole("link", { name: "Cuotas" }).click();
-  await expect(page.getByRole("region", { name: "Deben de meses anteriores" })).toContainText("Nora V.");
   const deben = page.getByRole("region", { name: "Deben", exact: true });
+  // Debe dos meses: es una sola fila, la primera, con el total. Se cobra primero lo más viejo.
+  await expect(deben.locator(".fila").first()).toContainText(/Nora V\..*Debe .+ y .+/s);
+  await expect(deben.getByRole("button", { name: /^Nora V\./ })).toHaveCount(1);
   await deben.getByRole("button", { name: /^Nora V\./ }).click();
-  const panel = page.getByRole("dialog");
+  const nora = page.getByRole("region", { name: "Nora V." });
+  await expect(nora.getByRole("button", { name: /^Cobrar/ })).toHaveCount(2);
+  const panel = nora.locator(".acciones-clase > .acciones-clase").nth(1);
+  await panel.getByText("Pagó otra cantidad u otro día").click();
   await panel.getByLabel("Cuánto pagó").fill("20.000");
   await panel.getByText("Efectivo", { exact: true }).click();
-  await panel.getByRole("button", { name: "Cargar pago" }).click();
-  await expect(panel.getByText(/Pago cargado\. Le quedan \$/)).toBeVisible();
+  await panel.getByRole("button", { name: "Cobrar $ 20.000" }).click();
+  await expect(page.getByText(/Pago cargado\. Le quedan \$/).filter({ visible: true }).first()).toBeVisible();
   // El monto sugerido ya es lo que falta.
   await expect(panel.getByLabel("Cuánto pagó")).toHaveValue("52.000");
   await panel.getByText("Transferencia", { exact: true }).click();
-  await panel.getByRole("button", { name: "Cargar pago" }).click();
+  await panel.getByRole("button", { name: "Cobrar $ 52.000" }).click();
   await expect(page.getByText("Pago cargado. La cuota está paga.").filter({ visible: true }).first()).toBeVisible();
-  await page.getByText(/^Ver .* al día$/).click();
-  await page.getByRole("region", { name: "Al día" }).getByRole("button", { name: /^Nora V\./ }).click();
-  await panel.locator("summary", { hasText: "el pago de $ 20.000" }).click();
-  await panel.getByLabel("Motivo").first().fill("Lo cargué dos veces");
-  await panel.getByRole("button", { name: "Sí, anular el pago" }).first().click();
+  // Le queda la otra. Los pagos de la que ya está están abajo.
+  await expect(nora.getByRole("button", { name: /^Cobrar/ })).toHaveCount(1);
+  await nora.locator("summary", { hasText: "pagos y monto" }).last().click();
+  await nora.locator("summary", { hasText: "el pago de $ 20.000" }).click();
+  await nora.getByLabel("Motivo").filter({ visible: true }).first().fill("Lo cargué dos veces");
+  await nora.getByRole("button", { name: "Sí, anular el pago" }).filter({ visible: true }).first().click();
   await expect(page.getByText("Pago anulado. Queda en el registro.").filter({ visible: true }).first()).toBeVisible();
-  await deben.getByRole("button", { name: /^Nora V\./ }).click();
-  await expect(panel.getByText("Anulado: Lo cargué dos veces.")).toBeVisible();
+  await expect(nora.getByText("Anulado: Lo cargué dos veces.")).toBeVisible();
+  await expect(nora.getByRole("button", { name: /^Cobrar/ })).toHaveCount(2);
+  // El total de arriba suma también lo de los meses anteriores.
+  const total = (await page.getByText(/^Te deben/).innerText()).match(/[\d.]+\d/)![0];
+  await page.getByRole("button", { name: /^Al día \d+$/ }).click();
+  await expect(page.getByRole("region", { name: "Al día" }).locator(".fila").first()).toContainText(/Pagó|No paga|Sin cargo|anulada/);
+  const suma = await uno(`select sum(q.monto - pagado(q.id))::int from cuotas q where q.estudio_id = (select estudio_id from miembros where usuario_id = $1) and q.mes <= ${MES} and pagado(q.id) < q.monto`, [ids["duena@aljibe.test"]]);
+  expect(Number(total.replaceAll(".", ""))).toBe(suma);
 });
 
 test("cambia los precios en Ajustes y crea las cuotas del mes que viene", async ({ page }) => {

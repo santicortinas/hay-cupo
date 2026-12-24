@@ -35,9 +35,9 @@ En un estudio de reformer hay pocas camas y cada alumna tiene la suya en un hora
 
 ![La app de la alumna: su próxima clase, su mes y su progreso](alumna.png)
 
-**Sacar peso de las pantallas.** La primera versión metía todo en tarjetas iguales y nada se destacaba. Ahora cada pantalla muestra una cosa en grande: la hora de la próxima clase, la plata cobrada. Lo demás va en listas simples, y las explicaciones largas se abren al tocarlas.
+**Sacar peso de las pantallas.** La primera versión metía todo en tarjetas iguales y nada se destacaba. Ahora cada pantalla muestra una cosa en grande: la hora de la próxima clase, la plata que falta cobrar. Lo demás va en listas simples, y las explicaciones largas se abren al tocarlas.
 
-**Cobrar sin abrir ventanas.** En computadora, la lista va a la izquierda y el cobro a la derecha. Al cargar un pago, pasa a la alumna que sigue.
+**Cobrar sin abrir ventanas.** En el celular, el cobro se abre en la misma lista. En computadora, la lista va a la izquierda y el cobro a la derecha. Al cargar un pago, pasa a la alumna que sigue.
 
 ![Cuotas en computadora, con la lista y el cobro al costado](cuotas-computadora.png)
 

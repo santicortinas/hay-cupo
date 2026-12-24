@@ -18,12 +18,12 @@ export function Pasar({ que, antes, despues, hoy }: { que: string; antes?: Ir; d
   );
 }
 
-/** Los turnos fijos libres se miran de dos formas: en el mes o en una lista. */
+/** Los turnos fijos libres se miran de dos formas: en el mes o en la semana. */
 export function VistasTurnos({ lista }: { lista?: boolean }) {
   return (
     <nav className="vistas" aria-label="Cómo verlo">
       <Link href="/panel/calendario" aria-current={lista ? undefined : "page"}>Mes</Link>
-      <Link href="/panel/turnos" aria-current={lista ? "page" : undefined}>Lista</Link>
+      <Link href="/panel/turnos" aria-current={lista ? "page" : undefined}>Semana</Link>
     </nav>
   );
 }

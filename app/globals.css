@@ -609,8 +609,6 @@ button.cama { flex-direction: row; align-items: center; justify-content: flex-st
 .mes-en-ficha li { display: block; }
 .mes-en-ficha h2 { margin-bottom: 0.75rem; font-size: 1.125rem; }
 .mes-en-ficha .calendario .largo { display: none; }
-.para-ofrecer { display: grid; gap: 1.75rem; }
-.para-ofrecer h2 { margin-bottom: 0.625rem; }
 .ya-viene { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-height: 60px; }
 .mes-y-dia h2 { margin-bottom: 0.75rem; }
 .mes-y-dia .turnos { display: grid; gap: 0.5rem; }
@@ -992,3 +990,52 @@ a.ajuste::after { transform: rotate(-45deg); }
 .lo-que-sigue .avance { margin-block: 0.5rem; }
 .cuenta-alumna { margin-top: 1.5rem; }
 .madera > .boton { margin-top: 0.75rem; }
+/* Cuotas: lo que falta cobrar, arriba de todo. */
+.te-deben { margin-inline: -1rem; padding: 1.25rem 1rem; }
+.te-deben h1 { flex: 1 1 12rem; }
+.te-deben .plata strong { font-size: min(3.25rem, 14vw); line-height: 1; }
+.cuotas .cobro { margin: 0 -1rem; padding: 0.5rem 1rem 1.5rem; background: var(--panel); }
+.cuotas .fila[aria-expanded="true"] { margin-inline: -1rem; padding-inline: 1rem; width: calc(100% + 2rem); background: var(--panel); }
+.cuotas .fila { scroll-margin-top: 5rem; }
+.recordar { position: sticky; z-index: 2; bottom: calc(4rem + env(safe-area-inset-bottom)); padding-block: 0.625rem; background: var(--fondo); }
+.recordar .boton { width: 100%; }
+.recordar:empty { display: none; }
+.al-pie { margin-top: 1rem; }
+@media (min-width: 960px) {
+  .te-deben { margin-inline: 0; padding: 1.5rem; border-radius: 16px; }
+  .recordar { position: static; }
+}
+/* Turnos fijos libres: toda la semana de un vistazo. */
+.lugares-fijos { display: grid; grid-template-columns: minmax(3rem, auto) repeat(var(--dias), minmax(0, 1fr)); gap: 6px; margin-bottom: 1rem; }
+.lugares-fijos > * { display: grid; place-items: center; min-width: 0; min-height: 44px; padding: 0; border: 1.5px solid transparent; border-radius: 8px; background: var(--panel); }
+.lugares-fijos > .dia { min-height: 1.75rem; background: none; font-size: 0.875rem; font-weight: 600; }
+.lugares-fijos > .hora { padding: 0 0.25rem; background: var(--hora); color: var(--sobre-hora); font-size: 0.875rem; font-stretch: 85%; font-weight: 650; }
+.lugares-fijos > button { border-color: var(--libre); background: var(--libre-fondo); color: var(--libre); font-size: 1.125rem; font-weight: 650; }
+.lugares-fijos > button.media { border-style: dashed; }
+.lugares-fijos > button[aria-pressed="true"] { background: var(--libre); color: var(--blanco); }
+.turno-elegido { display: grid; gap: 0.75rem; padding: 1rem; border: 1px solid var(--borde); border-radius: 16px; background: var(--blanco); }
+.turno-elegido > :is(h2, .plegable) { margin: 0; }
+.turno-elegido .boton { width: 100%; justify-content: center; }
+@media (max-width: 1099px) {
+  .turno-elegido { position: sticky; z-index: 2; bottom: calc(4.5rem + env(safe-area-inset-bottom)); max-height: 60dvh; overflow-y: auto; }
+}
+@media (min-width: 960px) and (max-width: 1099px) { .turno-elegido { bottom: 1rem; } }
+@media (min-width: 1100px) {
+  .semana-libre { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); gap: 2.5rem; align-items: start; }
+  .turno-elegido { position: sticky; top: 1.5rem; padding: 1.5rem; }
+  .lugares-fijos > * { min-height: 56px; }
+}
+.recordar.suelto { position: static; }
+.cobro .formulario > .boton { width: 100%; }
+.cobro .plegable > label + label { margin-top: 0.75rem; }
+/* Con la letra muy grande, lo que queda fijo taparía media pantalla. */
+.cobros > div, .semana-libre { container-type: inline-size; }
+@container (width < 14rem) { .recordar, .turno-elegido { position: static; max-height: none; } }
+@media (max-width: 1099px) {
+  .lugares-fijos { gap: 4px; }
+  .turno-elegido { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0.5rem; padding: 0.75rem 1rem; }
+  .turno-elegido > :is(h2, p, .plegable[open]) { grid-column: 1 / -1; }
+  .turno-elegido .plegable > summary.boton { display: flex; }
+}
+/* En una pantalla baja no queda lugar para la grilla. */
+@media (max-width: 1099px) and (max-height: 700px) { .turno-elegido { position: static; max-height: none; } }

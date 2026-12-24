@@ -282,9 +282,8 @@ test.describe("en pantalla", () => {
     await expect(pasos.locator("[aria-current]")).toContainText("Dale su turno fijo");
     await pasos.getByRole("link", { name: "Ir a Cuotas" }).click();
     // Llega con su cuota abierta, y después vuelve a la ficha.
-    const cobro = page.getByRole("dialog", { name: NOMBRE });
-    await expect(cobro.getByRole("button", { name: "Cargar pago" })).toBeVisible();
-    await cobro.getByRole("button", { name: "Cerrar" }).click();
+    const cobro = page.getByRole("region", { name: NOMBRE });
+    await expect(cobro.getByRole("button", { name: /^Cobrar/ })).toBeVisible();
     await page.getByRole("link", { name: `Volver a la ficha de ${NOMBRE}` }).click();
     const ficha = page.getByRole("dialog", { name: NOMBRE });
     await ficha.getByRole("button", { name: "Crear invitación" }).click();
@@ -315,7 +314,7 @@ test.describe("en pantalla", () => {
   test("Hoy avisa qué cuotas faltan, y Cuotas deja recordarles a todas", async ({ page }) => {
     await ingresar(page);
     await page.goto("/panel/cuotas");
-    await page.getByRole("button", { name: "Recordarles a todas" }).click();
+    await page.getByRole("button", { name: /^Recordarles a las \d+$/ }).click();
     const lista = page.getByRole("dialog", { name: "Recordarles a todas" });
     expect(await lista.locator("li").count()).toBeGreaterThan(1);
     await expect(lista.getByRole("link", { name: /^Recordarle/ }).first()).toHaveAttribute("href", /wa\.me/);

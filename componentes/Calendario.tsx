@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import { buscarMes, ponerFija } from "@/lib/acciones";
-import { arranque, camaPara, comoEsta, DIAS, diaSemana, diaYMes, fecha, libresPorTipo, losDias, quedaLibre, SEMANAS, type Alumna, type Clase, type Horario, type Profe } from "@/lib/formato";
+import { arranque, camaPara, comoEsta, DIAS, diaSemana, diaYMes, fecha, libresPorTipo, losDias, luzDeHora, MOMENTOS, quedaLibre, SEMANAS, type Alumna, type Clase, type Horario, type Profe } from "@/lib/formato";
+import { useAncha } from "./ancha";
 import { Accion } from "./Accion";
 import { Avisos } from "./Avisos";
+import { Copiar } from "./Copiar";
 import { ComoArranca, CuandoViene } from "./Horarios";
 import { VerClase } from "./VerClase";
 
@@ -95,11 +97,11 @@ function DarFijo({ h, alumnas, alumna, onHecho }: { h: Horario; alumnas: Alumna[
 }
 
 /** Los horarios de un día de la semana con cama para dar. Con `alumna`, son para ella. */
-function TurnosFijos({ dia, titulo, horarios, alumnas = [], alumna, onHecho }: { dia: number; titulo?: string; horarios: Horario[]; alumnas?: Alumna[] } & Pick<React.ComponentProps<typeof DarFijo>, "alumna" | "onHecho">) {
+function TurnosFijos({ dia, horarios, alumnas = [], alumna, onHecho }: { dia: number; horarios: Horario[]; alumnas?: Alumna[] } & Pick<React.ComponentProps<typeof DarFijo>, "alumna" | "onHecho">) {
   const conLugar = horarios.filter((h) => h.dia === dia && quedan(h).length > 0);
   return (
     <section aria-labelledby={`fijos-${dia}`}>
-      <h2 id={`fijos-${dia}`}>{titulo ?? `Turnos fijos libres de ${enPlural(dia)}`}</h2>
+      <h2 id={`fijos-${dia}`}>Turnos fijos libres de {enPlural(dia)}</h2>
       {conLugar.length === 0 ? <p>No queda ninguno. Para liberar una cama o sumar otra, andá a Horarios.</p> : (
         <ul className="turnos-fijos">
           {conLugar.map((h) => {
@@ -194,12 +196,68 @@ export function ElegirFijo({ a, horarios, alHacer }: { a: Alumna; horarios: Hora
   );
 }
 
-/** Todos los turnos fijos libres, día por día, para ofrecerle a alguien. */
+/** Todos los turnos fijos libres en la semana, para ofrecerle a alguien. Se toca uno y se ve desde cuándo puede arrancar. */
 export function ParaOfrecer({ horarios, alumnas }: { horarios: Horario[]; alumnas: Alumna[] }) {
+  const ancha = useAncha();
+  const libres = horarios.filter((h) => quedan(h).length > 0);
+  const [pedido, pedir] = useState("");
+  const [elegido, elegir] = useState("");
+  const momentos = (Object.keys(MOMENTOS) as (keyof typeof MOMENTOS)[]).filter((m) => libres.some((h) => luzDeHora(h.hora) === m));
+  const momento = momentos.find((m) => m === pedido);
+  const visibles = libres.filter((h) => !momento || luzDeHora(h.hora) === momento);
+  const h = visibles.find((x) => x.id === elegido) ?? visibles[0];
+  if (!h) return null;
+  const horas = [...new Set(visibles.map((x) => x.hora))].sort();
+  const dias = DIAS.slice(0, horarios.some((x) => x.dia === 7) ? 7 : 6);
+  const cuantas = (x: Horario) => {
+    const suyas = quedan(x);
+    const enteras = suyas.filter((q) => q === 0).length;
+    const medias = ([1, 2] as const).filter((s) => suyas.includes(s));
+    const texto = [enteras && (enteras === 1 ? "1 cama libre" : `${enteras} camas libres`), ...medias.map((s) => `${suyas.filter((q) => q === s).length} libre ${SEMANAS[s]}`)].filter(Boolean).join(", ");
+    return { enteras, medias, texto, n: enteras || suyas.length };
+  };
+  const { enteras, medias, texto } = cuantas(h);
+  const { arranca } = arranque(h, enteras ? null : medias[0]);
+  const formulario = <DarFijo key={`${h.id}-${quedan(h).join()}`} h={h} alumnas={alumnas} />;
   return (
     <Avisos>
-      <div className="para-ofrecer">
-        {DIAS.map((d, i) => fijosDel(horarios, i + 1) > 0 && <TurnosFijos key={d} dia={i + 1} titulo={d} horarios={horarios} alumnas={alumnas} />)}
+      <div className="semana-libre">
+        <div>
+          {momentos.length > 1 && (
+            <div className="pestanas" role="group" aria-label="A qué hora">
+              <button type="button" aria-pressed={!momento} onClick={() => pedir("")}>Todo</button>
+              {momentos.map((m) => <button key={m} type="button" aria-pressed={m === momento} onClick={() => pedir(m)}>{MOMENTOS[m]}</button>)}
+            </div>
+          )}
+          <div className="lugares-fijos" style={{ "--dias": dias.length } as React.CSSProperties}>
+            {dias.map((d, i) => <span key={d} className="dia" style={{ gridColumn: i + 2 }} aria-hidden="true">{d.slice(0, 3)}</span>)}
+            {horas.map((hora, i) => <span key={hora} className={`hora ${luzDeHora(hora)}`} style={{ gridRow: i + 2 }} aria-hidden="true">{hora}</span>)}
+            {horas.flatMap((hora, i) => dias.map((d, j) => {
+              const x = visibles.find((y) => y.hora === hora && y.dia === j + 1);
+              const donde = { gridRow: i + 2, gridColumn: j + 2 };
+              if (!x) return <span key={`${d}${hora}`} style={donde} aria-hidden="true" />;
+              const suyo = cuantas(x);
+              return (
+                <button key={x.id} type="button" style={donde} className={suyo.enteras ? undefined : "media"} aria-pressed={x === h} onClick={() => elegir(x.id)}>
+                  <span aria-hidden="true">{suyo.n}</span>
+                  <span className="oculto">{d} {hora}, {suyo.texto}</span>
+                </button>
+              );
+            }))}
+          </div>
+          {visibles.some((x) => !cuantas(x).enteras) && <p className="nota">Con el borde cortado, la cama está libre solo dos semanas por mes.</p>}
+        </div>
+        <section className="turno-elegido" aria-labelledby="t-turno">
+          <h2 id="t-turno">{DIAS[h.dia - 1]} {h.hora}</h2>
+          <p role="status">Con {h.profe}. {texto[0].toUpperCase() + texto.slice(1)}.{arranca && <> Puede arrancar <strong>{losDias([arranca])}</strong>.</>}</p>
+          {ancha ? formulario : (
+            <details key={`dar-${h.id}`} className="plegable">
+              <summary className="boton">Dar este turno</summary>
+              {formulario}
+            </details>
+          )}
+          <Copiar key={`copiar-${h.id}`} texto={`Tengo un lugar fijo ${enPlural(h.dia)} a las ${h.hora}, con ${h.profe}${enteras ? "" : ` (${medias.map((s) => SEMANAS[s]).join(" o ")} del mes)`}.${arranca ? ` Podés arrancar ${losDias([arranca])}.` : ""} ¿Te sirve?`}>Copiar mensaje</Copiar>
+        </section>
       </div>
     </Avisos>
   );

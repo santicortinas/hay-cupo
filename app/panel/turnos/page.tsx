@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Turnos fijos libres" };
 export default async function PaginaTurnos() {
   const { usuarioId } = await exigirDuena();
   const [horarios, alumnas] = await Promise.all([leerHorarios(usuarioId), leerAlumnas(usuarioId)]);
-  const hay = horarios.some((h) => h.camas.some((k) => quedaLibre(k) !== null));
+  const cuantos = horarios.flatMap((h) => h.camas.map(quedaLibre)).filter((q) => q !== null).length;
   // Para pegar en WhatsApp.
   const lista = DIAS.flatMap((d, i) => {
     const horas = horarios.filter((h) => h.dia === i + 1).flatMap((h) => {
@@ -24,14 +24,14 @@ export default async function PaginaTurnos() {
   });
   return (
     <ViewTransition>
-      <div className="pagina-estrecha">
+      <div className="pagina-calendario">
         <header className="titulo con-acciones">
           <div>
             <h1>Turnos fijos libres</h1>
-            <p>{hay ? "Lo que le podés ofrecer a quien quiere venir siempre el mismo día. Si es nueva, primero agregala en Alumnas." : "No queda ninguno. Para liberar una cama o sumar otra, andá a Horarios."}</p>
+            <p>{cuantos ? `${cuantos === 1 ? "1 lugar" : `${cuantos} lugares`}. El número dice cuántas camas hay.` : "No queda ninguno. Para liberar una cama o sumar otra, andá a Horarios."}</p>
           </div>
           <div className="acciones-titulo">
-            {hay && <Copiar texto={["Turnos fijos libres:", ...lista].join("\n")}>Copiar la lista</Copiar>}
+            {cuantos > 0 && <Copiar texto={["Turnos fijos libres:", ...lista].join("\n")}>Copiar la lista</Copiar>}
             <VistasTurnos lista />
           </div>
         </header>
