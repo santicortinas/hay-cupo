@@ -45,27 +45,23 @@ function Campos({ t, p }: { t: (typeof TIPOS)[number]; p?: PlanEstudio }) {
 function Fila({ t, p }: { t: (typeof TIPOS)[number]; p: PlanEstudio }) {
   return (
     <li>
-      <div className="cabeza">
-        <span className="quien">
-          <strong>{p.nombre}</strong>
-          <small>
-            {pesos(p.precio)}
-            {p.dias ? `. Vencen a los ${enDias(p.dias)}` : ` por mes. ${cuantas(p.alumnas)}`}
-            {!p.activo && ". Ya no se ofrece"}
-          </small>
-        </span>
-        {p.activo && (
-          <Accion accion={mostrarPlan} ocultos={{ plan: p.id, ver: p.visible ? "no" : "si" }} prendido={p.visible} boton={<>La ven<span className="oculto"> las alumnas: {p.nombre}</span></>} />
-        )}
-      </div>
       <details className="plegable">
-        <summary>Editar<span className="oculto"> {p.nombre}</span></summary>
+        <summary>
+          <span className="quien">
+            <strong>{p.nombre}</strong>
+            <small>
+              {pesos(p.precio)}
+              {p.dias ? `. Vencen a los ${enDias(p.dias)}` : ` por mes. ${cuantas(p.alumnas)}`}
+              {!p.activo && ". Ya no se ofrece"}
+            </small>
+          </span>
+        </summary>
         <Accion accion={guardarPlan} ocultos={{ plan: p.id, tipo: t.tipo, antes: antes(p), automatico: nombrePlan(t.tipo, p.veces ?? p.clases ?? p.sueltas ?? 0) }} boton="Guardar plan">
           <Fragment key={antes(p)}>
             <Campos t={t} p={p} />
           </Fragment>
           {p.sueltas ? <p>Lo que ya vendiste queda igual.</p> : p.alumnas > 0 && (
-            <p>Si cambiás el precio, le cambia a {cuantas(p.alumnas)} en las cuotas que crees desde ahora. Las que ya están creadas quedan igual.{t.tipo === "mes" && " Si cambiás la cantidad, vale también para este mes."}</p>
+            <p>Si cambiás el precio, le cambia a {cuantas(p.alumnas)} desde el mes que viene. La cuota de este mes no cambia, ni las que ya tienen un pago o un monto puesto a mano.{t.tipo === "mes" && " Si cambiás la cantidad, vale también para este mes."}</p>
           )}
         </Accion>
         {p.activo ? (
@@ -76,6 +72,9 @@ function Fila({ t, p }: { t: (typeof TIPOS)[number]; p: PlanEstudio }) {
           <Accion key="volver" accion={activarPlan} ocultos={{ plan: p.id, activo: "si" }} boton={<>Volver a ofrecer<span className="oculto"> {p.nombre}</span></>} />
         )}
       </details>
+      {p.activo && (
+        <Accion accion={mostrarPlan} ocultos={{ plan: p.id, ver: p.visible ? "no" : "si" }} prendido={p.visible} boton={<>La ven<span className="oculto"> las alumnas: {p.nombre}</span></>} />
+      )}
     </li>
   );
 }

@@ -59,7 +59,7 @@ En un estudio de reformer hay pocas camas y cada alumna tiene la suya en un hora
 **Una demo abierta sin que se rompa.** Cualquiera entra con un botón y puede tocar todo lo cotidiano. La primera visita de cada día la encuentra como nueva.
 
 ## Resultado
-Una app funcionando en celular y computadora, que se puede agregar al inicio del teléfono y manda avisos. Tiene 264 pruebas automáticas de reglas, permisos, recorridos y accesibilidad.
+Una app funcionando en celular y computadora, que se puede agregar al inicio del teléfono y manda avisos. Tiene 265 pruebas automáticas de reglas, permisos, recorridos y accesibilidad.
 
 Todavía no la usa un estudio real. El próximo paso es probarla con uno.
 

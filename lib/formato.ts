@@ -367,7 +367,7 @@ export function coloresDe(marca: MarcaEstudio) {
 
 type CosaAviso = { fecha: string | null; hora: string; dia: number | null; nuevoDia: number | null; nuevaHora: string | null; alumna: string | null; /** El estudio cerró sin que se recupere. */ pierde?: boolean; /** Solo en el resumen y en los pagos. */ datos?: ResumenDia | null };
 export type AvisoGuardado = {
-  tipo: "cancelada" | "reabierta" | "asignada" | "sacada" | "falta" | "falta_tarde" | "horario_nuevo" | "horario_sacado" | "horario_baja" | "horario_cambio" | "horario_soltada" | "baja" | "resumen" | "pago" | "vuelve";
+  tipo: "cancelada" | "reabierta" | "asignada" | "sacada" | "falta" | "falta_tarde" | "horario_nuevo" | "horario_sacado" | "horario_baja" | "horario_cambio" | "horario_soltada" | "baja" | "resumen" | "pago" | "vuelve" | "cuotas";
   creado: string;
   visto: boolean;
   /** Las clases o los horarios de un mismo cambio. */
@@ -390,6 +390,7 @@ const lunesDe = (iso: string) => Math.floor((Date.parse(iso) / 86_400_000 + 3) /
 export function irDe({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas">, alumna: boolean, hoy: string): { ir: string; ver: string } {
   if (alumna && tipo === "pago") return { ir: "/mi/reservar", ver: "Ver los horarios" };
   if (alumna) return tipo === "cancelada" || tipo === "horario_soltada" ? { ir: "/mi/reservar", ver: "Elegir otra clase" } : { ir: "/mi", ver: "Ver mis clases" };
+  if (tipo === "cuotas") return { ir: (cosas[0].datos as unknown as { mes: string }).mes > hoy ? "/panel/cuotas?mes=1" : "/panel/cuotas", ver: "Ver las cuotas" };
   if (tipo === "baja") return { ir: "/panel/alumnas?ver=baja", ver: "Ver quién la pidió" };
   const semana = cosas[0].fecha ? lunesDe(cosas[0].fecha) - lunesDe(hoy) : 0;
   return { ir: semana ? `/panel/semana?semana=${semana}` : "/panel/semana", ver: "Ver la semana" };
@@ -429,6 +430,10 @@ export function textoAviso({ tipo, cosas }: Pick<AvisoGuardado, "tipo" | "cosas"
     case "pago": {
       const { mes, suelta } = c.datos as unknown as { mes: string; suelta: boolean };
       return { titulo: "Tu estudio cargó tu pago", texto: suelta ? "Ya podés usar tus clases sueltas." : `Tu cuota de ${fecha(mes, { month: "long" })} está paga.` };
+    }
+    case "cuotas": {
+      const { mes, n: creadas } = c.datos as unknown as { mes: string; n: number };
+      return { titulo: `Ya están las cuotas de ${fecha(mes, { month: "long" })}`, texto: creadas === 1 ? "Creamos la de 1 alumna, con el precio de su plan." : `Creamos las de ${creadas} alumnas, con el precio de su plan.` };
     }
     case "baja":
       return { titulo: "Una alumna quiere dejar el estudio", texto: `${c.alumna} lo pidió desde su app. No cambia nada hasta que lo confirmes en su ficha.` };

@@ -34,6 +34,8 @@ const monto = (id: string) => uno("select monto from cuotas where id = $1", [id]
 test.describe("reglas de cuotas", () => {
   test.beforeEach(async () => {
     await db.query("begin");
+    // A fin de mes el reloj de la mañana ya las pudo haber creado.
+    await db.query(`delete from cuotas where mes = ${QUE_VIENE}`);
     await soy("duena@aljibe.test");
   });
   test.afterEach(() => db.query("rollback"));
@@ -46,10 +48,33 @@ test.describe("reglas de cuotas", () => {
       expect(await monto(await cuota(nombre, QUE_VIENE)), nombre).toBe(precio);
     expect(await uno(`select bool_and(extract(day from vence) = 10) from cuotas where estudio_id = mi_estudio() and mes = ${QUE_VIENE}`)).toBe(true);
     expect(await uno(`select crear_cuotas(${QUE_VIENE})`)).toBe(0);
-    // Un aumento no cambia las que ya están.
+    // Un aumento llega a las del mes que viene, salvo a la que ya pagó algo o tiene el monto puesto a mano. La de este mes no cambia.
+    const [paula, ema, fede, deEste] = [await cuota("Paula G.", QUE_VIENE), await cuota("Ema L.", QUE_VIENE), await cuota("Fede R.", QUE_VIENE), await cuota("Paula G.")];
+    const antes = await monto(deEste);
+    await db.query("select cargar_pago($1, 1000, hoy(), 'efectivo')", [ema]);
+    await db.query("select cambiar_cuota($1, 45000, 'Descuento')", [fede]);
     await precios(60000, 80000, 99000, true);
-    expect(await monto(await cuota("Paula G.", QUE_VIENE))).toBe(70000);
+    expect([await monto(paula), await monto(ema), await monto(fede), await monto(deEste)]).toEqual([80000, 95000, 45000, antes]);
+    expect(await uno("select motivo from cambios_cuota where cuota_id = $1", [paula])).toBe("Cambió el precio del plan");
     await falla(`select crear_cuotas((${MES} + interval '2 months')::date)`, [], /este mes o del que viene/);
+  });
+
+  test("las del mes que viene se crean solas una semana antes, una sola vez", async () => {
+    const adelantar = (dias: number) => uno(`select cuotas_adelantadas(${QUE_VIENE} - ${dias})`);
+    expect(await adelantar(8)).toBe(0);
+    expect(await adelantar(7)).toBeGreaterThan(50);
+    expect(await adelantar(1)).toBe(0);
+    expect(await monto(await cuota("Paula G.", QUE_VIENE))).toBe(await uno("select precio from planes where veces = 2 and estudio_id = mi_estudio()"));
+    // La dueña se entera una vez, y las profes no.
+    expect(await uno("select count(*)::int from avisos v join miembros m on m.id = v.miembro_id where v.tipo = 'cuotas' and m.estudio_id = mi_estudio()")).toBe(1);
+    expect(await uno("select count(*)::int from avisos v join miembros m on m.id = v.miembro_id where v.tipo = 'cuotas' and m.rol <> 'duena'")).toBe(0);
+    // A quien recibe su plan después se le crea al día siguiente.
+    const nueva = await uno("select guardar_alumna(null, 'Alma Nueva', null)");
+    await db.query("select poner_plan($1, (select id from planes where veces = 2 and estudio_id = mi_estudio()), null)", [nueva]);
+    expect(await adelantar(3)).toBe(1);
+    // La app solo puede pedir las que tocan hoy.
+    expect(await uno("select has_function_privilege('hc_app', 'cuotas_adelantadas(date)', 'execute')")).toBe(false);
+    expect(await uno("select has_function_privilege('hc_app', 'cuotas_del_mes_que_viene()', 'execute')")).toBe(true);
   });
 
   test("sin plan no se crea la cuota, y quien empieza tarde no nace vencida", async () => {
@@ -423,7 +448,9 @@ test("cambia los precios en Ajustes y crea las cuotas del mes que viene", async 
   await expect(page.getByText(/^Guardado\./)).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("No paga los días en pausa")).toBeChecked();
+  await db.query(`delete from cuotas where mes = ${QUE_VIENE}`);
   await page.goto("/panel/cuotas?mes=1");
+  await expect(page.getByText(/Se crean solas una semana antes/)).toBeVisible();
   await page.getByRole("button", { name: /^Crear cuotas de / }).click();
   await expect(page.getByText(/Creamos \d+ cuotas\./)).toBeVisible();
   await expect(page.getByRole("region", { name: "Deben", exact: true })).toContainText("55.000");

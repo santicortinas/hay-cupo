@@ -884,10 +884,9 @@ a.ajuste::after { transform: rotate(-45deg); }
 
 /* Planes: el interruptor dice si la ven las alumnas. */
 .planes { margin: 1rem 0 0; padding: 0; list-style: none; border-block: 1px solid var(--linea); }
-.planes > li { padding: 0.875rem 0 0; }
+.planes > li { position: relative; container-type: inline-size; }
 .planes > li + li { border-top: 1px solid var(--linea); }
-.planes .cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; }
-.planes .quien { display: grid; flex: 1 1 10rem; overflow-wrap: anywhere; }
+.planes .quien { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .planes .plegable { margin-bottom: 0; }
 .planes .plegable > * + * { margin-top: 0.75rem; }
 .planes .plegable[open] { padding-bottom: 1.25rem; }
@@ -997,13 +996,9 @@ a.ajuste::after { transform: rotate(-45deg); }
 .cuotas .cobro { margin: 0 -1rem; padding: 0.5rem 1rem 1.5rem; background: var(--panel); }
 .cuotas .fila[aria-expanded="true"] { margin-inline: -1rem; padding-inline: 1rem; width: calc(100% + 2rem); background: var(--panel); }
 .cuotas .fila { scroll-margin-top: 5rem; }
-.recordar { position: sticky; z-index: 2; bottom: calc(4rem + env(safe-area-inset-bottom)); padding-block: 0.625rem; background: var(--fondo); }
-.recordar .boton { width: 100%; }
-.recordar:empty { display: none; }
 .al-pie { margin-top: 1rem; }
 @media (min-width: 960px) {
   .te-deben { margin-inline: 0; padding: 1.5rem; border-radius: 16px; }
-  .recordar { position: static; }
 }
 /* Turnos fijos libres: toda la semana de un vistazo. */
 .lugares-fijos { display: grid; grid-template-columns: minmax(3rem, auto) repeat(var(--dias), minmax(0, 1fr)); gap: 6px; margin-bottom: 1rem; }
@@ -1025,12 +1020,11 @@ a.ajuste::after { transform: rotate(-45deg); }
   .turno-elegido { position: sticky; top: 1.5rem; padding: 1.5rem; }
   .lugares-fijos > * { min-height: 56px; }
 }
-.recordar.suelto { position: static; }
 .cobro .formulario > .boton { width: 100%; }
 .cobro .plegable > label + label { margin-top: 0.75rem; }
 /* Con la letra muy grande, lo que queda fijo taparía media pantalla. */
 .cobros > div, .semana-libre { container-type: inline-size; }
-@container (width < 14rem) { .recordar, .turno-elegido { position: static; max-height: none; } }
+@container (width < 14rem) { .turno-elegido { position: static; max-height: none; } }
 @media (max-width: 1099px) {
   .lugares-fijos { gap: 4px; }
   .turno-elegido { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0.5rem; padding: 0.75rem 1rem; }
@@ -1039,3 +1033,16 @@ a.ajuste::after { transform: rotate(-45deg); }
 }
 /* En una pantalla baja no queda lugar para la grilla. */
 @media (max-width: 1099px) and (max-height: 700px) { .turno-elegido { position: static; max-height: none; } }
+/* Cada plan se abre tocando su renglón; el interruptor queda al lado, fuera del renglón. */
+.planes .plegable > summary { width: 100%; min-height: 72px; padding-block: 0.75rem; }
+.planes .plegable > summary small { font-weight: 400; }
+.planes > li > .formulario { position: absolute; top: 0.875rem; right: 0; max-width: 9rem; }
+.planes > li:has(> .formulario) > .plegable > summary { padding-right: 8.5rem; }
+@container (width < 19rem) {
+  .planes > li > .formulario { position: static; max-width: none; padding-bottom: 0.75rem; }
+  .planes > li:has(> .formulario) > .plegable > summary { padding-right: 0; }
+}
+.cobraste { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; }
+.cobraste a { display: inline-flex; align-items: center; min-height: 44px; color: var(--tinta); }
+.recordar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; margin-bottom: 0.75rem; }
+.recordar .vencio { margin: 0; }

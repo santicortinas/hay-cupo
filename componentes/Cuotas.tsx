@@ -217,7 +217,7 @@ function RecordarTodas({ cuotas, alias }: { cuotas: Cuota[]; alias: string | nul
         })}
       </ul>
     }>
-      Recordarles a las {quienes.length}
+      Recordarles<span className="oculto"> a las {quienes.length}</span>
     </Detalle>
   );
 }
@@ -288,7 +288,12 @@ export function Cuotas({ cuotas, mes, hoy, alias, abrir }: { alias: string | nul
           </label>
         </div>
         <section aria-label={verAlDia ? "Al día" : "Deben"}>
-          {!verAlDia && vencio && lista.length > 0 && <p className="vencio">Vencieron el {diaYMes(vencio)}.</p>}
+          {!verAlDia && lista.length > 0 && (
+            <div className="recordar">
+              {vencio && <p className="vencio">Vencieron el {diaYMes(vencio)}.</p>}
+              {!buscar && <RecordarTodas cuotas={deben.flatMap((x) => x.debidas)} alias={alias} />}
+            </div>
+          )}
           {lista.length === 0 && (
             <p role="status">
               {!buscar.trim() ? (verAlDia ? "Todavía no pagó ninguna." : "No te debe nadie.") : otras.length ? `Con ese nombre hay ${otras.length} en «${verAlDia ? "Deben" : "Al día"}».` : "No hay ninguna alumna con ese nombre."}
@@ -317,7 +322,6 @@ export function Cuotas({ cuotas, mes, hoy, alias, abrir }: { alias: string | nul
             })}
           </ul>}
         </section>
-        {!verAlDia && !buscar && <div className={a && !ancha ? "recordar suelto" : "recordar"}><RecordarTodas cuotas={deben.flatMap((x) => x.debidas)} alias={alias} /></div>}
       </div>
       {ancha && a && (
         <section className="cobro" aria-labelledby="t-cobro" onKeyDown={(e) => e.key === "Escape" && document.getElementById(`fila-${a.id}`)?.focus()}>

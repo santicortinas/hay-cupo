@@ -128,11 +128,11 @@ export function contarDeudas(usuarioId: string) {
     "select count(distinct alumna_id)::int as n, coalesce(sum(monto - p), 0)::int as falta from cuotas cross join lateral (select pagado(id) as p) x where vence < hoy() and p < monto")).rows[0]);
 }
 
-/** Las que tienen plan y no tienen la cuota: de este mes y, en los últimos diez días, del que viene. */
+/** Las que tienen plan y no tienen la cuota: de este mes y, si ya se tendrían que haber creado solas, del que viene. */
 export function contarSinCuota(usuarioId: string) {
   return comoUsuario(usuarioId, async (db) => (await db.query<{ mes: string; n: number }>(
     `select m::date::text as mes, count(*)::int as n
-     from generate_series(date_trunc('month', hoy()::timestamp), date_trunc('month', (hoy() + 10)::timestamp), interval '1 month') m
+     from generate_series(date_trunc('month', hoy()::timestamp), date_trunc('month', (hoy() + 6)::timestamp), interval '1 month') m
      join alumnas a on a.activa and exists (select from planes_alumna x where x.alumna_id = a.id) and not exists (select from cuotas q where q.alumna_id = a.id and q.mes = m::date and not q.suelta)
      group by m order by m`)).rows);
 }

@@ -38,9 +38,9 @@ export default async function Resumen({ searchParams }: PageProps<"/panel/resume
             <p className="plata">Cobraste <strong>{pesos(r.cobrado)}</strong></p>
             {r.cobrado + r.falta > 0 && <div className="cobrado" aria-hidden="true"><i style={{ width: `${(r.cobrado / (r.cobrado + r.falta)) * 100}%` }} /></div>}
             <p>
-              {r.falta ? `Faltan ${pesos(r.falta)}, de ${plural(r.deben, "alumna", "alumnas")}. ` : r.cobrado ? "No falta nada. " : "No hay cuotas cobradas de este mes. "}
-              <Link href={`/panel/cuotas?mes=${n}`}>Ver las cuotas</Link>
+              {r.falta ? `Faltan ${pesos(r.falta)}, de ${plural(r.deben, "alumna", "alumnas")}.` : r.cobrado ? "No falta nada." : "No hay cuotas cobradas de este mes."}
             </p>
+            <p className="ir-resumen"><Link href={`/panel/cuotas?mes=${n}`}>Ver las cuotas</Link></p>
           </div>
         </section>
         <section className="seccion" aria-labelledby="t-clases">

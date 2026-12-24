@@ -68,6 +68,12 @@ export async function mandarResumenes() {
   return enviados;
 }
 
+/** Una semana antes de cada mes. A la dueña le queda en la campanita. No manda nada al celular. */
+export async function crearCuotasQueVienen() {
+  await comoUsuario("", (db) => db.query("select cuotas_del_mes_que_viene()"));
+  return 0;
+}
+
 /** Corre después de cada cambio, ya respondido: si algo falla, el cambio no se pierde. */
 export async function mandarAvisos(usuarioId: string) {
   if (!CLAVE_AVISOS) return;

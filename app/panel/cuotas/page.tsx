@@ -37,9 +37,12 @@ export default async function PaginaCuotas({ searchParams }: PageProps<"/panel/c
             <>
               <p className="plata">Te deben <strong>{pesos(falta)}</strong></p>
               {cobrado + falta > 0 && <div className="cobrado" aria-hidden="true"><i style={{ width: `${(cobrado / (cobrado + falta)) * 100}%` }} /></div>}
-              <p>Cobraste {pesos(cobrado)}</p>
             </>
           )}
+          <div className="cobraste">
+            {todas.length > 0 && <p>Cobraste {pesos(cobrado)}</p>}
+            {n <= 0 && <Link href={n < 0 ? `/panel/resumen?mes=${n}` : "/panel/resumen"}>Ver el resumen del mes</Link>}
+          </div>
         </header>
         <Avisos>
           {deFicha && <p className="ir-resumen"><Link href={`/panel/alumnas?alumna=${deFicha.alumna}${alta ? "&alta=1" : ""}`}>Volver a la ficha de {deFicha.nombre}</Link></p>}
@@ -55,7 +58,7 @@ export default async function PaginaCuotas({ searchParams }: PageProps<"/panel/c
                 <Accion accion={crearCuotas} ocultos={{ mes }} boton={`Crear cuotas de ${nombre}`}>
                   <p>
                     {faltan === 1 ? "1 alumna con plan todavía no tiene" : `${faltan} alumnas con plan todavía no tienen`} la
-                    cuota de {nombre}. Si aumentás, cambiá antes los precios en <Link href="/panel/planes">Planes</Link>.
+                    cuota de {nombre}. {n === 1 && "Se crean solas una semana antes de que empiece el mes, con el precio de cada plan. "}Si vas a aumentar, cambiá los precios en <Link href="/panel/planes">Planes</Link>.
                   </p>
                 </Accion>
               ) : (
@@ -76,7 +79,6 @@ export default async function PaginaCuotas({ searchParams }: PageProps<"/panel/c
           )}
           <Cuotas key={`${mes}-${alumna ?? ""}`} cuotas={todas} mes={mes} hoy={hoy} alias={alias} abrir={typeof alumna === "string" ? alumna : undefined} />
           <p className="ir-resumen al-pie">
-            <Link href={n < 0 ? `/panel/resumen?mes=${n}` : "/panel/resumen"}>Ver el resumen del mes</Link>
             <Link href="/panel/planes">Planes y precios</Link>
           </p>
         </Avisos>

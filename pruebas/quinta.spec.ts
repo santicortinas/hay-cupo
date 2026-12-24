@@ -316,7 +316,7 @@ test.describe("en pantalla", () => {
     await page.goto("/panel/cuotas");
     await page.getByRole("button", { name: /^Recordarles a las \d+$/ }).click();
     const lista = page.getByRole("dialog", { name: "Recordarles a todas" });
-    expect(await lista.locator("li").count()).toBeGreaterThan(1);
+    await expect(lista.locator("li").nth(1)).toBeVisible();
     await expect(lista.getByRole("link", { name: /^Recordarle/ }).first()).toHaveAttribute("href", /wa\.me/);
     await revisar(page, "recordarles a todas");
     await page.goto("/panel/turnos");
