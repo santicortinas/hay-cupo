@@ -9,7 +9,7 @@ import { NoEsAlumna, PantallaAlumna } from "@/componentes/PantallaAlumna";
 import { Reservar } from "@/componentes/Reservar";
 import { avisarFalta, pedirBaja, volverAVenir } from "@/lib/acciones-alumna";
 import { leerEstudio, leerMarca, leerPanel, leerProgreso } from "@/lib/alumna";
-import { DIAS, diaSemana, diaYMes, enSueltas, escribirle, fecha, LIBRE, luzDeHora, porPagar, textoFijos } from "@/lib/formato";
+import { diaSemana, diaYMes, enSueltas, fecha, LIBRE, luzDeHora, porPagar } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Inicio", robots: { index: false } };
 
@@ -29,7 +29,6 @@ export default async function MisClases() {
   const cuando = (c: { fecha: string; hora: string }) => `${diaSemana(c.fecha)} ${diaYMes(c.fecha)}, ${c.hora}`;
   const liberadas = p.opciones.filter((o) => o.alerta && o.libre);
   const horas = p.horas === 1 ? "1 hora" : `${p.horas} horas`;
-  const whatsapp = marca?.whatsapp;
   const n = p.recuperar.length;
   const s = p.sueltas.length;
   const libre = p.plan?.clases === LIBRE;
@@ -41,8 +40,6 @@ export default async function MisClases() {
   const esteMes = (f: string) => f.slice(0, 7) === progreso.hoy.slice(0, 7);
   // Congelada o en pausa no hay opciones: no se le promete lo que no puede hacer.
   const puedeEsteMes = p.opciones.some((o) => o.libre && esteMes(o.fecha));
-  // Una por día, para que haya de dónde elegir. Las que se liberaron ya están arriba.
-  const sugeridas = [...Map.groupBy(p.opciones.filter((o) => o.libre && !o.alerta), (o) => o.fecha).values()].slice(0, 3).map((g) => g[0]);
   /** Si no hay un pago pendiente que frene lo que reserva para ese día. */
   const pago = (f: string) => !p.impago?.vencida && !(p.plan && (esteMes(f) ? p.impago?.este : p.impago?.proximo));
   /** Si al devolver la clase de ese día le queda lugar en su plan. */
@@ -131,12 +128,11 @@ export default async function MisClases() {
             <div className="botones de-la-proxima">
               <DetalleClase
                 id="t-proxima" className="boton" fecha={proxima.fecha} hora={proxima.hora} profe={estudio?.profes.find((x) => x.nombre === proxima.profe)}
-                horas={p.horas} queLlevar={estudio?.queLlevar ?? null} direccion={marca?.direccion}
+                horas={p.horas} queLlevar={estudio?.queLlevar ?? null} direccion={marca?.direccion} calendario={`/mi/calendario/${proxima.lugar}`}
               >
                 Ver la clase
               </DetalleClase>
               {noPuedoIr(proxima)}
-              <a className="boton suave" href={`/mi/calendario/${proxima.lugar}`}>Agregar al calendario</a>
             </div>
           </section>
         )}
@@ -200,38 +196,12 @@ export default async function MisClases() {
         {n + s > 0 && !p.frenada && !p.impago?.vencida && (
           <section className="seccion madera" aria-labelledby="t-usar">
             <h2 id="t-usar">{n > 0 ? `Tenés ${n === 1 ? "1 clase" : `${n} clases`} para recuperar` : `Te ${s === 1 ? "queda" : "quedan"} ${enSueltas(s)}`}</h2>
-            <p>
-              {(n || s) === 1 ? "Tenés hasta" : "La primera vence"} el {diaYMes((n ? p.recuperar : p.sueltas)[0])}.{sugeridas.length > 0 && " Hay lugar en:"}
-            </p>
-            {sugeridas.length > 0 && (
-              <ul className="mis-clases sugeridas">
-                {sugeridas.map((o) => (
-                  <li key={o.clase}>
-                    <Dia fecha={o.fecha} hora={o.hora} />
-                    <span className="quien">
-                      <strong>{o.hora}</strong>
-                      <small>{o.fecha === progreso.hoy && "Hoy, "}{o.fecha === progreso.hoy ? "con" : "Con"} {o.profe}</small>
-                    </span>
-                    <Reservar o={o} />
-                  </li>
-                ))}
-              </ul>
-            )}
-            <Link className="boton suave" href="/mi/reservar">Ver todos los horarios</Link>
+            <p>{(n || s) === 1 ? "Tenés hasta" : "La primera vence"} el {diaYMes((n ? p.recuperar : p.sueltas)[0])}.</p>
+            <Link className="boton" href="/mi/reservar">Elegir horario</Link>
           </section>
         )}
         <section className="seccion" aria-labelledby="t-clases">
           <h2 id="t-clases">Tus próximas clases</h2>
-          {p.fijos.length > 0 && (
-            <div className="tu-fijo">
-              <p><strong>{p.fijos.length === 1 ? "Tu turno fijo" : "Tus turnos fijos"}:</strong> {textoFijos(p.fijos)}.</p>
-              {whatsapp && (
-                <a className="enlace" target="_blank" rel="noopener noreferrer" href={escribirle(whatsapp, `Soy ${p.nombre.replace(/\.$/, "")}. Quiero cambiar mi turno fijo (${p.fijos.map((f) => `${DIAS[f.dia - 1].toLowerCase()} ${f.hora}`).join(", ")}). ¿Qué otros horarios tenés?`)}>
-                  Pedir otro horario
-                </a>
-              )}
-            </div>
-          )}
           <Pestanas
             cuantas={canceladas.length}
             agendadas={
@@ -240,11 +210,11 @@ export default async function MisClases() {
                 {(proxima || agendadas.length > 0) && !libre && (
                   <p>{p.horas ? `Si no podés ir, avisá al menos ${horas} antes. Con menos, perdés la clase y se cobra igual.` : "Si no podés ir, avisá antes de que empiece: después, perdés la clase y se cobra igual."}</p>
                 )}
-                {porMes(agendadas.slice(0, 3))}
-                {agendadas.length > 3 && (
+                {porMes(agendadas.slice(0, 2))}
+                {agendadas.length > 2 && (
                   <details className="plegable">
-                    <summary>{agendadas.length === 4 ? "Ver 1 clase más" : `Ver ${agendadas.length - 3} clases más`}</summary>
-                    {porMes(agendadas.slice(3), agendadas[2].fecha.slice(0, 7))}
+                    <summary>{agendadas.length === 3 ? "Ver 1 clase más" : `Ver ${agendadas.length - 2} clases más`}</summary>
+                    {porMes(agendadas.slice(2), agendadas[1].fecha.slice(0, 7))}
                   </details>
                 )}
               </>

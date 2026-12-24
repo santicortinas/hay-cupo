@@ -182,17 +182,19 @@ test("la dueña publica una novedad y la alumna usa Inicio, Reservar y Perfil", 
   await expect(ella.getByText("El viernes cerramos a las 18.")).toBeVisible();
   await revisar(ella, "inicio");
   await foto(ella, "inicio");
+  await ella.getByRole("button", { name: "Ver la clase", exact: true }).click();
   const ics = await ella.request.get((await ella.getByRole("link", { name: "Agregar al calendario" }).getAttribute("href"))!);
   expect(ics.headers()["content-type"]).toContain("text/calendar");
   expect(await ics.text()).toMatch(/BEGIN:VEVENT[\s\S]*DTSTART:\d{8}T\d{6}Z/);
   expect((await ella.request.get("/mi/calendario/00000000-0000-0000-0000-000000000000")).status()).toBe(404);
 
+  await ella.getByRole("button", { name: "Cerrar" }).filter({ visible: true }).click();
   await ella.getByRole("link", { name: "Reservar", exact: true }).click();
   await expect(ella.getByRole("heading", { name: "Reservar" })).toBeVisible();
   await ella.getByLabel("Profe").selectOption({ label: "Belén" });
   await revisar(ella, "reservar");
   await foto(ella, "reservar");
-  await ella.getByRole("button", { name: /^Ver la clase/ }).first().click();
+  await ella.getByRole("button", { name: /Ver la clase$/ }).first().click();
   const detalle = ella.getByRole("dialog").filter({ visible: true });
   await expect(detalle).toContainText("Doy clases tranquilas");
   await expect(detalle).toContainText("Medias y agua");

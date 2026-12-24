@@ -94,15 +94,14 @@ export function Agenda({ agenda, opciones, estudio, horas, direccion, sinPagar, 
                 const p = estudio.profes.find((x) => x.id === c.profe);
                 return (
                   <li key={c.clase}>
-                    <strong className={`ventanita ${luzDeHora(c.hora)}`}>{c.hora}</strong>
-                    <span className="quien">
-                      <small>
-                        Con {p?.nombre}. {c.va ? "Ya vas" : o?.libre ? <span className="con-lugar">Hay lugar</span> : c.lugar ? "" : o?.alerta ? "Completa, con alerta" : "Completa"}
-                      </small>
-                      <DetalleClase id={`d-${c.clase}`} className="enlace" fecha={c.fecha} hora={c.hora} profe={p} horas={horas} queLlevar={estudio.queLlevar} direccion={direccion}>
-                        Ver la clase<span className="oculto"> de las {c.hora}</span>
-                      </DetalleClase>
-                    </span>
+                    <DetalleClase id={`d-${c.clase}`} className="fila-clase" fecha={c.fecha} hora={c.hora} profe={p} horas={horas} queLlevar={estudio.queLlevar} direccion={direccion}>
+                      <strong className={`ventanita ${luzDeHora(c.hora)}`}>{c.hora}</strong>
+                      <span className="quien">
+                        <u>Con {p?.nombre}</u>
+                        <small>{c.va ? "Ya vas" : o?.libre ? <span className="con-lugar">Hay lugar</span> : c.lugar ? "" : o?.alerta ? "Completa, con alerta" : "Completa"}</small>
+                        <span className="oculto">. Ver la clase</span>
+                      </span>
+                    </DetalleClase>
                     {!o || c.va ? null : o.libre ? (
                       <Reservar key="reservar" o={o} />
                     ) : (

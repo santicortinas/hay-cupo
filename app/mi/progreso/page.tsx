@@ -64,37 +64,29 @@ export default async function MiProgreso() {
               {Object.entries(MOMENTOS).map(([luz, nombre]) => <li key={luz}><i className={luz} /> {nombre}</li>)}
             </ul>
             <p>
-              Cada marca es una clase. Tu mejor mes: {fecha(`${mejor.mes}-01`, { month: "long" })}, con {mejor.n}. En los últimos 12 meses fuiste a {fui} de {dadas === 1 ? "1 clase" : `${dadas} clases`} ({Math.round((fui / dadas) * 100)} %).
+              Tu mejor mes: {fecha(`${mejor.mes}-01`, { month: "long" })}, con {mejor.n}. En los últimos 12 meses fuiste a {fui} de {dadas === 1 ? "1 clase" : `${dadas} clases`} ({Math.round((fui / dadas) * 100)} %).
             </p>
           </div>
         </section>
       )}
-      {ultimo && (
-        <section className="seccion" aria-labelledby="t-logro">
-          <h2 id="t-logro">Tu último logro</h2>
-          <TarjetaLogro n={ultimo} quien={`${p.nombre}, en ${p.estudio}`} />
-          {p.hitos.length > 1 && (
-            <p>Antes llegaste a {p.hitos.slice(0, -1).reverse().map((h) => `${h.n} el ${fecha(h.fecha, { day: "numeric", month: "long", year: "numeric" })}`).join(", y a ")}.</p>
-          )}
-        </section>
-      )}
-      <section className="seccion" aria-labelledby="t-sigue">
-        <h2 id="t-sigue">Lo que sigue</h2>
-        <div className="tarjeta lo-que-sigue">
-          <p>
-            <strong>{proximo} clases</strong>
-            <small>{proximo - p.total === 1 ? "Te falta 1" : `Te faltan ${proximo - p.total}`}</small>
-          </p>
+      <section className="seccion" aria-labelledby="t-logro">
+        <h2 id="t-logro">{ultimo ? "Tu último logro" : "Tu primer logro"}</h2>
+        {ultimo && <TarjetaLogro n={ultimo} quien={`${p.nombre}, en ${p.estudio}`} />}
+        <div className="lo-que-sigue">
+          <p>{proximo - p.total === 1 ? "Te falta 1 clase" : `Te faltan ${proximo - p.total} clases`} para llegar a {proximo}.</p>
           <div className="avance" aria-hidden="true"><i style={{ width: `${(p.total / proximo) * 100}%` }} /></div>
+          {p.hitos.length > 1 && (
+            <p className="nota">Antes llegaste a {p.hitos.slice(0, -1).reverse().map((h) => `${h.n} el ${fecha(h.fecha, { day: "numeric", month: "long", year: "numeric" })}`).join(", y a ")}.</p>
+          )}
         </div>
       </section>
       <section className="seccion" aria-labelledby="t-historial">
         <h2 id="t-historial">Historial</h2>
         {!p.historial.length && <p>Acá vas a ver las clases a las que fuiste.</p>}
-        {p.historial.length > 0 && <div className="tarjeta-ajustes">{[...meses].map(([mes, clases], i) => {
+        {p.historial.length > 0 && <div className="tarjeta-ajustes">{[...meses].map(([mes, clases]) => {
           const n = clases.filter(fuiste).length;
           return (
-            <details key={mes} open={i === 0}>
+            <details key={mes}>
               <summary className="ajuste">
                 <span className="quien">
                   <h3 className="mes">{fecha(`${mes}-01`, { month: "long", year: "numeric" })}</h3>

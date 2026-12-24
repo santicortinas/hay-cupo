@@ -3,8 +3,10 @@ import { diaSemana, diaYMes, fechaDe, horaDe, mapa, type EstudioAlumna } from "@
 import { Detalle } from "./Detalle";
 
 /** Lo que conviene saber antes de ir. Nunca dice quién más va. */
-export function DetalleClase({ id, fecha, hora, profe, horas, queLlevar, direccion, children, className }: {
+export function DetalleClase({ id, fecha, hora, profe, horas, queLlevar, direccion, calendario, children, className }: {
   id: string; fecha: string; hora: string; profe?: EstudioAlumna["profes"][number]; horas: number; queLlevar: string | null; direccion?: string | null;
+  /** Solo si ya va a esa clase. */
+  calendario?: string;
   children: React.ReactNode; className?: string;
 }) {
   const limite = Date.parse(`${fecha}T${hora}-03:00`) - horas * 3_600_000;
@@ -53,6 +55,7 @@ export function DetalleClase({ id, fecha, hora, profe, horas, queLlevar, direcci
               </dd>
             </div>
           )}
+          {calendario && <div><a className="boton suave" href={calendario}>Agregar al calendario</a></div>}
         </dl>
       }
     >

@@ -112,7 +112,7 @@ test("se entra como alumna y ve lo suyo", async ({ page }) => {
     await page.getByRole("button", { name: "Entrar como alumna" }).click();
     await expect(page.getByRole("heading", { name: "Hola, Marta" })).toBeVisible();
   }
-  await page.getByRole("link", { name: "Ver todos los horarios" }).click();
+  await page.getByRole("link", { name: "Elegir horario" }).click();
   await expect(page.getByText("Hay lugar").first()).toBeVisible();
 });
 

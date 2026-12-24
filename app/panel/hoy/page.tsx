@@ -139,7 +139,7 @@ export default async function Hoy() {
                     <Link className="ajuste" href={mes > hoy ? "/panel/cuotas?mes=1" : "/panel/cuotas"}>
                       <span className="quien">
                         <strong>Falta crear las cuotas de {fecha(mes, { month: "long" })}</strong>
-                        <small>{n === 1 ? "1 alumna con plan no la tiene" : `${n} alumnas con plan no la tienen`}. Sin la cuota no les podés cargar el pago</small>
+                        <small>{n === 1 ? "1 alumna con plan no la tiene" : `${n} alumnas con plan no la tienen`}</small>
                       </span>
                     </Link>
                   </li>
@@ -189,11 +189,6 @@ export default async function Hoy() {
                 )}
               </ul>
               )}
-              <p className="ir-resumen">
-                <Link href="/panel/turnos">Turnos fijos libres</Link>
-                <Link href="/panel/calendario">Ver el calendario</Link>
-                <Link href="/panel/resumen">Ver el resumen del mes</Link>
-              </p>
             </section>
           )}
         </div>
